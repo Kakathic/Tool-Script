@@ -66,10 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -86,14 +83,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import com.tool.script.R
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.main.LocalBlurRequests
-import com.tool.script.ui.main.barBlur
-import com.tool.script.ui.main.isBlurSupported
-import com.tool.script.ui.main.rememberBarBackdrop
-import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.util.AppIcons
@@ -258,9 +250,6 @@ internal fun FilePicker(
             onDispose { if (open) requests.dialogs-- }
         }
     }
-    // Giao diện kính (và có blur): dải phía sau hai nút là blur thật của danh sách phía dưới (backdrop ghi lại vùng danh sách), không phải gradient đặc.
-    val glassBand = glass && LocalGlassEnabled.current && isBlurSupported()
-    val listBackdrop = rememberBarBackdrop(glassBand)
     val bgColor = MiuixTheme.colorScheme.background.let { if (glass) it.copy(alpha = PICKER_GLASS_ALPHA) else it }
 
     val listState = rememberLazyListState()
@@ -443,7 +432,7 @@ internal fun FilePicker(
             )
             Spacer(Modifier.height(PICKER_MARGIN - PICKER_ROW_MARGIN.calculateTopPadding()))
             // Không có lề ngang ở đây: lề do từng dòng giữ (contentPadding của danh sách), để danh sách (và vùng kéo thanh cuộn) phủ tới mép màn hình.
-            Column(Modifier.weight(1f).fillMaxWidth().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
                 // Dòng đầu: ".." (lên thư mục cha) bên trái; multi thì "Chọn tất cả" và ô chọn sát lề phải cùng dòng.
                 if (dir != "/" || multi || lastBeforeRoot != null) {
                     val canSelectAll = selectablePaths.isNotEmpty() && !loading
@@ -561,28 +550,12 @@ internal fun FilePicker(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(buttonBandHeight + PICKER_MARGIN)
-                .then(
-                    if (listBackdrop != null) {
-                        // Blur kính: làm mờ phần danh sách chui xuống dưới nút, mép trên mờ dần vào danh sách (mặt nạ DstIn) nên không có đường cắt cứng.
-                        Modifier
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                            .barBlur(listBackdrop)
-                    } else {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
-                                1f to MiuixTheme.colorScheme.background,
-                            ),
-                        )
-                    },
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
+                        1f to MiuixTheme.colorScheme.background,
+                    ),
                 ),
         )
         Row(
