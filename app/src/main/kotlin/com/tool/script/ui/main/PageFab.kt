@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
@@ -201,27 +200,26 @@ fun PageFab(
                     shown.forEachIndexed { index, entry ->
                         val rowReadonly = isReadonly(entry.cond, env)
                         val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
-                        Box(Modifier.alpha(if (rowReadonly) FabReadonlyAlpha else 1f)) {
-                            DropdownImpl(
-                                text = fabTitle(entry, env),
-                                optionSize = shown.size,
-                                isSelected = false,
-                                index = index,
-                                onSelectedIndexChange = {
-                                    when {
-                                        rowReadonly -> Unit
-                                        rowLock != null -> {
-                                            open = false
-                                            env.feedback.showSnackbar(rowLock)
-                                        }
-                                        else -> {
-                                            open = false
-                                            runEntry(entry)
-                                        }
+                        // Không bọc thêm Box: bọc làm hàng chỉ rộng bằng chữ nên nền nhấn bị cắt ở mép phải menu. Dòng readonly dùng enabled = false (màu mờ của Miuix, không chọn được).
+                        DropdownImpl(
+                            text = fabTitle(entry, env),
+                            optionSize = shown.size,
+                            isSelected = false,
+                            index = index,
+                            enabled = !rowReadonly,
+                            onSelectedIndexChange = {
+                                when {
+                                    rowLock != null -> {
+                                        open = false
+                                        env.feedback.showSnackbar(rowLock)
                                     }
-                                },
-                            )
-                        }
+                                    else -> {
+                                        open = false
+                                        runEntry(entry)
+                                    }
+                                }
+                            },
+                        )
                     }
                 }
             }
