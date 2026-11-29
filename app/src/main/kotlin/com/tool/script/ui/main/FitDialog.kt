@@ -40,12 +40,9 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Phần chiều cao tối đa của dialog so với vùng khả dụng (đã trừ thanh hệ thống và lề); cao hơn thì nội dung cuộn. */
-private const val FIT_DIALOG_MAX_HEIGHT_FRACTION = 0.9f
-
 /**
  * Dialog giữa màn hình tự vẽ cho dialog nhỏ gọn: bỏ giới hạn 2/3 chiều cao của OverlayDialog / GlassDialog (Miuix).
- * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới [FIT_DIALOG_MAX_HEIGHT_FRACTION] vùng khả dụng rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
+ * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (chừa lề 16dp quanh dialog, kể cả khi xoay ngang) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
  * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau ở cả hai kiểu (đăng ký qua [LocalBlurRequests] như [BlurDialog]); không có blur thì chỉ tự vẽ lớp tối.
  * Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  */
@@ -107,7 +104,7 @@ fun FitDialog(
                 modifier = Modifier
                     .widthIn(max = DialogDefaults.MaxWidth)
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight * FIT_DIALOG_MAX_HEIGHT_FRACTION)
+                    .heightIn(max = maxHeight)
                     // Nuốt chạm bên trong khung để không bị tính là chạm ra ngoài.
                     .pointerInput(Unit) { detectTapGestures { } }
                     .then(surface)
