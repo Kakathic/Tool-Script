@@ -544,7 +544,7 @@ internal fun FilePicker(
                 }
             }
         }
-        // Dải mờ dần từ trong suốt sang màu nền phía sau hai nút (giống dải sau nút cập nhật ở Cài đặt); không nhận chạm nên danh sách bên dưới vẫn cuộn được.
+        // Dải mờ dần từ trong suốt sang màu nền ĐẶC phía sau hai nút (kể cả khi có blur, để nút và phần đệm dưới rõ hơn nền bán trong suốt) (giống dải sau nút cập nhật ở Cài đặt); không nhận chạm nên danh sách bên dưới vẫn cuộn được.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -553,8 +553,8 @@ internal fun FilePicker(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.4f to bgColor.copy(alpha = bgColor.alpha * 0.92f),
-                        1f to bgColor,
+                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
+                        1f to MiuixTheme.colorScheme.background,
                     ),
                 ),
         )
