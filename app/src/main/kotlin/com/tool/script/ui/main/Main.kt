@@ -792,6 +792,8 @@ private fun SubPageScreen(
     contentModifier: Modifier = Modifier,
     blur: Boolean = false,
     sheetFull: Boolean = false,
+    // Dialog full màn hình: backdrop của cả trang phía sau (cùng cái làm mờ nền scrim), để thanh trên làm mờ trang đó thay vì để màu đặc.
+    barBackdrop: LayerBackdrop? = null,
 ) {
     // Sheet dialog full màn hình + có blur: nền (Scaffold, thanh trên, thanh nút) bán trong suốt, trang phía sau mờ lộ ra; đổi mức thì chuyển dần.
     val glass = page.dialog && sheetFull && LocalBlurRequests.current != null
@@ -822,7 +824,13 @@ private fun SubPageScreen(
         topBar = {
             Box(topBarModifier) {
                 if (page.dialog) {
-                    SheetTopBar(page.title, onCancel = onBack, backdrop = backdrop, scrolled = sheetScrolled && !fullSheet)
+                    SheetTopBar(
+                        page.title,
+                        onCancel = onBack,
+                        backdrop = if (fullSheet) barBackdrop else backdrop,
+                        // Dialog full màn hình: danh sách không chui xuống thanh nên chất liệu kính luôn bật (có backdrop trang phía sau để làm mờ).
+                        scrolled = if (fullSheet) barBackdrop != null else sheetScrolled,
+                    )
                 } else {
                     LargeTitleTopBar(title = page.title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop)
                 }
@@ -911,7 +919,7 @@ private fun AnimatedVisibilityScope.FullDialogLayer(
         ) {
             // Dialog full màn hình: thẻ item dùng nền trong suốt nhẹ như các dialog nhỏ (xem LocalTranslucentCards).
             CompositionLocalProvider(LocalTranslucentCards provides true) {
-                SubPageScreen(page = page, env = env, feedback = feedback, onBack = onBack, onConfirm = onConfirm, sheetFull = true)
+                SubPageScreen(page = page, env = env, feedback = feedback, onBack = onBack, onConfirm = onConfirm, sheetFull = true, barBackdrop = backdrop)
             }
         }
     }
