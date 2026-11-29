@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -108,6 +109,10 @@ private const val LIST_TIMEOUT_SEC = 15
 
 /** Độ đục của nền trình chọn tệp khi có blur: phần còn lại là trang phía sau đã làm mờ (cùng mức với màn hình chọn của select). */
 private const val PICKER_GLASS_ALPHA = 0.6f
+
+/** Độ đục của dải sau hai nút ở giao diện sáng (giữa dải / đáy dải); giao diện tối dùng 0.92 / 1. */
+private const val BAND_MID_ALPHA_LIGHT = 0.6f
+private const val BAND_END_ALPHA_LIGHT = 0.8f
 
 private data class PathEntry(val name: String, val isDir: Boolean)
 
@@ -250,6 +255,8 @@ internal fun FilePicker(
             onDispose { if (open) requests.dialogs-- }
         }
     }
+    // Giao diện sáng: dải sau hai nút nhạt hơn một chút (giao diện tối giữ nguyên).
+    val lightTheme = MiuixTheme.colorScheme.background.luminance() > 0.5f
     val bgColor = MiuixTheme.colorScheme.background.let { if (glass) it.copy(alpha = PICKER_GLASS_ALPHA) else it }
 
     val listState = rememberLazyListState()
@@ -553,8 +560,8 @@ internal fun FilePicker(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
-                        1f to MiuixTheme.colorScheme.background,
+                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = if (lightTheme) BAND_MID_ALPHA_LIGHT else 0.92f),
+                        1f to MiuixTheme.colorScheme.background.copy(alpha = if (lightTheme) BAND_END_ALPHA_LIGHT else 1f),
                     ),
                 ),
         )
