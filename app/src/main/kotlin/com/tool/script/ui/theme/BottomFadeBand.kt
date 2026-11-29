@@ -1,0 +1,44 @@
+package com.tool.script.ui.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+// Dải mờ dần từ trong suốt sang màu nền phía sau các nút nổi ở đáy màn hình, để chữ của danh sách cuộn bên dưới không lẫn vào nút.
+// Dùng chung cho trình chọn tệp và màn hình chọn của select. Giao diện sáng nhạt hơn giao diện tối một chút.
+// Không nhận chạm nên danh sách bên dưới vẫn cuộn được.
+
+/** Độ đục giữa dải / đáy dải ở giao diện tối. */
+private const val BAND_MID_ALPHA_DARK = 0.92f
+private const val BAND_END_ALPHA_DARK = 1f
+
+/** Độ đục giữa dải / đáy dải ở giao diện sáng. */
+private const val BAND_MID_ALPHA_LIGHT = 0.6f
+private const val BAND_END_ALPHA_LIGHT = 0.8f
+
+/** Đặt ở đáy (`Modifier.align(Alignment.BottomCenter)`), [height] gồm cả nút, lề và thanh điều hướng. */
+@Composable
+fun BottomFadeBand(height: Dp, modifier: Modifier = Modifier) {
+    val bg = MiuixTheme.colorScheme.background
+    val light = bg.luminance() > 0.5f
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.4f to bg.copy(alpha = if (light) BAND_MID_ALPHA_LIGHT else BAND_MID_ALPHA_DARK),
+                    1f to bg.copy(alpha = if (light) BAND_END_ALPHA_LIGHT else BAND_END_ALPHA_DARK),
+                ),
+            ),
+    )
+}

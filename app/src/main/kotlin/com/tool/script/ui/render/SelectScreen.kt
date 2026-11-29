@@ -17,6 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,6 +78,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.AppTextField
+import com.tool.script.ui.theme.BottomFadeBand
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Chọn toàn màn hình cho `select` khi có từ FULLSCREEN_MIN_OPTIONS mục trở lên.
@@ -285,6 +289,9 @@ internal fun SelectFullScreen(
         }
     }
 
+    // Chiều cao vùng hai nút ở đáy (nút + lề trên dưới + thanh điều hướng): dải mờ phủ đúng vùng này, danh sách chừa đệm cuối bằng nó để dòng cuối cuộn lên được trên nút.
+    val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     val screen: @Composable () -> Unit = {
         AnimatedVisibility(
             visibleState = transition,
@@ -293,7 +300,7 @@ internal fun SelectFullScreen(
         ) {
             // Lề bốn phía 16dp và khoảng cách giữa các khối 16dp (SCREEN_MARGIN), giống log shell toàn màn hình:
             // tiêu đề, ô tìm, danh sách, hai nút. Mỗi dòng trong danh sách vẫn bấm được trên toàn chiều ngang.
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MiuixTheme.colorScheme.background.let { if (glass) it.copy(alpha = GLASS_ALPHA) else it })
@@ -306,160 +313,168 @@ internal fun SelectFullScreen(
                         },
                     )
                     .statusBarsPadding()
-                    .imePadding()
-                    .navigationBarsPadding(),
+                    .imePadding(),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = SCREEN_MARGIN, bottom = SCREEN_MARGIN),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Tiêu đề và mô tả (desc) của item, cùng kiểu với hàng tiêu đề của log: mô tả cỡ 12sp, màu phụ, nằm dưới tiêu đề.
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        desc?.takeIf { it.isNotBlank() }?.let { text ->
+                // Danh sách kéo xuống tận đáy, cuộn xuyên qua phía sau hai nút; hai nút nổi ở đáy trên một dải mờ dần (BottomFadeBand).
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = SCREEN_MARGIN, bottom = SCREEN_MARGIN),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Tiêu đề và mô tả (desc) của item, cùng kiểu với hàng tiêu đề của log: mô tả cỡ 12sp, màu phụ, nằm dưới tiêu đề.
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                text = text,
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 2,
+                                text = title,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                    }
-                    // Góc phải trên cùng, trong khung bo góc có nền, không viền (cùng kiểu nút Chạy): đang nạp danh sách thì hiện
-                    // "Đang tải danh sách…" (cả chọn một và chọn nhiều); xong thì chọn nhiều hiện số mục đã chọn, chọn một thì không hiện gì.
-                    val topRight = when {
-                        loading -> stringResource(R.string.applist_loading)
-                        multi -> stringResource(R.string.select_count_of, draft.size, allOptions.size)
-                        else -> null
-                    }
-                    if (topRight != null) {
-                        Text(
-                            text = topRight,
-                            color = MiuixTheme.colorScheme.primary,
-                            style = MiuixTheme.textStyles.body2,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .padding(start = 12.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                AppTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_MARGIN).height(SELECT_CONTROL_HEIGHT),
-                    label = stringResource(R.string.select_search),
-                    singleLine = true,
-                    insideMargin = DpSize(16.dp, 13.dp),
-                )
-                // Khoảng cách ô tìm tới chữ dòng đầu = SCREEN_MARGIN: dòng đã có đệm trên 12dp (ListRowMargin) nên chỉ chừa phần còn lại.
-                Spacer(Modifier.height(SCREEN_MARGIN - ListRowMargin.calculateTopPadding()))
-
-                // Vùng danh sách: không bọc khung đặc (không Card), các dòng nằm thẳng trên nền màn hình
-                // nên khi có blur thì list hiện trên trang phía sau đã làm mờ. Lề ngoài 16dp hai bên.
-                // Ô Chọn tất cả nằm trên cùng, cách danh sách bằng một đường kẻ.
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = SCREEN_MARGIN),
-                ) {
-                    if (multi) {
-                        BasicComponent(
-                            insideMargin = ListRowMargin,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    enabled = visible.isNotEmpty() && !loading,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) { toggleAll() },
-                            title = stringResource(if (query.isBlank()) R.string.select_all else R.string.select_all_results),
-                            enabled = visible.isNotEmpty() && !loading,
-                            endActions = {
-                                Checkbox(
-                                    state = allState,
-                                    enabled = visible.isNotEmpty() && !loading,
-                                    onClick = { toggleAll() },
+                            desc?.takeIf { it.isNotBlank() }?.let { text ->
+                                Text(
+                                    text = text,
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            },
-                        )
-                        HorizontalDivider()
-                    }
-                    if (visible.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            }
+                        }
+                        // Góc phải trên cùng, trong khung bo góc có nền, không viền (cùng kiểu nút Chạy): đang nạp danh sách thì hiện
+                        // "Đang tải danh sách…" (cả chọn một và chọn nhiều); xong thì chọn nhiều hiện số mục đã chọn, chọn một thì không hiện gì.
+                        val topRight = when {
+                            loading -> stringResource(R.string.applist_loading)
+                            multi -> stringResource(R.string.select_count_of, draft.size, allOptions.size)
+                            else -> null
+                        }
+                        if (topRight != null) {
                             Text(
-                                text = stringResource(R.string.select_no_match),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                text = topRight,
+                                color = MiuixTheme.colorScheme.primary,
                                 style = MiuixTheme.textStyles.body2,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .padding(start = 12.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
-                    } else {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                            items(visible) { option ->
-                                if (option.placeholder) {
-                                    SkeletonRow(shimmer ?: rememberShimmerBrush(), multi)
-                                    return@items
-                                }
-                                val checked = option.value in draft
-                                val click = {
-                                    if (multi) {
-                                        haptic.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                                        applyDraft(if (checked) draft - option.value else draft + option.value)
-                                    } else {
-                                        if (!checked) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        draft = setOf(option.value)
-                                        if (instant) close { onConfirm(setOf(option.value)) }
-                                    }
-                                }
-                                BasicComponent(
-                                    insideMargin = ListRowMargin,
-                                    // Bấm cả dòng nhưng không có hiệu ứng nhấn (indication = null, không dùng onClick của BasicComponent).
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                        ) { click() },
-                                    title = option.label,
-                                    // applist: icon app bên trái, package name làm dòng phụ.
-                                    summary = if (option.app) option.value else null,
-                                    startAction = if (option.app) ({ AppIcon(option.value) }) else null,
-                                    // Chọn một: dòng đã chọn đổi chữ sang màu chủ đạo; chọn nhiều giữ nguyên màu chữ.
-                                    titleColor = if (!multi && checked) {
-                                        BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
-                                    } else {
-                                        BasicComponentDefaults.titleColor()
-                                    },
-                                    endActions = {
-                                        if (multi) {
-                                            Checkbox(
-                                                state = if (checked) ToggleableState.On else ToggleableState.Off,
-                                                onClick = { click() },
-                                            )
-                                        } else {
-                                            RadioDot(selected = checked)
-                                        }
-                                    },
+                    }
+                    AppTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_MARGIN).height(SELECT_CONTROL_HEIGHT),
+                        label = stringResource(R.string.select_search),
+                        singleLine = true,
+                        insideMargin = DpSize(16.dp, 13.dp),
+                    )
+                    // Khoảng cách ô tìm tới chữ dòng đầu = SCREEN_MARGIN: dòng đã có đệm trên 12dp (ListRowMargin) nên chỉ chừa phần còn lại.
+                    Spacer(Modifier.height(SCREEN_MARGIN - ListRowMargin.calculateTopPadding()))
+
+                    // Vùng danh sách: không bọc khung đặc (không Card), các dòng nằm thẳng trên nền màn hình
+                    // nên khi có blur thì list hiện trên trang phía sau đã làm mờ. Lề ngoài 16dp hai bên.
+                    // Ô Chọn tất cả nằm trên cùng, cách danh sách bằng một đường kẻ.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = SCREEN_MARGIN),
+                    ) {
+                        if (multi) {
+                            BasicComponent(
+                                insideMargin = ListRowMargin,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        enabled = visible.isNotEmpty() && !loading,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) { toggleAll() },
+                                title = stringResource(if (query.isBlank()) R.string.select_all else R.string.select_all_results),
+                                enabled = visible.isNotEmpty() && !loading,
+                                endActions = {
+                                    Checkbox(
+                                        state = allState,
+                                        enabled = visible.isNotEmpty() && !loading,
+                                        onClick = { toggleAll() },
+                                    )
+                                },
+                            )
+                            HorizontalDivider()
+                        } else {
+                            // Chọn một: không có ô Chọn tất cả nên đường kẻ nằm thẳng dưới ô tìm, ngăn ô tìm với danh sách.
+                            HorizontalDivider()
+                        }
+                        if (visible.isEmpty()) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = stringResource(R.string.select_no_match),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    style = MiuixTheme.textStyles.body2,
                                 )
+                            }
+                        } else {
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = buttonBandHeight)) {
+                                items(visible) { option ->
+                                    if (option.placeholder) {
+                                        SkeletonRow(shimmer ?: rememberShimmerBrush(), multi)
+                                        return@items
+                                    }
+                                    val checked = option.value in draft
+                                    val click = {
+                                        if (multi) {
+                                            haptic.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                                            applyDraft(if (checked) draft - option.value else draft + option.value)
+                                        } else {
+                                            if (!checked) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            draft = setOf(option.value)
+                                            if (instant) close { onConfirm(setOf(option.value)) }
+                                        }
+                                    }
+                                    BasicComponent(
+                                        insideMargin = ListRowMargin,
+                                        // Bấm cả dòng nhưng không có hiệu ứng nhấn (indication = null, không dùng onClick của BasicComponent).
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                            ) { click() },
+                                        title = option.label,
+                                        // applist: icon app bên trái, package name làm dòng phụ.
+                                        summary = if (option.app) option.value else null,
+                                        startAction = if (option.app) ({ AppIcon(option.value) }) else null,
+                                        // Chọn một: dòng đã chọn đổi chữ sang màu chủ đạo; chọn nhiều giữ nguyên màu chữ.
+                                        titleColor = if (!multi && checked) {
+                                            BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
+                                        } else {
+                                            BasicComponentDefaults.titleColor()
+                                        },
+                                        endActions = {
+                                            if (multi) {
+                                                Checkbox(
+                                                    state = if (checked) ToggleableState.On else ToggleableState.Off,
+                                                    onClick = { click() },
+                                                )
+                                            } else {
+                                                RadioDot(selected = checked)
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
+                BottomFadeBand(height = buttonBandHeight + SCREEN_MARGIN, modifier = Modifier.align(Alignment.BottomCenter))
                 Row(
-                    modifier = Modifier.padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = SCREEN_MARGIN, bottom = SCREEN_MARGIN),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(SCREEN_MARGIN),
                     horizontalArrangement = Arrangement.spacedBy(SCREEN_MARGIN),
                 ) {
                     if (instant) {

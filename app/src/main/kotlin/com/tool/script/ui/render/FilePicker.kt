@@ -69,7 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -88,6 +87,7 @@ import com.tool.script.R
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.main.LocalBlurRequests
 import com.tool.script.ui.theme.AppTextField
+import com.tool.script.ui.theme.BottomFadeBand
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.util.AppIcons
 import com.tool.script.util.ShellText
@@ -109,10 +109,6 @@ private const val LIST_TIMEOUT_SEC = 15
 
 /** Độ đục của nền trình chọn tệp khi có blur: phần còn lại là trang phía sau đã làm mờ (cùng mức với màn hình chọn của select). */
 private const val PICKER_GLASS_ALPHA = 0.6f
-
-/** Độ đục của dải sau hai nút ở giao diện sáng (giữa dải / đáy dải); giao diện tối dùng 0.92 / 1. */
-private const val BAND_MID_ALPHA_LIGHT = 0.6f
-private const val BAND_END_ALPHA_LIGHT = 0.8f
 
 private data class PathEntry(val name: String, val isDir: Boolean)
 
@@ -255,8 +251,6 @@ internal fun FilePicker(
             onDispose { if (open) requests.dialogs-- }
         }
     }
-    // Giao diện sáng: dải sau hai nút nhạt hơn một chút (giao diện tối giữ nguyên).
-    val lightTheme = MiuixTheme.colorScheme.background.luminance() > 0.5f
     val bgColor = MiuixTheme.colorScheme.background.let { if (glass) it.copy(alpha = PICKER_GLASS_ALPHA) else it }
 
     val listState = rememberLazyListState()
@@ -551,20 +545,8 @@ internal fun FilePicker(
                 }
             }
         }
-        // Dải mờ dần từ trong suốt sang màu nền ĐẶC phía sau hai nút (kể cả khi có blur, để nút và phần đệm dưới rõ hơn nền bán trong suốt) (giống dải sau nút cập nhật ở Cài đặt); không nhận chạm nên danh sách bên dưới vẫn cuộn được.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(buttonBandHeight + PICKER_MARGIN)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = if (lightTheme) BAND_MID_ALPHA_LIGHT else 0.92f),
-                        1f to MiuixTheme.colorScheme.background.copy(alpha = if (lightTheme) BAND_END_ALPHA_LIGHT else 1f),
-                    ),
-                ),
-        )
+        // Dải mờ dần phía sau hai nút (BottomFadeBand dùng chung, sáng nhạt hơn tối); không nhận chạm nên danh sách bên dưới vẫn cuộn được.
+        BottomFadeBand(height = buttonBandHeight + PICKER_MARGIN, modifier = Modifier.align(Alignment.BottomCenter))
         Row(
             Modifier
                 .align(Alignment.BottomCenter)

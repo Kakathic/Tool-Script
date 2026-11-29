@@ -4,6 +4,8 @@ Mỗi lần có cập nhật hoặc sửa lỗi đều ghi vào đây: thêm dò
 Workflow ghép file này vào mô tả của release; app đọc 3 mục đầu để hiện trong phần Nhật ký khi có bản cập nhật.
 
 ## 0.1.0 · 2026-11-27
+- Thêm: màn hình chọn của `select` / `applist` ở chế độ chọn một (`multi = false`) có đường kẻ ngăn cách ngay dưới ô tìm kiếm (chọn nhiều đã có sẵn đường kẻ dưới ô Chọn tất cả).
+- Đổi: màn hình chọn của `select` / `applist` có dải mờ dần phía sau hai nút Hủy / Xác nhận (hoặc Đóng): danh sách kéo xuống tận đáy, cuộn xuyên qua phía sau nút, dòng cuối vẫn cuộn lên được trên nút. Tách `BottomFadeBand` (ui/theme/BottomFadeBand.kt) dùng chung với trình chọn tệp; giao diện sáng nhạt hơn giao diện tối (độ đục 0.6 / 0.8, tối 0.92 / 1).
 - Đổi: trình chọn tệp ở giao diện sáng: dải phía sau hai nút Hủy / Xác nhận nhạt hơn một chút (độ đục 0.6 giữa dải, 0.8 ở đáy; chỉnh ở `BAND_MID_ALPHA_LIGHT` / `BAND_END_ALPHA_LIGHT` trong FilePicker.kt). Giao diện tối giữ nguyên.
 - Đổi: trình chọn tệp có blur: dải phía sau hai nút Hủy / Xác nhận (phần đệm dưới) dùng màu nền đặc, đậm hơn phần nền bán trong suốt của danh sách. Dọn chuỗi `path_need_root` còn sót trong FilePicker.kt: thư mục không đọc được chỉ báo "Không đọc được thư mục này".
 - Đổi: trình chọn tệp của type `file` / `folder` có nền mờ như màn hình chọn của `select`: nền bán trong suốt (độ đục 0.6), trang phía sau được làm mờ và tối nhẹ (dùng chung DialogBlurScrim), mở bằng cách trượt từ dưới lên và đóng bằng cách trượt xuống. Vẽ ở gốc Main qua `FilePickerHost` (FilePicker.kt); tắt làm mờ nền trong Cài đặt thì nền đặc như cũ. Trong dialog nhỏ gọn vẫn mở bằng cửa sổ riêng (nền đặc).
