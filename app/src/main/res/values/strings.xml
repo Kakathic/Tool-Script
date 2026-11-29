@@ -250,4 +250,12 @@
     <string name="path_empty">This folder is empty</string>
     <string name="path_current">Current folder</string>
     <string name="path_quick_open">Open folders quickly</string>
+    <string name="fab_refresh">Refresh</string>
+    <string name="fab_top">Back to top</string>
+    <string name="fab_menu">Menu</string>
+    <string name="cfg_fab_main">%1$s: [fab] is not supported in main.toml, ignored</string>
+    <string name="cfg_fab_dialog">%1$s: [fab] is not shown in a dialog page, ignored</string>
+    <string name="cfg_fab_empty">%1$s: no valid entry, the button is not shown</string>
+    <string name="cfg_fab_type_missing">%1$s: missing type (refresh, top, button, file, folder), ignored</string>
+    <string name="cfg_fab_type_unknown">%1$s: unsupported type \"%2$s\" (refresh, top, button, file, folder), ignored</string>
 </resources>

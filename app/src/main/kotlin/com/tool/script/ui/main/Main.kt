@@ -109,9 +109,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.tool.script.boot.BootResult
+import com.tool.script.config.Fab
+import com.tool.script.config.FabEntry
+import com.tool.script.config.FabType
 import com.tool.script.config.Item
 import com.tool.script.config.ItemType
 import com.tool.script.config.PageRef
+import com.tool.script.config.shellCommands
 import com.tool.script.config.SubPage
 import com.tool.script.executor.ExecResult
 import com.tool.script.executor.ExecutorManager
@@ -168,6 +172,8 @@ private val FloatingBarBandExtra = 28.dp
 
 /** Lề trái / phải của đảo kính (thanh tab nổi), bằng lề thẻ 16dp để đảo rộng ngang hàng với thẻ. */
 private val FloatingBarSideMargin = 16.dp
+// Snackbar của Miuix tự có lề ngoài 12dp mỗi bên; thêm 4dp ở host để tổng lề 2 bên là 16dp (ngang lề thẻ).
+private val SnackbarHostSideInset = 4.dp
 
 /** Khoảng trống giữa mép dưới thanh trên và thẻ đầu tiên của danh sách (màn hình chính). */
 private val ListTopGap = 4.dp
@@ -420,7 +426,7 @@ fun MainScreen(
                                             },
                                         )
                                     },
-                                    snackbarHost = { SnackbarHost(feedback.snackbarState) },
+                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
                                     bottomBar = {
                                         if (pages.size >= 2 && !floatingBar) {
                                             NavigationBar(
@@ -515,6 +521,18 @@ fun MainScreen(
                                                     .align(Alignment.BottomCenter)
                                                     .padding(horizontal = FloatingBarSideMargin)
                                                     .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                            )
+                                        }
+                                        // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
+                                        val fabPage = pages.getOrNull(pagerState.currentPage)
+                                        fabPage?.fab?.let { fab ->
+                                            PageFab(
+                                                fab = fab,
+                                                env = env,
+                                                onEntry = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) },
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
                                             )
                                         }
                                     }
@@ -811,6 +829,7 @@ private fun SubPageScreen(
     val listBelowBar = !fullSheet && !(backdrop != null || glassBar)
     // Thanh trên kính chỉ hiện chất liệu khi danh sách đã cuộn khỏi đầu thêm [GlassBarBandOverhang] (cùng quy tắc với màn hình chính).
     val scrolls = LocalPageScroll.current
+    val fabScope = rememberCoroutineScope()
     val activatePx = with(LocalDensity.current) { (if (page.dialog) DialogGlassBarBandOverhang else GlassBarBandOverhang).roundToPx() }
     val sheetScrolled by remember(page.file, scrolls, activatePx) {
         derivedStateOf {
@@ -831,7 +850,7 @@ private fun SubPageScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(feedback.snackbarState) },
+        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
         bottomBar = { if (page.dialog && sheetFull) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
         containerColor = MiuixTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
     ) { inner ->
@@ -860,6 +879,15 @@ private fun SubPageScreen(
                     // Dialog full màn hình: thanh nút đáy đã nâng theo bàn phím và Scaffold dồn danh sách lên theo, nên danh sách không thêm imePadding nữa (tránh cộng đôi).
                     imePadding = !fullSheet,
                 )
+                // Nút nổi của trang con (không có ở dialog): góc dưới phải.
+                page.fab?.takeUnless { page.dialog }?.let { fab ->
+                    PageFab(
+                        fab = fab,
+                        env = pageEnv,
+                        onEntry = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
+                    )
+                }
                 // Dialog full màn hình: dải mờ dần phía sau thanh trên (đối xứng dải đáy), danh sách cuộn xuyên qua phía sau.
                 if (fullSheet) {
                     TopFadeBand(
@@ -1058,6 +1086,35 @@ private fun PageList(
             item { PageErrorCard(error) }
         }
         items(list) { item -> ItemRenderer(item, env) }
+    }
+}
+
+/**
+ * Chạy một mục của nút nổi `fab`: `refresh` đọc lại `get` và chạy lại các lệnh `-sh` của mọi item trong trang (kể cả item trong group, và điều kiện của chính nút nổi),
+ * `top` cuộn trang [file] về đầu, `button` chạy `script` của mục (như item `button`).
+ */
+private fun runFabEntry(
+    entry: FabEntry,
+    fab: Fab,
+    items: List<Item>,
+    file: String,
+    env: RenderEnv,
+    scrolls: PageScrollStates?,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    when (entry.type) {
+        FabType.Refresh -> {
+            fun flatten(list: List<Item>): List<Item> = list.flatMap { listOf(it) + flatten(it.children) }
+            val all = flatten(items)
+            env.store.refresh(all.mapNotNull { it.id })
+            // Gồm cả lệnh -sh điều kiện của chính nút nổi và các mục của nó.
+            val fabSh = fab.cond.shellCommands() + fab.entries.flatMap { it.cond.shellCommands() }
+            env.flags.refresh((all.flatMap { listOfNotNull(it.visibleSh, it.readonlySh, it.lockSh, it.titleSh, it.descSh) } + fabSh).distinct())
+        }
+        FabType.Top -> scope.launch { scrolls?.of(file)?.animateScrollToItem(0) }
+        FabType.Button -> entry.item?.let { env.run(it, it.script) }
+        // file / folder mở trình chọn ngay trong PageFab (cần composable), không đi qua đây.
+        FabType.File, FabType.Folder -> Unit
     }
 }
 

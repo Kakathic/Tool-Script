@@ -173,6 +173,59 @@ readonly = "ROOT_MODE != root"
   về tab đầu của cửa sổ thì tab trước đó hiện lại.
 - Chỉ có 1 tab: ẩn thanh tab, hiện trang toàn màn hình.
 
+### 5.1 Nút nổi (`[fab]`)
+
+Nút tròn ở góc dưới phải của **file tab và file trang con** (nằm trên thanh tab). Không dùng được trong `main.toml` (bị bỏ qua, có cảnh báo) và không hiện ở trang dialog.
+
+`[fab]` chỉ để đổi icon của nút và bọc các mục; các mục khai báo bằng `[[fab.item]]`.
+
+```toml
+[fab]
+icon = "icons/fab_menu.svg"   # tùy chọn: icon của nút
+
+[[fab.item]]
+type  = "refresh"
+title = "Làm mới"
+
+[[fab.item]]
+type  = "top"
+title = "Lên đầu trang"
+
+[[fab.item]]
+type   = "button"
+title  = "Chạy script"
+script = "echo xong"
+
+[[fab.item]]
+type   = "file"
+id     = "picked_file"
+title  = "Chọn tệp"
+script = 'echo "$picked_file"'
+```
+
+| Khóa | Ở đâu | Mô tả |
+|---|---|---|
+| `icon` | `[fab]` | Icon của nút. Mặc định theo type nếu chỉ có một mục, icon menu nếu nhiều mục |
+| `type` | `[[fab.item]]` | `refresh`, `top`, `button`, `file`, `folder` (bảng dưới) |
+| `title` | `[[fab.item]]` | Nhãn trong danh sách; dùng được `@khóa`. `refresh` / `top` mặc định "Làm mới" / "Lên đầu trang"; `button` / `file` / `folder` bắt buộc có (hoặc `title-sh`, nhãn lấy dòng đầu của kết quả) |
+| `visible` / `visible-sh`, `readonly` / `readonly-sh`, `lock` / `lock-sh` | `[fab]` và `[[fab.item]]` | Giống item thường (mục 8, 9). Ở `[fab]` áp cho cả nút; ở `[[fab.item]]` áp cho từng mục |
+
+| type của mục | Hành vi | Khóa riêng |
+|---|---|---|
+| `refresh` | Làm mới trang hiện tại: đọc lại `get`, chạy lại `-sh` của mọi item trong trang (và điều kiện của chính nút nổi) | không có |
+| `top` | Kéo trang lên đầu | không có |
+| `button` | Chọn là chạy `script` ngay | đọc như item `button`: `script`, `shell`, `confirm`, `timeout`, `refresh`, `title-sh` |
+| `file` / `folder` | Mở trình chọn tệp / thư mục; chọn xong chạy `script` với `$id` là đường dẫn | đọc như item cùng tên: `id` (bắt buộc), `multi`, `ext`, `start`, `separator`, `hint`, `default`, `script`, `shell`, `confirm`, `timeout`, `refresh` |
+
+- `[fab]` không nhận `type` / `title` (bị bỏ qua, báo khóa lạ).
+- Mục `button` / `file` / `folder` được kiểm tra như item thường: thiếu `title`, thiếu hoặc trùng `id` (chung với item cùng trang) thì bỏ mục và báo cảnh báo. `id` của `file` / `folder` là biến như mọi item, được lưu và truyền cho lệnh khác. `refresh` của mục chỉ có tác dụng trong cùng trang.
+- Danh sách chỉ vẽ chữ: `desc`, `icon` của mục không được dùng.
+- `[fab]` ẩn (`visible` sai): mất nút. `readonly` đúng: nút mờ, không bấm được. `lock` đúng: bấm nút hiện snackbar lý do. `readonly` thắng `lock`.
+- `[[fab.item]]` ẩn: mất khỏi danh sách. `readonly`: dòng mờ, không chọn được. `lock`: chọn thì hiện lý do.
+- Chỉ tính các mục đang hiện: còn một mục thì không hiện danh sách, bấm nút là chạy luôn (điều kiện `readonly` / `lock` của mục đó áp lên nút); từ hai mục: hiện danh sách; không còn mục nào hiện: mất nút.
+- Khóa lạ, `type` thiếu hoặc không hợp lệ: bỏ qua mục đó và báo cảnh báo; không có mục hợp lệ nào thì không hiện nút.
+- Các type khác (link, page, input, select...) sẽ bổ sung sau.
+
 ## 6. Các trường chung của item
 
 | Trường | Bắt buộc | Mô tả |

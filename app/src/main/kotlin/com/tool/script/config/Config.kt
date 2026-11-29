@@ -34,6 +34,17 @@ enum class ShellMode { Live, Full, Hidden, Banner, Notice, Snackbar }
  * [placeholder] = true: dòng giữ chỗ khi tên app chưa đọc xong, màn hình chọn vẽ khung xương và không cho bấm. */
 data class SelectOption(val label: String, val value: String, val app: Boolean = false, val placeholder: Boolean = false)
 
+/** Điều kiện ẩn / chỉ đọc / khóa (docs/schema.md mục 9) dùng chung cho [Item] và nút nổi ([FabCond]); Render.kt tính theo giao diện này. */
+interface Conditions {
+    val visible: String?
+    val visibleSh: String?
+    val readonly: String?
+    val readonlySh: String?
+    val lock: String?
+    val lockMsg: String?
+    val lockSh: String?
+}
+
 data class Item(
     val type: ItemType,
     val id: String?,
@@ -45,13 +56,13 @@ data class Item(
     val iconSize: Float,
     val iconTint: Boolean,
     // visible / readonly / lock (docs/schema.md mục 9); bản -sh chạy lệnh shell, in 0 = sai, 1 hoặc 1|lý do = đúng
-    val visible: String?,
-    val visibleSh: String?,
-    val readonly: String?,
-    val readonlySh: String?,
-    val lock: String?,
-    val lockMsg: String?,
-    val lockSh: String?,
+    override val visible: String?,
+    override val visibleSh: String?,
+    override val readonly: String?,
+    override val readonlySh: String?,
+    override val lock: String?,
+    override val lockMsg: String?,
+    override val lockSh: String?,
     // title-sh / desc-sh: lệnh shell in tiêu đề (dòng đầu) / mô tả (cả đầu ra); title / desc là giá trị tạm và dự phòng
     val titleSh: String?,
     val descSh: String?,
@@ -98,12 +109,57 @@ data class Item(
     // file / folder: thư mục mở đầu của trình quản lý tệp, và (file) các đuôi tệp được hiện, rỗng = mọi tệp
     val start: String? = null,
     val ext: List<String> = emptyList(),
-)
+) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
 data class AppInfo(val name: String, val env: String? = null)
 
 data class PageRef(val id: String, val title: String, val icon: String, val file: String)
+
+/**
+ * Loại mục của nút nổi `fab`: refresh = làm mới trang hiện tại, top = kéo lên đầu trang,
+ * button = chạy `script`, file / folder = mở trình chọn tệp / thư mục rồi chạy `script` (đọc như item cùng tên).
+ */
+enum class FabType(val key: String) {
+    Refresh("refresh"), Top("top"), Button("button"), File("file"), Folder("folder");
+
+    companion object {
+        fun from(key: String?): FabType? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Điều kiện ẩn / chỉ đọc / khóa của nút nổi (`[fab]`) hoặc của một mục refresh / top (`[[fab.item]]`). */
+data class FabCond(
+    override val visible: String? = null,
+    override val visibleSh: String? = null,
+    override val readonly: String? = null,
+    override val readonlySh: String? = null,
+    override val lock: String? = null,
+    override val lockMsg: String? = null,
+    override val lockSh: String? = null,
+) : Conditions
+
+/** Các lệnh `-sh` của điều kiện (để `refresh` chạy lại). */
+fun Conditions.shellCommands(): List<String> = listOfNotNull(visibleSh, readonlySh, lockSh)
+
+/**
+ * Một mục của nút nổi. [item] chỉ có ở button / file / folder: mục được đọc như item cùng tên (script, shell, confirm, timeout, id, multi, ext, start...),
+ * khi đó [cond] chính là [item]. Với refresh / top, [cond] là [FabCond] đọc từ `[[fab.item]]`.
+ */
+data class FabEntry(val type: FabType, val title: String, val cond: Conditions = FabCond(), val item: Item? = null)
+
+/**
+ * Nút nổi của một trang (tab hoặc trang con). Các mục đang hiện: chỉ một thì bấm nút là chạy luôn, từ hai mục thì hiện danh sách.
+ * [icon] là icon của nút (null = mặc định theo loại của mục duy nhất, hoặc icon menu khi có nhiều mục).
+ * [cond] là điều kiện của cả nút: ẩn thì mất nút, chỉ đọc thì nút mờ và không bấm được, khóa thì bấm hiện lý do.
+ */
+data class Fab(val entries: List<FabEntry>, val icon: String? = null, val cond: FabCond = FabCond())
+
+/** Các item thật (button / file / folder) của nút nổi, để nạp giá trị mặc định và giá trị đã lưu như item của trang. */
+fun Fab?.entryItems(): List<Item> = this?.entries?.mapNotNull { it.item }.orEmpty()
+
+/** Kết quả đọc một file trang: danh sách item và nút nổi (null = không khai báo hoặc không hợp lệ). */
+data class ParsedPage(val items: List<Item>, val fab: Fab? = null)
 
 /**
  * Một trang đã nạp. [error] khác null nghĩa là file trang bị lỗi parse (trang hiện thông báo lỗi).
@@ -114,6 +170,7 @@ data class LoadedPage(
     val items: List<Item>,
     val error: String? = null,
     val warnings: List<String> = emptyList(),
+    val fab: Fab? = null,
 )
 
 /** Trang con mở từ item `link` có `page`. [file] là khóa; [title] lấy từ item link đầu tiên trỏ tới nó. */
@@ -127,6 +184,7 @@ data class SubPage(
     val action: Item? = null,
     /** Cảnh báo cấu hình của riêng file này (không gồm lỗi parse). */
     val warnings: List<String> = emptyList(),
+    val fab: Fab? = null,
 )
 
 data class LoadedConfig(
@@ -171,9 +229,14 @@ object TomlParser {
     )
 
     private val APP_KEYS = setOf("name", "env", "lang", "lang-sh", "load-string", "load-string-sh")
-    private val MAIN_KEYS = setOf("app", "tab", "page")
+    private val MAIN_KEYS = setOf("app", "tab", "page", "fab")
     private val TAB_KEYS = setOf("id", "title", "icon", "file")
-    private val PAGE_KEYS = setOf("item", "group")
+    private val PAGE_KEYS = setOf("item", "group", "fab")
+
+    /** Khóa điều kiện dùng được ở `[fab]` (cả nút) và `[[fab.item]]` (từng mục). */
+    private val FAB_COND_KEYS = setOf("visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh")
+    private val FAB_KEYS = setOf("icon", "item") + FAB_COND_KEYS
+    private val FAB_ITEM_KEYS = setOf("type", "title") + FAB_COND_KEYS
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
@@ -220,6 +283,7 @@ object TomlParser {
         val pages = mutableListOf<PageRef>()
         val seen = HashSet<String>()
         if (root["page"] != null) warnings += AppText.get(R.string.cfg_page_renamed, file)
+        if (root["fab"] != null) warnings += AppText.get(R.string.cfg_fab_main, file)
         val array = root["tab"] as? TomlArray
         array?.forEachIndexed { index, element ->
             val t = element as? TomlTable
@@ -251,7 +315,7 @@ object TomlParser {
     /** Dòng mở bảng `[[item]]` / `[[group]]` ở cấp trang (không khớp `[[group.item]]`). */
     private val BLOCK_HEADER = Regex("""^[ \t]*\[\[[ \t]*(item|group)[ \t]*\]\]""", RegexOption.MULTILINE)
 
-    fun parsePage(file: String, text: String, warnings: MutableList<String>): List<Item> {
+    fun parsePage(file: String, text: String, warnings: MutableList<String>): ParsedPage {
         val root = parseTable(file, text)
         warnUnknownKeys(root, PAGE_KEYS, file, warnings)
         val ids = HashSet<String>()
@@ -276,16 +340,93 @@ object TomlParser {
             val element = if (isGroup) groups[number - 1] else items[number - 1]
             parseEntry(element, isGroup, "$file: $kind #$number", warnings, ids)?.let { out += it }
         }
-        return resolveRefresh(file, out, warnings)
+        val fab = parseFab(file, root, warnings, ids)?.let { resolveFabRefresh(file, it, out, warnings) }
+        return ParsedPage(resolveRefresh(file, out, warnings), fab)
+    }
+
+    /**
+     * `[fab]` (nút nổi) chỉ để đổi `icon` của nút và bọc các mục `[[fab.item]]`; `type` / `title` đặt ở `[fab]` bị bỏ qua (báo khóa lạ).
+     * `visible` / `readonly` / `lock` đặt ở `[fab]` áp cho cả nút, đặt ở `[[fab.item]]` áp cho từng mục.
+     * Không có mục hợp lệ nào thì không hiện nút và báo cảnh báo.
+     */
+    /** Mục button / file / folder của nút nổi có thể có `refresh`: gộp theo các item của trang ([pageItems]) như item thường. */
+    private fun resolveFabRefresh(file: String, fab: Fab, pageItems: List<Item>, warnings: MutableList<String>): Fab = fab.copy(
+        entries = fab.entries.map { entry ->
+            val item = entry.item ?: return@map entry
+            val resolved = resolveRefresh(file, listOf(item), warnings, scope = pageItems).single()
+            entry.copy(cond = resolved, item = resolved)
+        },
+    )
+
+    private fun parseFab(file: String, root: TomlTable, warnings: MutableList<String>, ids: MutableSet<String>): Fab? {
+        val node = root["fab"] ?: return null
+        val label = "$file: [fab]"
+        val table = node as? TomlTable ?: run {
+            warnings += AppText.get(R.string.cfg_fab_empty, label)
+            return null
+        }
+        warnUnknownKeys(table, FAB_KEYS, label, warnings)
+        val entries = mutableListOf<FabEntry>()
+        fun add(t: TomlTable, where: String) {
+            val key = t.str("type")?.trim()
+            if (key.isNullOrEmpty()) {
+                warnings += AppText.get(R.string.cfg_fab_type_missing, where)
+                return
+            }
+            val type = FabType.from(key) ?: run {
+                warnings += AppText.get(R.string.cfg_fab_type_unknown, where, key)
+                return
+            }
+            when (type) {
+                FabType.Refresh, FabType.Top -> {
+                    warnUnknownKeys(t, FAB_ITEM_KEYS, where, warnings)
+                    val fallback = AppText.get(if (type == FabType.Refresh) R.string.fab_refresh else R.string.fab_top)
+                    entries += FabEntry(type, t.str("title")?.takeIf { it.isNotBlank() } ?: fallback, parseFabCond(t))
+                }
+                // button / file / folder: đọc như item cùng tên (cùng khóa, cùng kiểm tra id, title...); điều kiện lấy từ chính item.
+                FabType.Button, FabType.File, FabType.Folder -> {
+                    val item = parseItem(t, warnings, ids, where, false) ?: return
+                    entries += FabEntry(type, item.title, item, item)
+                }
+            }
+        }
+        (table["item"] as? TomlArray)?.forEachIndexed { index, element ->
+            val where = "$file: [[fab.item]] #${index + 1}"
+            val t = element as? TomlTable
+            if (t == null) {
+                warnings += AppText.get(R.string.cfg_fab_empty, where)
+                return@forEachIndexed
+            }
+            add(t, where)
+        }
+        if (entries.isEmpty()) {
+            warnings += AppText.get(R.string.cfg_fab_empty, label)
+            return null
+        }
+        return Fab(entries, table.str("icon")?.takeIf { it.isNotBlank() }, parseFabCond(table))
+    }
+
+    /** Đọc `visible` / `readonly` / `lock` (và bản `-sh`) giống item thường; `lock = "điều kiện|lý do"`. */
+    private fun parseFabCond(t: TomlTable): FabCond {
+        val (lockCondition, lockRawMsg) = ConditionEvaluator.splitMessage(t.str("lock").orEmpty())
+        return FabCond(
+            visible = t.str("visible")?.takeIf { it.isNotBlank() },
+            visibleSh = t.str("visible-sh")?.takeIf { it.isNotBlank() },
+            readonly = t.str("readonly")?.takeIf { it.isNotBlank() },
+            readonlySh = t.str("readonly-sh")?.takeIf { it.isNotBlank() },
+            lock = lockCondition.takeIf { it.isNotBlank() },
+            lockMsg = lockRawMsg?.let { strings.resolve(it) },
+            lockSh = t.str("lock-sh")?.takeIf { it.isNotBlank() },
+        )
     }
 
     /**
      * Khóa `refresh` chỉ có tác dụng trong cùng trang: `true` thành mọi item của trang, `"id1,id2"` chỉ giữ các id có trong trang
      * (id lạ báo cảnh báo và bỏ qua). Kết quả là `refreshIds` (id để đọc lại `get`) và `refreshSh` (lệnh `-sh` của các item đó).
      */
-    private fun resolveRefresh(file: String, items: List<Item>, warnings: MutableList<String>): List<Item> {
+    private fun resolveRefresh(file: String, items: List<Item>, warnings: MutableList<String>, scope: List<Item> = items): List<Item> {
         fun flatten(list: List<Item>): List<Item> = list.flatMap { listOf(it) + flatten(it.children) }
-        val all = flatten(items)
+        val all = flatten(scope)
         val byId = all.mapNotNull { item -> item.id?.let { it to item } }.toMap()
         fun resolve(item: Item): Item {
             val children = item.children.map(::resolve)
@@ -706,7 +847,8 @@ object ConfigRepository {
         }
         val pages = refs.map { ref ->
             try {
-                LoadedPage(ref, TomlParser.parsePage(ref.file, readAsset(context, ref.file), byFile.warningsOf(ref.file)))
+                val parsed = TomlParser.parsePage(ref.file, readAsset(context, ref.file), byFile.warningsOf(ref.file))
+                LoadedPage(ref, parsed.items, fab = parsed.fab)
             } catch (e: ConfigParseException) {
                 LoadedPage(ref, emptyList(), error = e.message ?: AppText.get(R.string.cfg_parse_error, ref.file))
             } catch (e: java.io.IOException) {
@@ -752,7 +894,10 @@ object ConfigRepository {
                     }
                     val pageWarnings = byFile.warningsOf(page)
                     val sub = try {
-                        SubPage(page, link.title, dialogItems(page, link, TomlParser.parsePage(page, readAsset(context, page), pageWarnings), pageWarnings), dialog = link.dialog, action = link)
+                        val parsed = TomlParser.parsePage(page, readAsset(context, page), pageWarnings)
+                        // Dialog chỉ để truyền biến, không có nút nổi: khai báo fab trong trang dialog bị bỏ qua.
+                        if (link.dialog && parsed.fab != null) pageWarnings.add(AppText.get(R.string.cfg_fab_dialog, page))
+                        SubPage(page, link.title, dialogItems(page, link, parsed.items, pageWarnings), dialog = link.dialog, action = link, fab = parsed.fab.takeUnless { link.dialog })
                     } catch (e: ConfigParseException) {
                         SubPage(page, link.title, emptyList(), error = e.message ?: AppText.get(R.string.cfg_parse_error, page), dialog = link.dialog, action = link)
                     } catch (e: java.io.IOException) {

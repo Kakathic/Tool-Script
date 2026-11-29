@@ -246,7 +246,7 @@ class RenderEnv(
  * Item có được vẽ không: `visible` và `visible-sh` (có cả hai thì phải đúng cả hai). `visible-sh` chưa có kết quả
  * hoặc lệnh lỗi thì coi như hiện. Đọc kho biến và kết quả `-sh` nên tự vẽ lại khi chúng đổi.
  */
-fun isShown(item: Item, env: RenderEnv): Boolean {
+fun isShown(item: com.tool.script.config.Conditions, env: RenderEnv): Boolean {
     val visible = item.visible
     if (visible != null && !env.store.evaluate(visible)) return false
     val sh = item.visibleSh
@@ -267,7 +267,7 @@ private fun withShellText(item: Item, env: RenderEnv): Item {
 }
 
 /** `readonly` hoặc `readonly-sh` đúng thì item mờ và không bấm được. */
-private fun isReadonly(item: Item, env: RenderEnv): Boolean {
+fun isReadonly(item: com.tool.script.config.Conditions, env: RenderEnv): Boolean {
     val cond = item.readonly
     if (cond != null && env.store.evaluate(cond)) return true
     val sh = item.readonlySh
@@ -275,7 +275,7 @@ private fun isReadonly(item: Item, env: RenderEnv): Boolean {
 }
 
 /** Item bị `lock` thì trả lý do ("" = dùng câu mặc định), không bị khóa thì null. */
-private fun lockMessage(item: Item, env: RenderEnv): String? {
+fun lockMessage(item: com.tool.script.config.Conditions, env: RenderEnv): String? {
     val cond = item.lock
     if (cond != null && env.store.evaluate(cond)) return item.lockMsg.orEmpty()
     val sh = item.lockSh

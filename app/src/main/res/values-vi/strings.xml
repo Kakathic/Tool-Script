@@ -245,4 +245,12 @@
     <string name="path_empty">Thư mục trống</string>
     <string name="path_current">Thư mục hiện tại</string>
     <string name="path_quick_open">Mở thư mục nhanh</string>
+    <string name="fab_refresh">Làm mới</string>
+    <string name="fab_top">Lên đầu trang</string>
+    <string name="fab_menu">Menu</string>
+    <string name="cfg_fab_main">%1$s: [fab] không dùng được trong main.toml, bỏ qua</string>
+    <string name="cfg_fab_dialog">%1$s: [fab] không hiện trong trang dialog, bỏ qua</string>
+    <string name="cfg_fab_empty">%1$s: không có mục hợp lệ nào, không hiện nút</string>
+    <string name="cfg_fab_type_missing">%1$s: thiếu type (refresh, top, button, file, folder), bỏ qua</string>
+    <string name="cfg_fab_type_unknown">%1$s: type \"%2$s\" không hỗ trợ (refresh, top, button, file, folder), bỏ qua</string>
 </resources>

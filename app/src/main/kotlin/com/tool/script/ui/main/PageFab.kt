@@ -1,0 +1,193 @@
+package com.tool.script.ui.main
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.tool.script.R
+import com.tool.script.config.Fab
+import com.tool.script.config.FabEntry
+import com.tool.script.config.FabType
+import com.tool.script.config.ItemType
+import com.tool.script.ui.render.FilePickerSlot
+import com.tool.script.ui.render.RenderEnv
+import com.tool.script.ui.render.isReadonly
+import com.tool.script.ui.render.isShown
+import com.tool.script.ui.render.lockMessage
+import com.tool.script.util.AppIcons
+import com.tool.script.util.Util
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** Kích thước nút nổi và lề của nó so với mép phải / phía trên thanh tab (dùng ở Main.kt). */
+internal val FabSize = 56.dp
+internal val FabSideMargin = 16.dp
+internal val FabBottomGap = 16.dp
+
+private const val FabPressedAlpha = 0.6f
+
+/** Độ mờ của nút / dòng ở trạng thái chỉ đọc. */
+private const val FabReadonlyAlpha = 0.4f
+
+/** Icon mặc định của nút khi chỉ có một mục: theo loại của mục đó. */
+private fun FabType.defaultIcon(): String = when (this) {
+    FabType.Refresh -> AppIcons.BarRestart
+    FabType.Top -> AppIcons.FabTop
+    FabType.Button -> AppIcons.BarRun
+    FabType.File -> AppIcons.BarFile
+    FabType.Folder -> AppIcons.BarFolder
+}
+
+/** Nhãn của mục: có `title-sh` (button / file / folder) và đã có kết quả thì lấy dòng đầu của nó, không thì `title`. */
+@Composable
+private fun fabTitle(entry: FabEntry, env: RenderEnv): String {
+    val sh = entry.item?.titleSh ?: return entry.title
+    return env.flags.text(sh)?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim() ?: entry.title
+}
+
+/**
+ * Mục file / folder mở trình chọn tệp (như item cùng tên), chọn xong chạy `script` với `$id` là đường dẫn; mục button chạy `script` qua [onEntry].
+ * Nút nổi của một trang. Chỉ tính các mục đang hiện (`visible` / `visible-sh`): một mục thì bấm là chạy luôn ([onEntry]); từ hai mục thì mở danh sách
+ * (menu Miuix neo theo nút), chọn mục nào chạy mục đó. Không còn mục nào hoặc `[fab]` bị ẩn thì không vẽ nút.
+ * Điều kiện của `[fab]` áp cho cả nút: `readonly` thì nút mờ và không bấm được, `lock` thì bấm hiện snackbar lý do.
+ * Điều kiện của từng `[[fab.item]]`: `readonly` thì dòng mờ và không chọn được, `lock` thì chọn hiện lý do. Với một mục duy nhất, điều kiện của mục áp lên nút.
+ * Icon nút: `icon` của `[fab]`, không có thì icon theo loại (một mục) hoặc icon menu (nhiều mục).
+ */
+@Composable
+fun PageFab(fab: Fab, env: RenderEnv, onEntry: (FabEntry) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    var open by remember { mutableStateOf(false) }
+    // Mục file / folder đang mở trình chọn (null = không mở).
+    var picking by remember { mutableStateOf<FabEntry?>(null) }
+    val defaultLock = stringResource(R.string.lock_default_msg)
+    val menuDescription = stringResource(R.string.fab_menu)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressedAlpha by animateFloatAsState(if (pressed) FabPressedAlpha else 1f, tween(90), label = "fabPress")
+
+    val shown = fab.entries.filter { isShown(it.cond, env) }
+    if (!isShown(fab.cond, env) || shown.isEmpty()) return
+    val single = shown.singleOrNull()
+    val icon = fab.icon ?: single?.type?.defaultIcon() ?: AppIcons.FabMenu
+    val description = single?.let { fabTitle(it, env) } ?: menuDescription
+    // readonly thắng lock (giống item): nút mờ và không bấm được thì không cần hiện lý do.
+    val runEntry: (FabEntry) -> Unit = { entry ->
+        if (entry.type == FabType.File || entry.type == FabType.Folder) picking = entry else onEntry(entry)
+    }
+    val readonly = isReadonly(fab.cond, env) || (single != null && isReadonly(single.cond, env))
+    val lockText = if (readonly) null else (lockMessage(fab.cond, env) ?: single?.let { lockMessage(it.cond, env) })?.ifBlank { defaultLock }
+
+    Box(modifier) {
+        Box(
+            modifier = Modifier
+                .size(FabSize)
+                .graphicsLayer { alpha = pressedAlpha * (if (readonly) FabReadonlyAlpha else 1f) }
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.primary)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = !readonly,
+                    role = Role.Button,
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    when {
+                        lockText != null -> env.feedback.showSnackbar(lockText)
+                        single != null -> runEntry(single)
+                        else -> open = !open
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = Util.iconModel(icon),
+                contentDescription = description,
+                modifier = Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
+            )
+        }
+        val pickItem = picking?.item
+        FilePickerSlot(
+            show = pickItem != null,
+            title = pickItem?.title.orEmpty(),
+            folder = pickItem?.type == ItemType.Folder,
+            multi = pickItem?.multi == true,
+            ext = pickItem?.ext.orEmpty(),
+            start = pickItem?.start ?: "/sdcard",
+            separator = pickItem?.separator ?: "\n",
+            current = pickItem?.id?.let { env.store[it] }.orEmpty(),
+            onDismiss = { picking = null },
+            onConfirm = { newValue ->
+                val id = pickItem?.id
+                picking = null
+                if (pickItem != null && id != null) {
+                    env.run(pickItem, pickItem.script, mapOf(id to newValue)) { result ->
+                        if (result.ok) env.store[id] = newValue
+                    }
+                }
+            },
+        )
+        if (single == null) {
+            OverlayListPopup(
+                show = open,
+                alignment = PopupPositionProvider.Align.End,
+                onDismissRequest = { open = false },
+            ) {
+                ListPopupColumn {
+                    shown.forEachIndexed { index, entry ->
+                        val rowReadonly = isReadonly(entry.cond, env)
+                        val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
+                        Box(Modifier.alpha(if (rowReadonly) FabReadonlyAlpha else 1f)) {
+                            DropdownImpl(
+                                text = fabTitle(entry, env),
+                                optionSize = shown.size,
+                                isSelected = false,
+                                index = index,
+                                onSelectedIndexChange = {
+                                    when {
+                                        rowReadonly -> Unit
+                                        rowLock != null -> {
+                                            open = false
+                                            env.feedback.showSnackbar(rowLock)
+                                        }
+                                        else -> {
+                                            open = false
+                                            runEntry(entry)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

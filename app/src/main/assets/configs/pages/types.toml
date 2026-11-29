@@ -94,6 +94,15 @@ desc  = "Ô đường dẫn và trình quản lý tệp: chọn tệp, thư mụ
 page  = "pages/types/file.toml"
 
 [[group]]
+title = "Nút nổi"
+
+[[group.item]]
+type  = "link"
+title = "fab"
+desc  = "Nút nổi góc dưới phải: refresh, top; một mục chạy luôn, nhiều mục hiện danh sách"
+page  = "pages/types/fab.toml"
+
+[[group]]
 title = "Điều hướng và bố cục"
 
 [[group.item]]

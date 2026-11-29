@@ -19,4 +19,6 @@ object AppIcons {
     const val BarRun = "icons/bar_run.svg"
     const val BarFolder = "icons/bar_folder.svg"
     const val BarFile = "icons/bar_file.svg"
+    const val FabTop = "icons/fab_top.svg"
+    const val FabMenu = "icons/fab_menu.svg"
 }

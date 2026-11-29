@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.tool.script.config.ConfigParseException
 import com.tool.script.config.ConfigRepository
 import com.tool.script.config.Item
+import com.tool.script.config.entryItems
 import com.tool.script.config.ItemType
 import com.tool.script.config.LoadedConfig
 import com.tool.script.config.normalizeApps
@@ -159,15 +160,15 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
             "ROOT_MODE" to executor.rootMode,
         )
         val defaults = LinkedHashMap<String, String>()
-        config.pages.forEach { collectDefaults(it.items, defaults) }
-        config.subPages.values.forEach { collectDefaults(it.items, defaults) }
+        config.pages.forEach { collectDefaults(it.items + it.fab.entryItems(), defaults) }
+        config.subPages.values.forEach { collectDefaults(it.items + it.fab.entryItems(), defaults) }
 
         // Giá trị đã lưu: mỗi item có id một file trong files/state (tên file = id), chỉ được tạo khi giá trị đổi.
         // Có file hợp lệ thì lấy giá trị trong đó; chưa có file thì dùng mặc định (không ghi gì); file hỏng thì xóa. Item không id không lưu.
         val specs = LinkedHashMap<String, Item>()
         val duplicateIds = LinkedHashSet<String>()
-        config.pages.forEach { collectPersisted(it.items, specs, duplicateIds) }
-        config.subPages.values.forEach { collectPersisted(it.items, specs, duplicateIds) }
+        config.pages.forEach { collectPersisted(it.items + it.fab.entryItems(), specs, duplicateIds) }
+        config.subPages.values.forEach { collectPersisted(it.items + it.fab.entryItems(), specs, duplicateIds) }
         duplicateIds.forEach { log(app.getString(R.string.boot_duplicate_id, it)) }
         val files = StateFiles(File(app.filesDir, "state"))
         val values = LinkedHashMap(defaults)
