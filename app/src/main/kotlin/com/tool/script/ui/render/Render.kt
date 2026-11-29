@@ -932,24 +932,23 @@ private fun PathItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
             )
         }
     }
-    if (showPicker) {
-        FilePicker(
-            title = item.title,
-            folder = item.type == ItemType.Folder,
-            multi = item.multi,
-            ext = item.ext,
-            start = item.start ?: "/sdcard",
-            separator = item.separator,
-            current = current,
-            onDismiss = { showPicker = false },
-            onConfirm = { newValue ->
-                showPicker = false
-                env.run(item, item.script, mapOf(id to newValue)) { result ->
-                    if (result.ok) env.store[id] = newValue
-                }
-            },
-        )
-    }
+    FilePickerSlot(
+        show = showPicker,
+        title = item.title,
+        folder = item.type == ItemType.Folder,
+        multi = item.multi,
+        ext = item.ext,
+        start = item.start ?: "/sdcard",
+        separator = item.separator,
+        current = current,
+        onDismiss = { showPicker = false },
+        onConfirm = { newValue ->
+            showPicker = false
+            env.run(item, item.script, mapOf(id to newValue)) { result ->
+                if (result.ok) env.store[id] = newValue
+            }
+        },
+    )
 }
 
 // Chọn một: hàng hiện mục đang chọn. Hộp nhỏ (dưới 6 mục): chạm mục là lưu và chạy `script` luôn (chỉ khi có thay đổi), không có nút. Toàn màn hình (từ 6 mục, có ô tìm): chọn rồi bấm Xác nhận mới lưu và chạy.

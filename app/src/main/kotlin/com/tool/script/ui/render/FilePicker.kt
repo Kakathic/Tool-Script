@@ -5,6 +5,11 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,7 +52,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +85,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.tool.script.R
 import com.tool.script.executor.ExecutorManager
+import com.tool.script.ui.main.LocalBlurRequests
 import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.util.AppIcons
@@ -95,11 +106,85 @@ private val PICKER_CONTROL_HEIGHT = 50.dp
 private val PICKER_ROW_MARGIN = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
 private const val LIST_TIMEOUT_SEC = 15
 
+/** Độ đục của nền trình chọn tệp khi có blur: phần còn lại là trang phía sau đã làm mờ (cùng mức với màn hình chọn của select). */
+private const val PICKER_GLASS_ALPHA = 0.6f
+
 private data class PathEntry(val name: String, val isDir: Boolean)
 
 private fun joinPath(dir: String, name: String) = if (dir == "/") "/$name" else "$dir/$name"
 
 private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }
+
+/** Một lần mở trình chọn tệp, gửi lên [FilePickerHost] để vẽ ở gốc cây giao diện (dùng chung nền mờ của trang). */
+@Stable
+internal class FilePickerRequest(
+    val title: String,
+    val folder: Boolean,
+    val multi: Boolean,
+    val ext: List<String>,
+    val start: String,
+    val separator: String,
+    val current: String,
+    val onDismiss: () -> Unit,
+    val onConfirm: (String) -> Unit,
+)
+
+@Stable
+class FilePickerHost {
+    internal var request by mutableStateOf<FilePickerRequest?>(null)
+}
+
+/** [FilePickerHost] của Main; null (không có host) thì trình chọn mở bằng cửa sổ riêng, nền đặc như trước. */
+val LocalFilePickerHost = staticCompositionLocalOf<FilePickerHost?> { null }
+
+/** Chỗ item `file` / `folder` gọi: [show] = true thì mở trình chọn (qua [LocalFilePickerHost], không có thì mở cửa sổ riêng), false hoặc item rời khỏi cây thì đóng. */
+@Composable
+internal fun FilePickerSlot(
+    show: Boolean,
+    title: String,
+    folder: Boolean,
+    multi: Boolean,
+    ext: List<String>,
+    start: String,
+    separator: String,
+    current: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val host = LocalFilePickerHost.current
+    if (host == null) {
+        if (show) FilePicker(title, folder, multi, ext, start, separator, current, onDismiss, onConfirm)
+    } else {
+        val latestDismiss by rememberUpdatedState(onDismiss)
+        val latestConfirm by rememberUpdatedState(onConfirm)
+        DisposableEffect(show) {
+            if (!show) return@DisposableEffect onDispose {}
+            val request = FilePickerRequest(title, folder, multi, ext, start, separator, current, { latestDismiss() }, { latestConfirm(it) })
+            host.request = request
+            onDispose { if (host.request === request) host.request = null }
+        }
+    }
+}
+
+/** Đặt ở gốc Main, trên trang và dưới các popup: vẽ trình chọn tệp đang được yêu cầu (nếu có). */
+@Composable
+fun FilePickerFullScreenHost(host: FilePickerHost) {
+    val request = host.request ?: return
+    key(request) {
+        FilePicker(
+            title = request.title,
+            folder = request.folder,
+            multi = request.multi,
+            ext = request.ext,
+            start = request.start,
+            separator = request.separator,
+            current = request.current,
+            onDismiss = request.onDismiss,
+            onConfirm = request.onConfirm,
+            inline = true,
+        )
+    }
+}
 
 /**
  * Màn hình chọn tệp / thư mục toàn màn hình.
@@ -118,6 +203,7 @@ internal fun FilePicker(
     current: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    inline: Boolean = false,
 ) {
     val initial = remember { current.split(separator).map { it.trim() }.filter { it.startsWith("/") } }
     var dir by remember { mutableStateOf(initial.firstOrNull()?.let(::parentOf) ?: start.ifBlank { "/" }) }
@@ -138,6 +224,33 @@ internal fun FilePicker(
     }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+
+    // Inline: trượt từ dưới lên khi mở; khi đóng (Hủy, Xác nhận, Back) thì trượt xuống xong mới gọi onDismiss / onConfirm. Cửa sổ riêng: gọi ngay.
+    val transition = remember { MutableTransitionState(false).apply { targetState = true } }
+    var afterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val close: (() -> Unit) -> Unit = { after ->
+        if (!inline) {
+            after()
+        } else if (afterClose == null) {
+            afterClose = after
+            transition.targetState = false
+        }
+    }
+    LaunchedEffect(afterClose, transition.currentState) {
+        val after = afterClose
+        if (after != null && !transition.currentState && transition.isIdle) after()
+    }
+    // Có blur (chỉ ở chế độ inline): đăng ký để DialogBlurScrim làm mờ trang phía sau; bỏ đăng ký ngay khi bắt đầu đóng để nền mờ tan cùng lúc màn hình trượt xuống.
+    val requests = LocalBlurRequests.current
+    val glass = inline && requests != null
+    if (glass && requests != null) {
+        val open = transition.targetState
+        DisposableEffect(open) {
+            if (open) requests.dialogs++
+            onDispose { if (open) requests.dialogs-- }
+        }
+    }
+    val bgColor = MiuixTheme.colorScheme.background.let { if (glass) it.copy(alpha = PICKER_GLASS_ALPHA) else it }
 
     val listState = rememberLazyListState()
     // Sang thư mục khác thì danh sách về đầu.
@@ -199,7 +312,10 @@ internal fun FilePicker(
     val confirm = {
         // Thư mục: không chọn gì thì lấy thư mục đang mở. Tệp: phải chọn ít nhất một.
         val result = if (selected.isNotEmpty()) selected.toList() else if (folder) listOf(dir) else emptyList()
-        if (result.isNotEmpty()) onConfirm(result.joinToString(separator))
+        if (result.isNotEmpty()) {
+            val value = result.joinToString(separator)
+            close { onConfirm(value) }
+        }
     }
     val canConfirm = selected.isNotEmpty() || folder
 
@@ -209,17 +325,22 @@ internal fun FilePicker(
     // Dialog là cửa sổ riêng nên phím Back vào thẳng cửa sổ này (gọi onDismissRequest), BackHandler của Activity không nhận được.
     // Back lùi từng cấp lên thư mục cha; tới thư mục `start` (hoặc "/") thì Back đóng màn hình chọn.
     val onBack = {
-        if (dir == startDir || dir == "/") onDismiss() else go(parentOf(dir))
+        if (dir == startDir || dir == "/") close(onDismiss) else go(parentOf(dir))
     }
-    Dialog(
-        onDismissRequest = onBack,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
+    val pickerBody: @Composable () -> Unit = {
         // Danh sách kéo dài xuống tận đáy, cuộn xuyên qua phía sau hai nút; hai nút nổi ở đáy trên một dải chuyển dần sang màu nền.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MiuixTheme.colorScheme.background)
+                .background(bgColor)
+                // Inline: chặn chạm xuyên xuống trang phía sau qua phần nền bán trong suốt.
+                .then(
+                    if (inline) {
+                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    } else {
+                        Modifier
+                    },
+                )
                 .statusBarsPadding()
                 .imePadding(),
         ) {
@@ -432,8 +553,8 @@ internal fun FilePicker(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
-                        1f to MiuixTheme.colorScheme.background,
+                        0.4f to bgColor.copy(alpha = bgColor.alpha * 0.92f),
+                        1f to bgColor,
                     ),
                 ),
         )
@@ -444,7 +565,7 @@ internal fun FilePicker(
                 .padding(PICKER_MARGIN),
             horizontalArrangement = Arrangement.spacedBy(PICKER_MARGIN),
         ) {
-            DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT))
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = { close(onDismiss) }, modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT))
             DialogButton(
                 text = stringResource(if (folder && selected.isEmpty()) R.string.path_pick_here else R.string.action_confirm),
                 onClick = { if (canConfirm) confirm() },
@@ -452,6 +573,24 @@ internal fun FilePicker(
                 primary = true,
             )
         }
+        }
+    }
+    if (inline) {
+        BackHandler { onBack() }
+        AnimatedVisibility(
+            visibleState = transition,
+            enter = slideInVertically(animationSpec = tween(300)) { it },
+            exit = slideOutVertically(animationSpec = tween(220)) { it },
+        ) {
+            pickerBody()
+        }
+    } else {
+        // Dialog là cửa sổ riêng nên phím Back vào thẳng cửa sổ này (gọi onDismissRequest).
+        Dialog(
+            onDismissRequest = onBack,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            pickerBody()
         }
     }
 }

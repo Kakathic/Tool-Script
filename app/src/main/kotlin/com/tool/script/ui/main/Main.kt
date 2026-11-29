@@ -124,6 +124,9 @@ import com.tool.script.ui.render.ItemRenderer
 import com.tool.script.ui.render.LocalSelectHost
 import com.tool.script.ui.render.PageErrorCard
 import com.tool.script.ui.render.RenderEnv
+import com.tool.script.ui.render.FilePickerFullScreenHost
+import com.tool.script.ui.render.FilePickerHost
+import com.tool.script.ui.render.LocalFilePickerHost
 import com.tool.script.ui.render.SelectFullScreenHost
 import com.tool.script.ui.render.SelectHost
 import com.tool.script.ui.render.isShown
@@ -331,6 +334,8 @@ fun MainScreen(
     val blurRequests = remember { BlurRequests() }
     // Màn hình chọn toàn màn hình (select từ 6 mục) vẽ ở gốc để dùng chung nền mờ của trang.
     val selectHost = remember { SelectHost() }
+    // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
+    val filePickerHost = remember { FilePickerHost() }
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -338,6 +343,7 @@ fun MainScreen(
         LocalGlassEnabled provides (glassEnabled && isBlurSupported()),
         LocalGlassBackdrop provides fullBackdrop,
         LocalSelectHost provides selectHost,
+        LocalFilePickerHost provides filePickerHost,
     ) {
         // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
         Scaffold { _ ->
@@ -525,6 +531,7 @@ fun MainScreen(
                 }
                 // Chọn toàn màn hình: cùng chỗ với log toàn màn hình (ngoài lớp bị menu làm mờ, trên trang và dialog sheet).
                 SelectFullScreenHost(selectHost)
+                FilePickerFullScreenHost(filePickerHost)
                 // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
                 lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
                     val compactFile = lastDialog.file.orEmpty()
@@ -876,7 +883,7 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
     val maxContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     BlurDialog(show = show, onDismissRequest = onBack, title = page.title, centered = true, fullScreen = true, glassStyle = true) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
-        CompositionLocalProvider(LocalSelectHost provides null) {
+        CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
         val contentScroll = rememberScrollState()
         Column(Modifier.fillMaxWidth()) {
             Column(
