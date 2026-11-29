@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Dialog giữa màn hình tự vẽ cho dialog nhỏ gọn: bỏ giới hạn 2/3 chiều cao của OverlayDialog / GlassDialog (Miuix).
- * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (chừa lề 16dp quanh dialog, kể cả khi xoay ngang) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
+ * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (xoay dọc chừa lề 16dp quanh dialog; xoay ngang chỉ chừa lề 16dp hai bên, trên / dưới chỉ trừ thanh hệ thống) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
  * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau ở cả hai kiểu (đăng ký qua [LocalBlurRequests] như [BlurDialog]); không có blur thì chỉ tự vẽ lớp tối.
  * Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  */
@@ -62,6 +63,9 @@ fun FitDialog(
         }
     }
     BackHandler(enabled = show) { onDismissRequest() }
+    // Xoay ngang: không chừa lề trên / dưới, chỉ trừ thanh hệ thống (safeDrawing); xoay dọc giữ lề 16dp.
+    val config = LocalConfiguration.current
+    val verticalMargin = if (config.screenWidthDp > config.screenHeightDp) 0.dp else 16.dp
 
     // Không có blur: tự vẽ lớp tối nhẹ như OverlayDialog.
     if (requests == null) {
@@ -80,7 +84,7 @@ fun FitDialog(
                 .fillMaxSize()
                 .pointerInput(Unit) { detectTapGestures(onTap = { onDismissRequest() }) }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = verticalMargin),
             contentAlignment = Alignment.Center,
         ) {
             val backdrop = LocalGlassBackdrop.current
