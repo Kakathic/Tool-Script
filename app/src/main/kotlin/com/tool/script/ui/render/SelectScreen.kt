@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -292,6 +293,8 @@ internal fun SelectFullScreen(
     // Chiều cao vùng hai nút ở đáy (nút + lề trên dưới + thanh điều hướng): dải mờ phủ đúng vùng này, danh sách chừa đệm cuối bằng nó để dòng cuối cuộn lên được trên nút.
     val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    val listState = rememberLazyListState()
+
     val screen: @Composable () -> Unit = {
         AnimatedVisibility(
             visibleState = transition,
@@ -380,14 +383,14 @@ internal fun SelectFullScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = SCREEN_MARGIN),
+                            .fillMaxWidth(),
                     ) {
                         if (multi) {
                             BasicComponent(
                                 insideMargin = ListRowMargin,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(horizontal = SCREEN_MARGIN)
                                     .clickable(
                                         enabled = visible.isNotEmpty() && !loading,
                                         interactionSource = remember { MutableInteractionSource() },
@@ -403,10 +406,12 @@ internal fun SelectFullScreen(
                                     )
                                 },
                             )
-                            HorizontalDivider()
+                            HorizontalDivider(Modifier.padding(horizontal = SCREEN_MARGIN))
                         } else {
                             // Chọn một: không có ô Chọn tất cả nên đường kẻ nằm thẳng dưới ô tìm, ngăn ô tìm với danh sách.
-                            HorizontalDivider()
+                            // Khoảng trống ô tìm -> đường kẻ = SCREEN_MARGIN, bằng khoảng từ mô tả (desc) xuống ô tìm (phần đệm trên 12dp + Spacer phía trên 4dp).
+                            Spacer(Modifier.height(ListRowMargin.calculateTopPadding()))
+                            HorizontalDivider(Modifier.padding(horizontal = SCREEN_MARGIN))
                         }
                         if (visible.isEmpty()) {
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -417,7 +422,11 @@ internal fun SelectFullScreen(
                                 )
                             }
                         } else {
-                            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = buttonBandHeight)) {
+                            LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth().listScrollbar(listState, buttonBandHeight),
+                                state = listState,
+                                contentPadding = PaddingValues(start = SCREEN_MARGIN, end = SCREEN_MARGIN, bottom = buttonBandHeight),
+                            ) {
                                 items(visible) { option ->
                                     if (option.placeholder) {
                                         SkeletonRow(shimmer ?: rememberShimmerBrush(), multi)

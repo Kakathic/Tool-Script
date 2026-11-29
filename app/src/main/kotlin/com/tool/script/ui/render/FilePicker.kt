@@ -621,7 +621,7 @@ private fun scrollMetrics(state: LazyListState, viewport: Float, bottomPaddingPx
  * Chiều dài tay nắm ước lượng từ chiều cao trung bình các dòng đang hiện. [bottomPadding] là đệm cuối của danh sách.
  */
 @Composable
-private fun Modifier.listScrollbar(state: LazyListState, bottomPadding: Dp): Modifier {
+internal fun Modifier.listScrollbar(state: LazyListState, bottomPadding: Dp): Modifier {
     var dragging by remember { mutableStateOf(false) }
     val active = state.isScrollInProgress || dragging
     val alpha = animateFloatAsState(
