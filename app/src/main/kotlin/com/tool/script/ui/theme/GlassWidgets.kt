@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -26,6 +27,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** Mức pha trắng làm sáng nền nút thường (Hủy) ở chế độ kính. */
 private const val CancelBrighten = 0.12f
 
+/** Giao diện sáng: pha xám thay vì trắng để nút Hủy không bị trắng bệch. */
+private val CancelGrayLight = Color(0xFF9E9E9E)
+private const val CancelGrayAmount = 0.10f
+
 /**
  * Nút hành động trong dialog. Thường: [TextButton]. Glass: [GlassDialogButton] (nền mờ nhẹ, nút chính dùng màu chủ đạo).
  * [colors] != null (ví dụ nút Hủy vàng / Thoát đỏ của log) thì giữ nguyên màu đó ở cả hai chế độ.
@@ -44,12 +49,15 @@ fun DialogButton(
         val role = if (primary) GlassDialogButtonRole.Primary else GlassDialogButtonRole.Normal
         val resolved = colors?.let { ButtonColors(it.color, it.disabledColor, it.textColor, it.disabledTextColor) }
             ?: GlassDialogButtonDefaults.buttonColors(role).let { base ->
-                // Nút thường (Hủy): màu tonal của Miuix có alpha thấp nên nội dung cuộn phía sau lộ xuyên qua; phủ lên surface để nền đục, rồi pha thêm chút trắng cho sáng hơn.
+                // Nút thường (Hủy): màu tonal của Miuix có alpha thấp nên nội dung cuộn phía sau lộ xuyên qua; phủ lên surface để nền đục, rồi pha thêm chút trắng (giao diện tối) hoặc chút xám (giao diện sáng) cho nổi hơn.
                 if (primary) base else {
                     val surface = MiuixTheme.colorScheme.surface
+                    val light = surface.luminance() > 0.5f
+                    val tint = if (light) CancelGrayLight else Color.White
+                    val amount = if (light) CancelGrayAmount else CancelBrighten
                     ButtonColors(
-                        lerp(base.color.compositeOver(surface), Color.White, CancelBrighten),
-                        lerp(base.disabledColor.compositeOver(surface), Color.White, CancelBrighten),
+                        lerp(base.color.compositeOver(surface), tint, amount),
+                        lerp(base.disabledColor.compositeOver(surface), tint, amount),
                         base.contentColor,
                         base.disabledContentColor,
                     )

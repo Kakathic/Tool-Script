@@ -2,6 +2,7 @@ package com.tool.script.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -43,21 +44,19 @@ fun BottomFadeBand(height: Dp, modifier: Modifier = Modifier, color: Color = Miu
     )
 }
 
-/** Đối xứng với [BottomFadeBand]: đặt ở đỉnh (`Modifier.align(Alignment.TopCenter)`), đặc ở trên rồi mờ dần xuống trong suốt, nằm sau thanh trên của dialog full màn hình. [height] gồm cả thanh trạng thái và thanh trên. */
+/**
+ * Đối xứng với [BottomFadeBand]: đặt ở đỉnh (`Modifier.align(Alignment.TopCenter)`), nằm sau thanh trên của dialog full màn hình.
+ * [height] gồm cả thanh trạng thái, thanh trên và đoạn mờ dần [fade] ở cuối: phần trên gần đặc, chỉ [fade] cuối cùng mới mờ xuống trong suốt nên dải không lan xuống sâu.
+ */
 @Composable
-fun TopFadeBand(height: Dp, modifier: Modifier = Modifier, color: Color = MiuixTheme.colorScheme.background) {
+fun TopFadeBand(height: Dp, modifier: Modifier = Modifier, fade: Dp = 12.dp, color: Color = MiuixTheme.colorScheme.background) {
     val bg = color
     val light = bg.luminance() > 0.5f
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(
-                Brush.verticalGradient(
-                    0f to bg.copy(alpha = if (light) BAND_END_ALPHA_LIGHT else BAND_END_ALPHA_DARK),
-                    0.6f to bg.copy(alpha = if (light) BAND_MID_ALPHA_LIGHT else BAND_MID_ALPHA_DARK),
-                    1f to Color.Transparent,
-                ),
-            ),
-    )
+    val end = bg.copy(alpha = if (light) BAND_END_ALPHA_LIGHT else BAND_END_ALPHA_DARK)
+    val mid = bg.copy(alpha = if (light) BAND_MID_ALPHA_LIGHT else BAND_MID_ALPHA_DARK)
+    val fadeLength = fade.coerceAtMost(height)
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(height - fadeLength).background(Brush.verticalGradient(listOf(end, mid))))
+        Box(Modifier.fillMaxWidth().height(fadeLength).background(Brush.verticalGradient(listOf(mid, Color.Transparent))))
+    }
 }
