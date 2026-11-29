@@ -17,12 +17,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -30,6 +33,7 @@ import com.tool.script.boot.BootViewModel
 import com.tool.script.boot.SplashScreen
 import com.tool.script.crash.CrashActivity
 import com.tool.script.ui.feedback.LogCenter
+import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.MainScreen
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.ui.theme.ThemePrefs
@@ -45,6 +49,9 @@ class MainActivity : ComponentActivity() {
     /** Mã log đã ẩn cần mở lại (do chạm vào thông báo); MainScreen mở xong thì xóa. */
     private var openLogId by mutableStateOf<Int?>(null)
 
+    /** Tăng mỗi lần app quay lại từ nền để các lớp backdrop được dựng lại (xem LocalBackdropEpoch). */
+    private var backdropEpoch by mutableIntStateOf(0)
+
     private fun readLogId(intent: Intent?): Int? =
         intent?.getIntExtra(LogCenter.EXTRA_LOG_ID, -1)?.takeIf { it >= 0 }
 
@@ -57,6 +64,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            private var stopped = false
+            override fun onStop(owner: LifecycleOwner) {
+                stopped = true
+            }
+
+            override fun onStart(owner: LifecycleOwner) {
+                if (stopped) {
+                    stopped = false
+                    backdropEpoch++
+                }
+            }
+        })
         // Chỉ lần mở mới: Activity dựng lại (xoay màn hình) thì Intent cũ còn nguyên, không mở lại log lần nữa.
         if (savedInstanceState == null) openLogId = readLogId(intent)
         setContent {
@@ -89,7 +109,7 @@ class MainActivity : ComponentActivity() {
             }
             // Miuix (OverlayDialog) cần NavigationEventDispatcher để bắt nút Back. ComponentActivity (activity >= 1.12)
             // chính là NavigationEventDispatcherOwner; cung cấp rõ ràng để không phụ thuộc việc tìm qua view tree.
-            CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides this@MainActivity) {
+            CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides this@MainActivity, LocalBackdropEpoch provides backdropEpoch) {
                 ToolScriptTheme(themeMode, hapticEnabled) {
                     AppRoot(
                         themeMode = themeMode,

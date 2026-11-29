@@ -1,10 +1,13 @@
 package com.tool.script.ui.main
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -38,6 +41,9 @@ val DialogGlassBarBandOverhang = GlassBarBandOverhang
 /** Máy có hỗ trợ blur không (Android 13+). Dưới mức này thanh giữ nền đặc như cũ và công tắc "Làm mờ nền" bị ẩn. */
 fun isBlurSupported(): Boolean = isRuntimeShaderSupported()
 
+/** Tăng 1 mỗi lần Activity quay lại từ nền (MainActivity); đổi thì mọi [rememberBarBackdrop] dựng lại lớp đồ họa. */
+val LocalBackdropEpoch = compositionLocalOf { 0 }
+
 /**
  * Backdrop ghi lại nội dung để làm mờ; null khi [enabled] = false hoặc máy không hỗ trợ blur.
  * [baseAlpha]: độ đục của lớp nền `surface` vẽ sau nội dung trong backdrop (mặc định 1 = nền đặc, khớp nền đặc của trang).
@@ -48,7 +54,10 @@ fun isBlurSupported(): Boolean = isRuntimeShaderSupported()
 fun rememberBarBackdrop(enabled: Boolean, baseAlpha: Float = 1f): LayerBackdrop? {
     if (!enabled || !isBlurSupported()) return null
     val surface = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
+    // App quay lại từ nền: dựng lớp đồ họa mới để ghi lại nội dung, tránh thẻ không được vẽ khi lớp cũ mất nội dung (xem [LocalBackdropEpoch]).
+    val epoch = LocalBackdropEpoch.current
+    val layer = key(epoch) { rememberGraphicsLayer() }
+    return rememberLayerBackdrop(graphicsLayer = layer) {
         if (baseAlpha > 0f) drawRect(surface.copy(alpha = baseAlpha))
         drawContent()
     }
