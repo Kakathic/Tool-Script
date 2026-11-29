@@ -4,6 +4,7 @@ Mỗi lần có cập nhật hoặc sửa lỗi đều ghi vào đây: thêm dò
 Workflow ghép file này vào mô tả của release; app đọc 3 mục đầu để hiện trong phần Nhật ký khi có bản cập nhật.
 
 ## 0.1.0 · 2026-11-27
+- Thêm: màn hình chọn nhiều của `select` / `applist`: nhấn giữ ô "Đã chọn x/y" ở góc trên bên phải để rung và bỏ chọn tất cả, ô có nền đậm hơn khi nhấn (giống trình chọn tệp). Chế độ `instant` thì báo thay đổi lên item ngay.
 - Đổi: màn hình chọn của `select` / `applist`: chọn một thì khoảng trống từ ô tìm xuống đường kẻ bằng khoảng từ mô tả (desc) xuống ô tìm (16dp). Thêm thanh cuộn giống trình chọn tệp (hiện khi cuộn, kéo được để cuộn nhanh); danh sách phủ tới mép màn hình, lề 16dp do từng dòng giữ.
 - Thêm: màn hình chọn của `select` / `applist` ở chế độ chọn một (`multi = false`) có đường kẻ ngăn cách ngay dưới ô tìm kiếm (chọn nhiều đã có sẵn đường kẻ dưới ô Chọn tất cả).
 - Đổi: màn hình chọn của `select` / `applist` có dải mờ dần phía sau hai nút Hủy / Xác nhận (hoặc Đóng): danh sách kéo xuống tận đáy, cuộn xuyên qua phía sau nút, dòng cuối vẫn cuộn lên được trên nút. Tách `BottomFadeBand` (ui/theme/BottomFadeBand.kt) dùng chung với trình chọn tệp; giao diện sáng nhạt hơn giao diện tối (độ đục 0.6 / 0.8, tối 0.92 / 1).

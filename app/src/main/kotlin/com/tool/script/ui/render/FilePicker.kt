@@ -585,7 +585,7 @@ internal fun FilePicker(
 }
 
 /** Rung ngắn xác nhận bỏ chọn tất cả (cần quyền VIBRATE; lỗi hoặc máy không có rung thì bỏ qua). */
-private fun vibrateConfirm(context: Context) {
+internal fun vibrateConfirm(context: Context) {
     try {
         val vibrator = if (Build.VERSION.SDK_INT >= 31) {
             (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator

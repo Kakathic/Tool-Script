@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.state.ToggleableState
@@ -353,6 +355,10 @@ internal fun SelectFullScreen(
                             else -> null
                         }
                         if (topRight != null) {
+                            // Ô "Đã chọn x/y": chạm có nền đậm hơn; nhấn giữ thì rung và bỏ chọn tất cả (kể cả mục đang bị ô tìm ẩn), giống trình chọn tệp.
+                            var chipPressed by remember { mutableStateOf(false) }
+                            val canClear = !loading && multi && draft.isNotEmpty()
+                            val chipContext = LocalContext.current
                             Text(
                                 text = topRight,
                                 color = MiuixTheme.colorScheme.primary,
@@ -361,7 +367,25 @@ internal fun SelectFullScreen(
                                 modifier = Modifier
                                     .padding(start = 12.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = if (chipPressed) 0.32f else RUN_BUTTON_ALPHA))
+                                    .pointerInput(canClear) {
+                                        detectTapGestures(
+                                            onPress = {
+                                                chipPressed = canClear
+                                                try {
+                                                    tryAwaitRelease()
+                                                } finally {
+                                                    chipPressed = false
+                                                }
+                                            },
+                                            onLongPress = {
+                                                if (canClear) {
+                                                    vibrateConfirm(chipContext)
+                                                    applyDraft(emptySet())
+                                                }
+                                            },
+                                        )
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
