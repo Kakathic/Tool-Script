@@ -21,6 +21,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -114,6 +123,10 @@ internal fun FilePicker(
         }
     }
     val haptic = LocalHapticFeedback.current
+
+    val listState = rememberLazyListState()
+    // Sang thư mục khác thì danh sách về đầu.
+    LaunchedEffect(dir) { listState.scrollToItem(0) }
 
     LaunchedEffect(dir) {
         loading = true
@@ -308,7 +321,11 @@ internal fun FilePicker(
                     loading -> Unit
                     failed -> CenterNote(stringResource(R.string.path_read_failed) + "\n" + stringResource(R.string.path_need_root))
                     shown.isEmpty() -> CenterNote(stringResource(if (query.isBlank()) R.string.path_empty else R.string.select_no_match))
-                    else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = listBottomPadding)) {
+                    else -> LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth().listScrollbar(listState, listBottomPadding),
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = listBottomPadding),
+                    ) {
                         items(shown, key = { it.name }) { entry ->
                             val path = joinPath(dir, entry.name)
                             val checked = path in selected
@@ -370,6 +387,44 @@ internal fun FilePicker(
             )
         }
         }
+    }
+}
+
+/**
+ * Thanh cuộn vẽ đè ở lề phải màn hình (chỉ vẽ, không chiếm chỗ nên không đổi bố cục): hiện khi đang cuộn, ngừng cuộn thì mờ dần rồi ẩn.
+ * Chiều dài tay nắm và vị trí ước lượng từ chiều cao trung bình của các dòng đang hiện. [bottomPadding] là đệm cuối của danh sách.
+ */
+@Composable
+private fun Modifier.listScrollbar(state: LazyListState, bottomPadding: Dp): Modifier {
+    val scrolling = state.isScrollInProgress
+    val alpha = animateFloatAsState(
+        targetValue = if (scrolling) 1f else 0f,
+        animationSpec = tween(durationMillis = if (scrolling) 120 else 400, delayMillis = if (scrolling) 0 else 700),
+        label = "scrollbarAlpha",
+    )
+    val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    return drawWithContent {
+        drawContent()
+        val a = alpha.value
+        val info = state.layoutInfo
+        val visible = info.visibleItemsInfo
+        if (a <= 0f || visible.isEmpty()) return@drawWithContent
+        val viewport = size.height
+        val average = visible.sumOf { it.size }.toFloat() / visible.size
+        val content = average * info.totalItemsCount + bottomPadding.toPx()
+        if (content <= viewport) return@drawWithContent
+        val offset = state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset
+        val thumb = (viewport * viewport / content).coerceAtLeast(32.dp.toPx())
+        val top = (offset / (content - viewport)).coerceIn(0f, 1f) * (viewport - thumb)
+        val width = 3.dp.toPx()
+        // Dịch ra ngoài lề danh sách (PICKER_MARGIN) để sát mép màn hình.
+        val x = size.width + PICKER_MARGIN.toPx() - width - 2.dp.toPx()
+        drawRoundRect(
+            color = color.copy(alpha = 0.55f * a),
+            topLeft = Offset(x, top),
+            size = Size(width, thumb),
+            cornerRadius = CornerRadius(width / 2, width / 2),
+        )
     }
 }
 
