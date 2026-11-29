@@ -264,6 +264,9 @@ internal fun FilePicker(
                     else -> null
                 }
                 if (topRight != null) {
+                    // Ô "Đã chọn n": chạm có nền đậm hơn; nhấn giữ thì rung và bỏ chọn tất cả (kể cả mục ở thư mục khác).
+                    var chipPressed by remember { mutableStateOf(false) }
+                    val canClear = !loading && multi && selected.isNotEmpty()
                     Text(
                         text = topRight,
                         color = MiuixTheme.colorScheme.primary,
@@ -272,7 +275,25 @@ internal fun FilePicker(
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = if (chipPressed) 0.32f else RUN_BUTTON_ALPHA))
+                            .pointerInput(canClear) {
+                                detectTapGestures(
+                                    onPress = {
+                                        chipPressed = canClear
+                                        try {
+                                            tryAwaitRelease()
+                                        } finally {
+                                            chipPressed = false
+                                        }
+                                    },
+                                    onLongPress = {
+                                        if (canClear) {
+                                            vibrateConfirm(context)
+                                            selected = emptySet()
+                                        }
+                                    },
+                                )
+                            }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -339,41 +360,23 @@ internal fun FilePicker(
                             val path = joinPath(dir, entry.name)
                             val checked = path in selected
                             val selectable = if (folder) entry.isDir else !entry.isDir
-                            var pressed by remember(path) { mutableStateOf(false) }
                             BasicComponent(
                                 insideMargin = PICKER_ROW_MARGIN,
-                                // Chạm: hiện nền nhấn; nhấn giữ một mục đã chọn: rung rồi bỏ chọn tất cả (kể cả mục ở thư mục khác).
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-                                    .pointerInput(path, checked, entry.isDir, selectable) {
-                                        detectTapGestures(
-                                            onPress = {
-                                                pressed = true
-                                                try {
-                                                    tryAwaitRelease()
-                                                } finally {
-                                                    pressed = false
+                                // Chạm: mở thư mục / chọn tệp. type = "folder": nhấn giữ một thư mục để chọn hoặc bỏ chọn nó (không mở).
+                                modifier = Modifier.fillMaxWidth().pointerInput(path, selectable, folder) {
+                                    detectTapGestures(
+                                        onLongPress = { if (folder && selectable) toggle(path) },
+                                        onTap = {
+                                            when {
+                                                entry.isDir -> {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    go(path)
                                                 }
-                                            },
-                                            onLongPress = {
-                                                if (checked) {
-                                                    vibrateConfirm(context)
-                                                    selected = emptySet()
-                                                }
-                                            },
-                                            onTap = {
-                                                when {
-                                                    entry.isDir -> {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                        go(path)
-                                                    }
-                                                    selectable -> toggle(path)
-                                                }
-                                            },
-                                        )
-                                    },
+                                                selectable -> toggle(path)
+                                            }
+                                        },
+                                    )
+                                },
                                 title = entry.name,
                                 titleColor = if (!multi && checked) {
                                     BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
