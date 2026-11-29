@@ -46,7 +46,7 @@ private const val FIT_DIALOG_MAX_HEIGHT_FRACTION = 0.9f
 /**
  * Dialog giữa màn hình tự vẽ cho dialog nhỏ gọn: bỏ giới hạn 2/3 chiều cao của OverlayDialog / GlassDialog (Miuix).
  * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới [FIT_DIALOG_MAX_HEIGHT_FRACTION] vùng khả dụng rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
- * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau đăng ký qua [LocalBlurRequests] như [BlurDialog], không có blur thì tự vẽ lớp tối.
+ * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau chỉ ở kiểu glass (đăng ký qua [LocalBlurRequests] như [BlurDialog]), kiểu thường và khi không có blur chỉ tự vẽ lớp tối.
  * Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  */
 @Composable
@@ -56,7 +56,9 @@ fun FitDialog(
     title: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val requests = LocalBlurRequests.current
+    val glass = LocalGlassEnabled.current
+    // Chỉ giao diện kính mới làm mờ nền toàn màn hình; chế độ thường chỉ dùng lớp tối.
+    val requests = LocalBlurRequests.current.takeIf { glass }
     if (requests != null) {
         DisposableEffect(show) {
             if (show) requests.dialogs++
@@ -65,7 +67,7 @@ fun FitDialog(
     }
     BackHandler(enabled = show) { onDismissRequest() }
 
-    // Không có blur: tự vẽ lớp tối nhẹ như OverlayDialog.
+    // Không làm mờ nền (chế độ thường hoặc tắt blur): tự vẽ lớp tối nhẹ như OverlayDialog.
     if (requests == null) {
         AnimatedVisibility(visible = show, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.windowDimming))
@@ -85,7 +87,6 @@ fun FitDialog(
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            val glass = LocalGlassEnabled.current
             val backdrop = LocalGlassBackdrop.current
             val shape = GlassShape(DialogDefaults.CornerRadius)
             val surface = if (glass) {
