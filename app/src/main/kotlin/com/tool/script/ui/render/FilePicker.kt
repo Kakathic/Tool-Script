@@ -494,7 +494,7 @@ internal fun FilePicker(
                             )
                         }
                     }
-                    failed -> CenterNote(stringResource(R.string.path_read_failed) + "\n" + stringResource(R.string.path_need_root))
+                    failed -> CenterNote(stringResource(R.string.path_read_failed))
                     shown.isEmpty() -> CenterNote(stringResource(if (query.isBlank()) R.string.path_empty else R.string.select_no_match))
                     else -> LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth().listScrollbar(listState, listBottomPadding),
