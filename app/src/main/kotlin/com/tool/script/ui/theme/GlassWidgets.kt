@@ -29,7 +29,7 @@ private const val CancelBrighten = 0.12f
 
 /** Giao diện sáng: pha xám thay vì trắng để nút Hủy không bị trắng bệch. */
 private val CancelGrayLight = Color(0xFF9E9E9E)
-private const val CancelGrayAmount = 0.10f
+private const val CancelGrayAmount = 0.26f
 
 /**
  * Nút hành động trong dialog. Thường: [TextButton]. Glass: [GlassDialogButton] (nền mờ nhẹ, nút chính dùng màu chủ đạo).
