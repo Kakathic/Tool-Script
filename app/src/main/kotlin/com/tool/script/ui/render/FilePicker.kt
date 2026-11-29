@@ -1,7 +1,10 @@
 package com.tool.script.ui.render
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -100,6 +103,7 @@ private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLa
  * - `folder`: bấm thư mục để mở, ô chọn ở cuối dòng để chọn thư mục đó; không chọn gì thì Xác nhận lấy thư mục đang mở.
  * [onConfirm] nhận các đường dẫn nối bằng [separator]. [ext] rỗng = mọi tệp.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FilePicker(
     title: String,
@@ -336,15 +340,28 @@ internal fun FilePicker(
                             val selectable = if (folder) entry.isDir else !entry.isDir
                             BasicComponent(
                                 insideMargin = PICKER_ROW_MARGIN,
-                                modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    when {
-                                        entry.isDir -> {
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            go(path)
+                                // Nhấn giữ một mục đã chọn: bỏ chọn tất cả (kể cả mục ở thư mục khác).
+                                modifier = Modifier.fillMaxWidth().combinedClickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onLongClick = if (checked) {
+                                        {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            selected = emptySet()
                                         }
-                                        selectable -> toggle(path)
-                                    }
-                                },
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        when {
+                                            entry.isDir -> {
+                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                go(path)
+                                            }
+                                            selectable -> toggle(path)
+                                        }
+                                    },
+                                ),
                                 title = entry.name,
                                 titleColor = if (!multi && checked) {
                                     BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
