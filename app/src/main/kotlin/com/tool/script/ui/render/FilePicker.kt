@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -236,6 +237,8 @@ internal fun FilePicker(
                             )
                         }
                         crumb("/", "/", parts.isEmpty())
+                        // Cách đoạn đầu giống khoảng cách quanh các dấu "/" phía sau.
+                        if (parts.isNotEmpty()) Spacer(Modifier.width(4.dp))
                         var acc = ""
                         parts.forEachIndexed { index, name ->
                             acc += "/$name"
