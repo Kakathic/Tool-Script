@@ -863,7 +863,9 @@ private fun SubPageScreen(
                 // Dialog full màn hình: dải mờ dần phía sau thanh trên (đối xứng dải đáy), danh sách cuộn xuyên qua phía sau.
                 if (fullSheet) {
                     TopFadeBand(
-                        height = inner.calculateTopPadding() + 12.dp,
+                        // Dải kết thúc đúng đáy thanh: đoạn mờ dần nằm trong 16dp cuối của thanh, không kéo dài xuống dưới.
+                        height = inner.calculateTopPadding(),
+                        fade = 16.dp,
                         modifier = Modifier.align(Alignment.TopCenter),
                         color = MiuixTheme.colorScheme.surface,
                     )
