@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -170,6 +175,9 @@ internal fun FilePicker(
     }
     val canConfirm = selected.isNotEmpty() || folder
 
+    // Chiều cao vùng hai nút ở đáy (nút + lề trên dưới + thanh điều hướng): dải mờ phủ bằng đúng vùng này, danh sách chừa đệm cuối bằng nó để dòng cuối cuộn lên được trên nút.
+    val buttonBandHeight = PICKER_CONTROL_HEIGHT + PICKER_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val listBottomPadding = buttonBandHeight
     // Dialog là cửa sổ riêng nên phím Back vào thẳng cửa sổ này (gọi onDismissRequest), BackHandler của Activity không nhận được.
     val onBack = {
         if (history.isEmpty()) {
@@ -184,14 +192,15 @@ internal fun FilePicker(
         onDismissRequest = onBack,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
+        // Danh sách kéo dài xuống tận đáy, cuộn xuyên qua phía sau hai nút; hai nút nổi ở đáy trên một dải chuyển dần sang màu nền.
+        Box(
             Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.background)
                 .statusBarsPadding()
-                .imePadding()
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
+        Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(PICKER_MARGIN), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -271,7 +280,6 @@ internal fun FilePicker(
                             go(parentOf(dir))
                         },
                         title = if (dir != "/") ".." else null,
-                        summary = if (dir != "/") stringResource(R.string.path_up) else null,
                         startAction = if (dir != "/") ({ PathIcon(AppIcons.BarFolder) }) else null,
                         endActions = {
                             if (multi) {
@@ -300,7 +308,7 @@ internal fun FilePicker(
                     loading -> Unit
                     failed -> CenterNote(stringResource(R.string.path_read_failed) + "\n" + stringResource(R.string.path_need_root))
                     shown.isEmpty() -> CenterNote(stringResource(if (query.isBlank()) R.string.path_empty else R.string.select_no_match))
-                    else -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = listBottomPadding)) {
                         items(shown, key = { it.name }) { entry ->
                             val path = joinPath(dir, entry.name)
                             val checked = path in selected
@@ -337,15 +345,30 @@ internal fun FilePicker(
                     }
                 }
             }
-            Row(Modifier.padding(PICKER_MARGIN), horizontalArrangement = Arrangement.spacedBy(PICKER_MARGIN)) {
-                DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT))
-                DialogButton(
-                    text = stringResource(if (folder && selected.isEmpty()) R.string.path_pick_here else R.string.action_confirm),
-                    onClick = { if (canConfirm) confirm() },
-                    modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT).alpha(if (canConfirm) 1f else 0.4f),
-                    primary = true,
-                )
-            }
+        }
+        // Dải mờ dần từ trong suốt sang màu nền phía sau hai nút (giống dải sau nút cập nhật ở Cài đặt); không nhận chạm nên danh sách bên dưới vẫn cuộn được.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(buttonBandHeight + PICKER_MARGIN)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, MiuixTheme.colorScheme.background))),
+        )
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(PICKER_MARGIN),
+            horizontalArrangement = Arrangement.spacedBy(PICKER_MARGIN),
+        ) {
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT))
+            DialogButton(
+                text = stringResource(if (folder && selected.isEmpty()) R.string.path_pick_here else R.string.action_confirm),
+                onClick = { if (canConfirm) confirm() },
+                modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT).alpha(if (canConfirm) 1f else 0.4f),
+                primary = true,
+            )
+        }
         }
     }
 }

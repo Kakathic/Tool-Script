@@ -245,7 +245,6 @@
     <string name="path_hint_folder">Path to a folder</string>
     <string name="path_loading">Loading…</string>
     <string name="path_read_failed">Cannot read this folder</string>
-    <string name="path_up">Up one level</string>
     <string name="path_selected">%1$d selected</string>
     <string name="path_pick_here">Select this folder</string>
     <string name="path_empty">This folder is empty</string>
