@@ -87,6 +87,9 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.tool.script.ui.main.LocalTranslucentCards
+import com.tool.script.ui.main.settingsCardColor
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -340,6 +343,15 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
 /** Đệm bên trong thẻ (từ mép thẻ tới nội dung), dùng cho mọi item: trái, phải 16dp, trên và dưới 12dp. */
 internal val CardInsideMargin = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
 
+/** Màu thẻ item: trong dialog ([LocalTranslucentCards]) là nền trong suốt nhẹ giống thẻ Cài đặt, ngoài dialog giữ nền đặc mặc định của Card. */
+@Composable
+internal fun itemCardColors() =
+    if (LocalTranslucentCards.current) {
+        CardDefaults.defaultColors(color = settingsCardColor(), contentColor = MiuixTheme.colorScheme.onSurface)
+    } else {
+        CardDefaults.defaultColors()
+    }
+
 /**
  * Nền của một item. Item đứng riêng (ngoài group) có thẻ của mình;
  * item trong group không vẽ thẻ, vì cả group dùng chung một thẻ lớn (xem [GroupItem]).
@@ -349,7 +361,7 @@ private fun ItemSurface(modifier: Modifier, inGroup: Boolean, content: @Composab
     if (inGroup) {
         Column(modifier) { content() }
     } else {
-        Card(modifier) { content() }
+        Card(modifier, colors = itemCardColors()) { content() }
     }
 }
 
@@ -388,7 +400,7 @@ private fun GroupItem(item: Item, env: RenderEnv, readonly: Boolean, lockMsg: St
             )
         }
         // Mọi item con gộp chung trong một thẻ lớn, tiêu đề dính sát thẻ.
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = itemCardColors()) {
             children.forEachIndexed { index, child ->
                 ItemRenderer(child, env, inGroup = true, parentReadonly = readonly, parentLock = lockMsg)
                 // Đường kẻ chỉ vẽ giữa hai item đang hiện: item cuối (kể cả khi các item sau bị ẩn) và group chỉ có một item thì bỏ qua.
@@ -1366,7 +1378,7 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
 /** Thẻ báo file trang bị lỗi parse. */
 @Composable
 fun PageErrorCard(message: String, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth(), insideMargin = CardInsideMargin) {
+    Card(modifier.fillMaxWidth(), insideMargin = CardInsideMargin, colors = itemCardColors()) {
         Text(stringResource(R.string.page_error_title), style = MiuixTheme.textStyles.headline1, color = MiuixTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
         Text(message, style = MiuixTheme.textStyles.body2)

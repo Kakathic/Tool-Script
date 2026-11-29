@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,6 +38,9 @@ val LocalBlurRequests = staticCompositionLocalOf<BlurRequests?> { null }
 /** Backdrop của cả trang (không gồm lớp popup của Scaffold gốc) để các thành phần glass làm mờ phần phía sau; null thì glass dùng nền đặc. */
 val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
+/** true = đang nằm trong [BlurDialog]: các thẻ item (Render.kt) dùng nền trong suốt nhẹ thay cho nền đặc của Card. */
+val LocalTranslucentCards = compositionLocalOf { false }
+
 /**
  * Thay cho OverlayDialog: có blur thì tắt lớp tối của Miuix và đăng ký để [DialogBlurScrim] vẽ nền mờ,
  * không có blur thì y hệt OverlayDialog.
@@ -54,6 +59,9 @@ fun BlurDialog(
     glassStyle: Boolean = !fullScreen,
     content: @Composable () -> Unit,
 ) {
+    val rawContent = content
+    // Mọi thẻ item bên trong dialog dùng nền trong suốt (xem LocalTranslucentCards).
+    val content: @Composable () -> Unit = { CompositionLocalProvider(LocalTranslucentCards provides true) { rawContent() } }
     val requests = LocalBlurRequests.current
     // Giao diện kính: dialog nhỏ là GlassDialog của Miuix (nền kính tự làm mờ trang phía sau, có lớp tối riêng), nên không đăng ký nền mờ của [DialogBlurScrim].
     // Dialog full màn hình giữ bản cũ (nội dung tự vẽ, xem SubPageScreen / SheetGlassAlpha).
