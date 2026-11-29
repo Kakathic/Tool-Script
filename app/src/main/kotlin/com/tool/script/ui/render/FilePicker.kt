@@ -3,6 +3,9 @@ package com.tool.script.ui.render
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -95,7 +98,6 @@ private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLa
 @Composable
 internal fun FilePicker(
     title: String,
-    desc: String?,
     folder: Boolean,
     multi: Boolean,
     ext: List<String>,
@@ -114,7 +116,6 @@ internal fun FilePicker(
     var query by remember { mutableStateOf("") }
     // Lịch sử các thư mục đã rời đi: Back quay lại thư mục trước đó (hết lịch sử mới đóng màn hình chọn).
     var history by remember { mutableStateOf<List<String>>(emptyList()) }
-    val startDir = start.ifBlank { "/" }
     val go: (String) -> Unit = { target ->
         if (target != dir) {
             history = history + dir
@@ -217,8 +218,39 @@ internal fun FilePicker(
             Row(Modifier.fillMaxWidth().padding(PICKER_MARGIN), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    desc?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Đường dẫn thư mục đang mở nằm ở chỗ mô tả, dạng breadcrumb: bấm một đoạn để về đúng thư mục đó. Một dòng, cuộn ngang, tự cuộn tới cuối.
+                    val crumbScroll = rememberScrollState()
+                    LaunchedEffect(dir) {
+                        withFrameNanos { }
+                        crumbScroll.scrollTo(crumbScroll.maxValue)
+                    }
+                    val parts = remember(dir) { dir.split('/').filter { it.isNotEmpty() } }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(crumbScroll), verticalAlignment = Alignment.CenterVertically) {
+                        val crumb: @Composable (String, String, Boolean) -> Unit = { label, target, last ->
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                color = if (last) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.clickable(
+                                    enabled = !last,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    go(target)
+                                }.padding(vertical = 4.dp),
+                            )
+                        }
+                        crumb("/", "/", parts.isEmpty())
+                        var acc = ""
+                        parts.forEachIndexed { index, name ->
+                            acc += "/$name"
+                            crumb(name, acc, index == parts.lastIndex)
+                            if (index != parts.lastIndex) {
+                                Text("/", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(horizontal = 2.dp))
+                            }
+                        }
                     }
                 }
                 val topRight = when {
@@ -240,35 +272,6 @@ internal fun FilePicker(
                     )
                 }
             }
-            // Đường dẫn thư mục đang mở, kèm nút về nhanh thư mục bắt đầu (`start`) khi đang ở chỗ khác.
-            Row(Modifier.fillMaxWidth().padding(horizontal = PICKER_MARGIN), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = dir,
-                    modifier = Modifier.weight(1f),
-                    color = MiuixTheme.colorScheme.primary,
-                    style = MiuixTheme.textStyles.body2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (dir != startDir) {
-                    Text(
-                        text = stringResource(R.string.path_go_start),
-                        color = MiuixTheme.colorScheme.primary,
-                        style = MiuixTheme.textStyles.body2,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                go(startDir)
-                            }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(PICKER_MARGIN))
             AppTextField(
                 value = query,
                 onValueChange = { query = it },

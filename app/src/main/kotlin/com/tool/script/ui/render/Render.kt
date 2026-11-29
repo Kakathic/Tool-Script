@@ -935,7 +935,6 @@ private fun PathItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
     if (showPicker) {
         FilePicker(
             title = item.title,
-            desc = item.desc,
             folder = item.type == ItemType.Folder,
             multi = item.multi,
             ext = item.ext,
