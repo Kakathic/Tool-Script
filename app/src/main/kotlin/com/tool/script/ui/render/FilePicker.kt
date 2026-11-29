@@ -114,11 +114,9 @@ internal fun FilePicker(
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    // Lịch sử các thư mục đã rời đi: Back quay lại thư mục trước đó (hết lịch sử mới đóng màn hình chọn).
-    var history by remember { mutableStateOf<List<String>>(emptyList()) }
+    val startDir = start.ifBlank { "/" }
     val go: (String) -> Unit = { target ->
         if (target != dir) {
-            history = history + dir
             query = ""
             dir = target
         }
@@ -193,14 +191,9 @@ internal fun FilePicker(
     val buttonBandHeight = PICKER_CONTROL_HEIGHT + PICKER_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listBottomPadding = buttonBandHeight
     // Dialog là cửa sổ riêng nên phím Back vào thẳng cửa sổ này (gọi onDismissRequest), BackHandler của Activity không nhận được.
+    // Back lùi từng cấp lên thư mục cha; tới thư mục `start` (hoặc "/") thì Back đóng màn hình chọn.
     val onBack = {
-        if (history.isEmpty()) {
-            onDismiss()
-        } else {
-            dir = history.last()
-            history = history.dropLast(1)
-            query = ""
-        }
+        if (dir == startDir || dir == "/") onDismiss() else go(parentOf(dir))
     }
     Dialog(
         onDismissRequest = onBack,
