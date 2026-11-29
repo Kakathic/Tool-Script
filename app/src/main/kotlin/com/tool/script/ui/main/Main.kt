@@ -800,7 +800,8 @@ private fun SubPageScreen(
     val pageEnv = remember(env, page.dialog) { if (page.dialog) env.asVarsOnly() else env }
     // Dialog full màn hình có blur: thanh trên làm mờ nội dung cuộn phía dưới như trang con (glass = chế độ blur của sheet).
     val fullSheet = page.dialog && sheetFull
-    val backdrop = rememberBarBackdrop((blur && !page.dialog) || glass)
+    // Dialog full màn hình kính: nền thật = surface mờ [SheetGlassAlpha] đặt trên lớp tối của scrim (0.35, xem scrimBlur) nên tối hơn surface; backdrop pha đen cho khớp.
+    val backdrop = rememberBarBackdrop((blur && !page.dialog) || glass, dim = if (glass) (1f - SheetGlassAlpha) * 0.35f else 0f)
     // Thanh trên kính (kể cả khi tắt blur) để nội dung cuộn tràn lên dưới thanh.
     val glassBar = LocalGlassEnabled.current
     // Thanh trên kính chỉ hiện chất liệu khi danh sách đã cuộn khỏi đầu thêm [GlassBarBandOverhang] (cùng quy tắc với màn hình chính).
