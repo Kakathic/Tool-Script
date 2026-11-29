@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -31,25 +30,26 @@ private const val BarBlurTint = 0.8f
 val GlassBarBandOverhang = 20.dp
 
 /**
- * Như [GlassBarBandOverhang] nhưng cho thanh trên của dialog full màn hình (SheetTopBar): ngắn hơn để phần tối dưới dải blur không kéo dài quá chỗ blur.
- * Cũng là ngưỡng cuộn để thanh trên của dialog bật chất liệu kính. Tăng số này thì dải dài ra, giảm thì ngắn lại (0.dp = dải kết thúc đúng đáy thanh).
+ * Như [GlassBarBandOverhang] nhưng riêng cho thanh trên của dialog full màn hình (SheetTopBar), hiện đang bằng nhau (giống Cài đặt).
+ * Cũng là ngưỡng cuộn để thanh trên của dialog bật chất liệu kính. Giảm số này thì dải ngắn lại (0.dp = dải kết thúc đúng đáy thanh).
  */
-val DialogGlassBarBandOverhang = 8.dp
+val DialogGlassBarBandOverhang = GlassBarBandOverhang
 
 /** Máy có hỗ trợ blur không (Android 13+). Dưới mức này thanh giữ nền đặc như cũ và công tắc "Làm mờ nền" bị ẩn. */
 fun isBlurSupported(): Boolean = isRuntimeShaderSupported()
 
 /**
  * Backdrop ghi lại nội dung để làm mờ; null khi [enabled] = false hoặc máy không hỗ trợ blur.
- * [dim]: pha thêm màu đen (0..1) vào lớp nền của backdrop, để khớp với nền thật phía sau nội dung khi nền đó tối hơn surface
- * (dialog full màn hình kính: nền mờ 60% đặt trên trang đã làm mờ và tối đi). Không khớp thì thẻ trong suốt trong dải blur lệch sáng so với bên dưới dải.
+ * [baseAlpha]: độ đục của lớp nền `surface` vẽ sau nội dung trong backdrop (mặc định 1 = nền đặc, khớp nền đặc của trang).
+ * Dialog full màn hình kính có nền thật là surface mờ đặt trên trang đã làm mờ, nên truyền 0: dải blur chỉ lấy các thẻ và để lộ nền thật bên dưới,
+ * không phủ thêm một lớp nền đặc tối hơn (nguyên nhân của mép tối ở đáy dải).
  */
 @Composable
-fun rememberBarBackdrop(enabled: Boolean, dim: Float = 0f): LayerBackdrop? {
+fun rememberBarBackdrop(enabled: Boolean, baseAlpha: Float = 1f): LayerBackdrop? {
     if (!enabled || !isBlurSupported()) return null
-    val base = lerp(MiuixTheme.colorScheme.surface, Color.Black, dim)
+    val surface = MiuixTheme.colorScheme.surface
     return rememberLayerBackdrop {
-        drawRect(base)
+        if (baseAlpha > 0f) drawRect(surface.copy(alpha = baseAlpha))
         drawContent()
     }
 }
