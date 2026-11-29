@@ -24,10 +24,10 @@ private const val BAND_END_ALPHA_DARK = 1f
 private const val BAND_MID_ALPHA_LIGHT = 0.6f
 private const val BAND_END_ALPHA_LIGHT = 0.8f
 
-/** Đặt ở đáy (`Modifier.align(Alignment.BottomCenter)`), [height] gồm cả nút, lề và thanh điều hướng. */
+/** Đặt ở đáy (`Modifier.align(Alignment.BottomCenter)`), [height] gồm cả nút, lề và thanh điều hướng. [color] là màu nền phía sau (mặc định màu nền trang; dialog sheet dùng màu surface). */
 @Composable
-fun BottomFadeBand(height: Dp, modifier: Modifier = Modifier) {
-    val bg = MiuixTheme.colorScheme.background
+fun BottomFadeBand(height: Dp, modifier: Modifier = Modifier, color: Color = MiuixTheme.colorScheme.background) {
+    val bg = color
     val light = bg.luminance() > 0.5f
     Box(
         modifier
