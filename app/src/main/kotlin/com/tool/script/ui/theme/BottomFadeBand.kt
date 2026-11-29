@@ -67,7 +67,7 @@ fun TopFadeBand(height: Dp, modifier: Modifier = Modifier, fade: Dp = 12.dp, col
 }
 
 /** Độ đục của dải phủ nhẹ dưới thanh trên kính ở mép trên (mờ dần về trong suốt ở đáy dải). */
-private const val GLASS_TOP_VEIL_ALPHA = 0.4f
+private const val GLASS_TOP_VEIL_ALPHA = 0.5f
 
 /**
  * Dải phủ nhẹ che phần nội dung bị thanh trên kính làm mờ (màn hình chính, trang con ở giao diện kính). Đặt ở đỉnh (`Modifier.align(Alignment.TopCenter)`),
