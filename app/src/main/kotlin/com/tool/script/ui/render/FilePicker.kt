@@ -1,6 +1,10 @@
 package com.tool.script.ui.render
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
@@ -277,13 +281,14 @@ internal fun FilePicker(
                 insideMargin = DpSize(16.dp, 13.dp),
             )
             Spacer(Modifier.height(PICKER_MARGIN - PICKER_ROW_MARGIN.calculateTopPadding()))
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = PICKER_MARGIN)) {
+            // Không có lề ngang ở đây: lề do từng dòng giữ (contentPadding của danh sách), để danh sách (và vùng kéo thanh cuộn) phủ tới mép màn hình.
+            Column(Modifier.weight(1f).fillMaxWidth()) {
                 // Dòng đầu: ".." (lên thư mục cha) bên trái; multi thì "Chọn tất cả" và ô chọn sát lề phải cùng dòng.
                 if (dir != "/" || multi) {
                     val canSelectAll = selectablePaths.isNotEmpty() && !loading
                     BasicComponent(
                         insideMargin = PICKER_ROW_MARGIN,
-                        modifier = Modifier.fillMaxWidth().clickable(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = PICKER_MARGIN).clickable(
                             enabled = dir != "/",
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -314,7 +319,7 @@ internal fun FilePicker(
                             }
                         },
                     )
-                    HorizontalDivider()
+                    HorizontalDivider(Modifier.padding(horizontal = PICKER_MARGIN))
                 }
                 when {
                     loading -> Unit
@@ -323,7 +328,7 @@ internal fun FilePicker(
                     else -> LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth().listScrollbar(listState, listBottomPadding),
                         state = listState,
-                        contentPadding = PaddingValues(bottom = listBottomPadding),
+                        contentPadding = PaddingValues(start = PICKER_MARGIN, end = PICKER_MARGIN, bottom = listBottomPadding),
                     ) {
                         items(shown, key = { it.name }) { entry ->
                             val path = joinPath(dir, entry.name)
@@ -368,7 +373,13 @@ internal fun FilePicker(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(buttonBandHeight + PICKER_MARGIN)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, MiuixTheme.colorScheme.background))),
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.4f to MiuixTheme.colorScheme.background.copy(alpha = 0.92f),
+                        1f to MiuixTheme.colorScheme.background,
+                    ),
+                ),
         )
         Row(
             Modifier
@@ -389,43 +400,92 @@ internal fun FilePicker(
     }
 }
 
+/** Chiều cao nội dung ước lượng và chiều dài tay nắm của thanh cuộn; null khi danh sách chưa cuộn được. */
+private fun scrollMetrics(state: LazyListState, viewport: Float, bottomPaddingPx: Float, minThumb: Float): Pair<Float, Float>? {
+    val info = state.layoutInfo
+    val visible = info.visibleItemsInfo
+    if (visible.isEmpty()) return null
+    val average = visible.sumOf { it.size }.toFloat() / visible.size
+    val content = average * info.totalItemsCount + bottomPaddingPx
+    if (content <= viewport) return null
+    return content to (viewport * viewport / content).coerceAtLeast(minThumb)
+}
+
 /**
- * Thanh cuộn vẽ đè ở lề phải màn hình (chỉ vẽ, không chiếm chỗ nên không đổi bố cục): hiện khi đang cuộn, ngừng cuộn thì mờ dần rồi ẩn.
- * Chiều dài tay nắm và vị trí ước lượng từ chiều cao trung bình của các dòng đang hiện. [bottomPadding] là đệm cuối của danh sách.
+ * Thanh cuộn ở lề phải màn hình, vẽ đè (không chiếm chỗ nên không đổi bố cục): hiện khi đang cuộn hoặc đang kéo, ngừng thì mờ dần rồi ẩn.
+ * Chạm và kéo dọc trong dải [ScrollbarTouchWidth] sát mép phải để cuộn nhanh (kể cả lúc thanh đang ẩn); kéo ở chỗ khác vẫn cuộn như thường.
+ * Chiều dài tay nắm ước lượng từ chiều cao trung bình các dòng đang hiện. [bottomPadding] là đệm cuối của danh sách.
  */
 @Composable
 private fun Modifier.listScrollbar(state: LazyListState, bottomPadding: Dp): Modifier {
-    val scrolling = state.isScrollInProgress
+    var dragging by remember { mutableStateOf(false) }
+    val active = state.isScrollInProgress || dragging
     val alpha = animateFloatAsState(
-        targetValue = if (scrolling) 1f else 0f,
-        animationSpec = tween(durationMillis = if (scrolling) 120 else 400, delayMillis = if (scrolling) 0 else 700),
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(durationMillis = if (active) 120 else 400, delayMillis = if (active) 0 else 700),
         label = "scrollbarAlpha",
     )
     val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    return drawWithContent {
-        drawContent()
-        val a = alpha.value
-        val info = state.layoutInfo
-        val visible = info.visibleItemsInfo
-        if (a <= 0f || visible.isEmpty()) return@drawWithContent
-        val viewport = size.height
-        val average = visible.sumOf { it.size }.toFloat() / visible.size
-        val content = average * info.totalItemsCount + bottomPadding.toPx()
-        if (content <= viewport) return@drawWithContent
-        val offset = state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset
-        val thumb = (viewport * viewport / content).coerceAtLeast(32.dp.toPx())
-        val top = (offset / (content - viewport)).coerceIn(0f, 1f) * (viewport - thumb)
-        val width = 3.dp.toPx()
-        // Dịch ra ngoài lề danh sách (PICKER_MARGIN) để sát mép màn hình.
-        val x = size.width + PICKER_MARGIN.toPx() - width - 2.dp.toPx()
-        drawRoundRect(
-            color = color.copy(alpha = 0.55f * a),
-            topLeft = Offset(x, top),
-            size = Size(width, thumb),
-            cornerRadius = CornerRadius(width / 2, width / 2),
-        )
-    }
+    return this
+        .pointerInput(state) {
+            val zone = ScrollbarTouchWidth.toPx()
+            val minThumb = 32.dp.toPx()
+            awaitEachGesture {
+                // Pass.Initial: nhận chạm trước danh sách, để kéo thanh không bị danh sách cuộn theo.
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (down.position.x < size.width - zone) return@awaitEachGesture
+                val bottomPx = bottomPadding.toPx()
+                if (scrollMetrics(state, size.height.toFloat(), bottomPx, minThumb) == null) return@awaitEachGesture
+                down.consume()
+                dragging = true
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        val dy = change.positionChange().y
+                        if (dy != 0f) {
+                            val viewport = size.height.toFloat()
+                            val metrics = scrollMetrics(state, viewport, bottomPx, minThumb)
+                            if (metrics != null) {
+                                val (content, thumb) = metrics
+                                // Ngón tay đi hết (viewport - thumb) thì danh sách đi hết (content - viewport).
+                                state.dispatchRawDelta(dy * (content - viewport) / (viewport - thumb))
+                            }
+                            change.consume()
+                        }
+                    }
+                } finally {
+                    dragging = false
+                }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            val a = alpha.value
+            val viewport = size.height
+            val (content, thumb) = scrollMetrics(state, viewport, bottomPadding.toPx(), 32.dp.toPx()) ?: return@drawWithContent
+            if (a <= 0f) return@drawWithContent
+            val info = state.layoutInfo
+            val average = info.visibleItemsInfo.sumOf { it.size }.toFloat() / info.visibleItemsInfo.size
+            val offset = state.firstVisibleItemIndex * average + state.firstVisibleItemScrollOffset
+            val top = (offset / (content - viewport)).coerceIn(0f, 1f) * (viewport - thumb)
+            val width = (if (dragging) 6.dp else 3.dp).toPx()
+            val x = size.width - width - 2.dp.toPx()
+            drawRoundRect(
+                color = color.copy(alpha = (if (dragging) 0.8f else 0.55f) * a),
+                topLeft = Offset(x, top),
+                size = Size(width, thumb),
+                cornerRadius = CornerRadius(width / 2, width / 2),
+            )
+        }
 }
+
+/** Bề rộng dải chạm kéo thanh cuộn, tính từ mép phải màn hình. */
+private val ScrollbarTouchWidth = 24.dp
 
 @Composable
 private fun PathIcon(icon: String) {
