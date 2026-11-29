@@ -1,8 +1,12 @@
 package com.tool.script.ui.render
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -29,7 +33,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
@@ -103,7 +107,6 @@ private fun parentOf(path: String): String = path.trimEnd('/').substringBeforeLa
  * - `folder`: bấm thư mục để mở, ô chọn ở cuối dòng để chọn thư mục đó; không chọn gì thì Xác nhận lấy thư mục đang mở.
  * [onConfirm] nhận các đường dẫn nối bằng [separator]. [ext] rỗng = mọi tệp.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FilePicker(
     title: String,
@@ -131,6 +134,7 @@ internal fun FilePicker(
         }
     }
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
 
     val listState = rememberLazyListState()
     // Sang thư mục khác thì danh sách về đầu.
@@ -244,16 +248,13 @@ internal fun FilePicker(
                                 }.padding(vertical = 4.dp),
                             )
                         }
-                        crumb("/", "/", parts.isEmpty())
-                        // Cách đoạn đầu giống khoảng cách quanh các dấu "/" phía sau.
-                        if (parts.isNotEmpty()) Spacer(Modifier.width(4.dp))
+                        // Gốc hiện là "root", các đoạn cách nhau bằng dấu "/": root / sdcard / Download
+                        crumb("root", "/", parts.isEmpty())
                         var acc = ""
                         parts.forEachIndexed { index, name ->
+                            Text("/", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(horizontal = 4.dp))
                             acc += "/$name"
                             crumb(name, acc, index == parts.lastIndex)
-                            if (index != parts.lastIndex) {
-                                Text("/", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(horizontal = 2.dp))
-                            }
                         }
                     }
                 }
@@ -338,30 +339,41 @@ internal fun FilePicker(
                             val path = joinPath(dir, entry.name)
                             val checked = path in selected
                             val selectable = if (folder) entry.isDir else !entry.isDir
+                            var pressed by remember(path) { mutableStateOf(false) }
                             BasicComponent(
                                 insideMargin = PICKER_ROW_MARGIN,
-                                // Nhấn giữ một mục đã chọn: bỏ chọn tất cả (kể cả mục ở thư mục khác).
-                                modifier = Modifier.fillMaxWidth().combinedClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onLongClick = if (checked) {
-                                        {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            selected = emptySet()
-                                        }
-                                    } else {
-                                        null
+                                // Chạm: hiện nền nhấn; nhấn giữ một mục đã chọn: rung rồi bỏ chọn tất cả (kể cả mục ở thư mục khác).
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (pressed) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+                                    .pointerInput(path, checked, entry.isDir, selectable) {
+                                        detectTapGestures(
+                                            onPress = {
+                                                pressed = true
+                                                try {
+                                                    tryAwaitRelease()
+                                                } finally {
+                                                    pressed = false
+                                                }
+                                            },
+                                            onLongPress = {
+                                                if (checked) {
+                                                    vibrateConfirm(context)
+                                                    selected = emptySet()
+                                                }
+                                            },
+                                            onTap = {
+                                                when {
+                                                    entry.isDir -> {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                        go(path)
+                                                    }
+                                                    selectable -> toggle(path)
+                                                }
+                                            },
+                                        )
                                     },
-                                    onClick = {
-                                        when {
-                                            entry.isDir -> {
-                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                go(path)
-                                            }
-                                            selectable -> toggle(path)
-                                        }
-                                    },
-                                ),
                                 title = entry.name,
                                 titleColor = if (!multi && checked) {
                                     BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
@@ -414,6 +426,26 @@ internal fun FilePicker(
             )
         }
         }
+    }
+}
+
+/** Rung ngắn xác nhận bỏ chọn tất cả (cần quyền VIBRATE; lỗi hoặc máy không có rung thì bỏ qua). */
+private fun vibrateConfirm(context: Context) {
+    try {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (!vibrator.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator.vibrate(VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(45L)
+        }
+    } catch (_: Exception) {
     }
 }
 

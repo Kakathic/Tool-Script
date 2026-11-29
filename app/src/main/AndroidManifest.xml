@@ -27,6 +27,9 @@
     <!-- Backend adb kết nối về chính máy qua localhost -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Rung xác nhận khi nhấn giữ bỏ chọn tất cả trong trình quản lý tệp (file / folder) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Quyền truy cập mạng cục bộ của Android 17: chỉ áp dụng cho app target 37 trở lên, với targetSdk 28 hệ thống không đòi.
          Giữ khai báo để khi nâng targetSdk lại thì không sót. Máy thấp hơn bỏ qua quyền này. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
