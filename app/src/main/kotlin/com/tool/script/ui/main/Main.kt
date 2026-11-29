@@ -134,6 +134,7 @@ import com.tool.script.ui.render.SelectFullScreenHost
 import com.tool.script.ui.render.SelectHost
 import com.tool.script.ui.render.isShown
 import com.tool.script.ui.theme.BottomFadeBand
+import com.tool.script.ui.theme.TopFadeBand
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemeMode
@@ -736,18 +737,20 @@ private fun LargeTitleTopBar(
 private const val SheetGlassAlpha = 0.6f
 
 /**
- * Thanh trên của dialog full màn hình: tiêu đề ở giữa, X (Hủy) trong nền tròn bên trái; Xác nhận nằm ở thanh nút phía dưới.
+ * Thanh trên của dialog full màn hình: X (Hủy) bên trái, tiêu đề căn trái 22sp; Xác nhận nằm ở thanh nút phía dưới.
+ * Thanh không có nền riêng: nền là dải mờ [TopFadeBand] vẽ ở [SubPageScreen], danh sách cuộn xuyên qua phía sau (đối xứng với dải mờ ở đáy).
  */
 @Composable
-private fun SheetTopBar(title: String, onCancel: () -> Unit, backdrop: LayerBackdrop? = null, scrolled: Boolean = false) {
+private fun SheetTopBar(title: String, onCancel: () -> Unit) {
     if (LocalGlassEnabled.current) {
-        // Giao diện kính: giống thanh trên của trang con (GlassTopAppBar, nút X là viên kính); có blur thì làm mờ nội dung cuộn phía dưới.
+        // Giao diện kính: nút X là viên kính của GlassTopAppBar nhưng không có backdrop / chất liệu thanh (dải mờ lo phần nền); tiêu đề căn trái như AppTopBar.
         GlassTopAppBar(
             title = title,
-            isContentScrolled = scrolled,
+            isContentScrolled = false,
             expandable = false,
-            backdrop = backdrop,
-            progressiveBlur = backdrop != null,
+            centerObstructionStart = 10_000.dp,
+            backdrop = null,
+            progressiveBlur = false,
             bandOverhang = DialogGlassBarBandOverhang,
             navigationIcon = {
                 CompositionLocalProvider(LocalInGlassBar provides true) {
@@ -757,26 +760,24 @@ private fun SheetTopBar(title: String, onCancel: () -> Unit, backdrop: LayerBack
         )
         return
     }
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            // Có blur: nền thanh trong suốt, làm mờ nội dung cuộn phía dưới (cả vùng thanh trạng thái), giống thanh trên của trang con.
-            .barBlur(backdrop)
             .statusBarsPadding()
             .height(DIALOG_TOP_BAR_HEIGHT)
-            .padding(horizontal = 10.dp),
+            .padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onCancel, circle = true)
         Text(
             text = title,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
-            fontSize = 18.sp,
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            fontSize = TopBarTitleSize,
             fontWeight = FontWeight.Medium,
             color = MiuixTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Box(Modifier.align(Alignment.CenterStart)) { TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onCancel, circle = true) }
     }
 }
 
@@ -806,8 +807,8 @@ private fun SubPageScreen(
     val backdrop = rememberBarBackdrop(blur && !page.dialog)
     // Thanh trên kính (kể cả khi tắt blur) để nội dung cuộn tràn lên dưới thanh.
     val glassBar = LocalGlassEnabled.current
-    // Danh sách cuộn xuyên qua thanh trên (nền thanh là blur / kính) chỉ ở trang con thường; dialog full màn hình và giao diện thường để danh sách bắt đầu ngay dưới thanh.
-    val listBelowBar = fullSheet || !(backdrop != null || glassBar)
+    // Danh sách cuộn xuyên qua thanh trên: trang con có nền thanh blur / kính, và dialog full màn hình (phía sau là dải mờ [TopFadeBand]); giao diện thường để danh sách bắt đầu ngay dưới thanh.
+    val listBelowBar = !fullSheet && !(backdrop != null || glassBar)
     // Thanh trên kính chỉ hiện chất liệu khi danh sách đã cuộn khỏi đầu thêm [GlassBarBandOverhang] (cùng quy tắc với màn hình chính).
     val scrolls = LocalPageScroll.current
     val activatePx = with(LocalDensity.current) { (if (page.dialog) DialogGlassBarBandOverhang else GlassBarBandOverhang).roundToPx() }
@@ -824,13 +825,7 @@ private fun SubPageScreen(
         topBar = {
             Box(topBarModifier) {
                 if (page.dialog) {
-                    SheetTopBar(
-                        page.title,
-                        onCancel = onBack,
-                        backdrop = if (fullSheet) barBackdrop else backdrop,
-                        // Dialog full màn hình: danh sách không chui xuống thanh nên chất liệu kính luôn bật (có backdrop trang phía sau để làm mờ).
-                        scrolled = if (fullSheet) barBackdrop != null else sheetScrolled,
-                    )
+                    SheetTopBar(page.title, onCancel = onBack)
                 } else {
                     LargeTitleTopBar(title = page.title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop)
                 }
@@ -862,10 +857,17 @@ private fun SubPageScreen(
                     env = pageEnv,
                     bottomInset = sheetBottomInset,
                     topInset = if (!listBelowBar) inner.calculateTopPadding() else 0.dp,
-                    fadeTop = fullSheet,
                     // Dialog full màn hình: thanh nút đáy đã nâng theo bàn phím và Scaffold dồn danh sách lên theo, nên danh sách không thêm imePadding nữa (tránh cộng đôi).
                     imePadding = !fullSheet,
                 )
+                // Dialog full màn hình: dải mờ dần phía sau thanh trên (đối xứng dải đáy), danh sách cuộn xuyên qua phía sau.
+                if (fullSheet) {
+                    TopFadeBand(
+                        height = inner.calculateTopPadding() + 16.dp,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        color = MiuixTheme.colorScheme.surface,
+                    )
+                }
                 // Dialog full màn hình: dải mờ dần phía sau hai nút Hủy / Xác nhận (BottomFadeBand dùng chung), danh sách cuộn xuyên qua phía sau nút.
                 if (fullSheet) {
                     BottomFadeBand(
@@ -931,15 +933,13 @@ private fun dialogItemCount(items: List<Item>, env: RenderEnv): Int =
 
 /**
  * Dialog nhỏ gọn giữa màn hình (dùng khi có ít hơn [DIALOG_FULL_MIN_ITEMS] mục): tiêu đề, các mục (cuộn nếu cao), rồi Hủy / Xác nhận.
- * Vẽ ở lớp popup của Scaffold gốc nên nằm trên nền mờ, không bị mờ theo. Chạm ra ngoài hoặc Back là Hủy.
+ * Khung do [FitDialog] vẽ (không bị giới hạn 2/3 chiều cao như dialog Miuix), nằm trên nền mờ và không bị mờ theo. Chạm ra ngoài hoặc Back là Hủy.
  */
 @Composable
 private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: () -> Unit, onConfirm: () -> Unit) {
     val pageEnv = remember(env) { env.asVarsOnly() }
-    // Không tự giới hạn chiều cao nội dung: ít mục thì hiện đủ, chỉ cuộn khi dialog đã đầy màn hình. Mức tối đa ở đây chỉ là chiều cao màn hình để vùng cuộn luôn có ràng buộc hữu hạn
-    // (verticalScroll không chịu chiều cao vô hạn); chiều cao thực do khung dialog quyết định, còn weight(fill = false) bên dưới luôn chừa chỗ cho hàng nút.
-    val maxContentHeight = LocalConfiguration.current.screenHeightDp.dp
-    BlurDialog(show = show, onDismissRequest = onBack, title = page.title, centered = true, fullScreen = true, glassStyle = true) {
+    // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
+    FitDialog(show = show, onDismissRequest = onBack, title = page.title) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
         CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
         val contentScroll = rememberScrollState()
@@ -947,7 +947,7 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
             Column(
                 // weight(fill = false): Column đo Spacer và hàng nút trước, vùng cuộn chỉ nhận phần chiều cao còn lại.
                 // Không có weight thì vùng cuộn ăn hết chiều cao khung dialog và hàng nút bị ép về 0.
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = maxContentHeight).fadingEdges(contentScroll).verticalScroll(contentScroll),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).fadingEdges(contentScroll).verticalScroll(contentScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (shouldShowPageWarnings(page.file, page.warnings)) PageWarningBanner(page.file, page.warnings)
