@@ -49,6 +49,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -923,7 +924,10 @@ private fun dialogItemCount(items: List<Item>, env: RenderEnv): Int =
 @Composable
 private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: () -> Unit, onConfirm: () -> Unit) {
     val pageEnv = remember(env) { env.asVarsOnly() }
-    val maxContentHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+    // Vùng cuộn được cao tới hết chỗ dialog còn trống (màn hình trừ thanh hệ thống, lề dialog và phần cố định: tiêu đề, khoảng cách, hàng nút),
+    // chỉ cuộn khi nội dung thật sự cao hơn. Ước thiếu phần cố định cũng không sao: weight(fill = false) bên dưới luôn chừa chỗ cho hàng nút.
+    val systemBars = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val maxContentHeight = (LocalConfiguration.current.screenHeightDp.dp - systemBars - COMPACT_DIALOG_OVERHEAD).coerceAtLeast(160.dp)
     BlurDialog(show = show, onDismissRequest = onBack, title = page.title, centered = true, fullScreen = true, glassStyle = true) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
         CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
@@ -1169,6 +1173,9 @@ private const val DIALOG_MILLIS = 280
 
 /** Dialog có từ ngần này mục hiển thị trở lên thì mở full màn hình; ít hơn thì hiện dialog nhỏ gọn giữa màn hình. */
 private const val DIALOG_FULL_MIN_ITEMS = 5
+
+/** Phần cố định ngoài vùng cuộn của dialog nhỏ: lề dialog hai bên, tiêu đề, khoảng cách và hàng nút. */
+private val COMPACT_DIALOG_OVERHEAD = 180.dp
 
 /** Chiều cao thanh trên của dialog full màn hình (khớp SheetTopBar). */
 private val DIALOG_TOP_BAR_HEIGHT = 56.dp
