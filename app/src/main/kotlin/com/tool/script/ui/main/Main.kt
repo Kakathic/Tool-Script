@@ -800,10 +800,12 @@ private fun SubPageScreen(
     val pageEnv = remember(env, page.dialog) { if (page.dialog) env.asVarsOnly() else env }
     // Dialog full màn hình có blur: thanh trên làm mờ nội dung cuộn phía dưới như trang con (glass = chế độ blur của sheet).
     val fullSheet = page.dialog && sheetFull
-    // Dialog full màn hình kính: nền thật là surface mờ [SheetGlassAlpha] đặt trên trang đã làm mờ nên backdrop không vẽ thêm nền đặc (baseAlpha = 0), để dải blur trên không tối hơn nội dung bên dưới.
-    val backdrop = rememberBarBackdrop((blur && !page.dialog) || glass, baseAlpha = if (glass) 0f else 1f)
+    // Dialog full màn hình: danh sách nằm dưới thanh trên (không cuộn xuyên qua), mép trên mờ dần 16dp để che thẻ đi qua, nên thanh trên không cần backdrop / blur.
+    val backdrop = rememberBarBackdrop(blur && !page.dialog)
     // Thanh trên kính (kể cả khi tắt blur) để nội dung cuộn tràn lên dưới thanh.
     val glassBar = LocalGlassEnabled.current
+    // Danh sách cuộn xuyên qua thanh trên (nền thanh là blur / kính) chỉ ở trang con thường; dialog full màn hình và giao diện thường để danh sách bắt đầu ngay dưới thanh.
+    val listBelowBar = fullSheet || !(backdrop != null || glassBar)
     // Thanh trên kính chỉ hiện chất liệu khi danh sách đã cuộn khỏi đầu thêm [GlassBarBandOverhang] (cùng quy tắc với màn hình chính).
     val scrolls = LocalPageScroll.current
     val activatePx = with(LocalDensity.current) { (if (page.dialog) DialogGlassBarBandOverhang else GlassBarBandOverhang).roundToPx() }
@@ -820,7 +822,7 @@ private fun SubPageScreen(
         topBar = {
             Box(topBarModifier) {
                 if (page.dialog) {
-                    SheetTopBar(page.title, onCancel = onBack, backdrop = backdrop, scrolled = sheetScrolled)
+                    SheetTopBar(page.title, onCancel = onBack, backdrop = backdrop, scrolled = sheetScrolled && !fullSheet)
                 } else {
                     LargeTitleTopBar(title = page.title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop)
                 }
@@ -838,7 +840,7 @@ private fun SubPageScreen(
                 .then(if (page.dialog) Modifier else Modifier.nestedScroll(titleScroll.nestedScrollConnection))
                 .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                 .then(
-                    if (backdrop != null || glassBar) Modifier.padding(bottom = imeBottom)
+                    if (!listBelowBar) Modifier.padding(bottom = imeBottom)
                     else Modifier.padding(top = inner.calculateTopPadding(), bottom = imeBottom),
                 )
                 .then(contentModifier),
@@ -851,7 +853,8 @@ private fun SubPageScreen(
                     warnings = page.warnings,
                     env = pageEnv,
                     bottomInset = sheetBottomInset,
-                    topInset = if (backdrop != null || glassBar) inner.calculateTopPadding() else 0.dp,
+                    topInset = if (!listBelowBar) inner.calculateTopPadding() else 0.dp,
+                    fadeTop = fullSheet,
                     // Dialog full màn hình: thanh nút đáy đã nâng theo bàn phím và Scaffold dồn danh sách lên theo, nên danh sách không thêm imePadding nữa (tránh cộng đôi).
                     imePadding = !fullSheet,
                 )
@@ -1020,6 +1023,8 @@ private fun PageList(
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
     appBanner: (@Composable () -> Unit)? = null,
     fadeEdges: Boolean = false,
+    // Chỉ mờ dần mép trên (không mờ mép dưới): dialog full màn hình, danh sách bắt đầu dưới thanh trên.
+    fadeTop: Boolean = false,
     imePadding: Boolean = true,
 ) {
     val showWarnings = shouldShowPageWarnings(file, warnings)
@@ -1028,7 +1033,7 @@ private fun PageList(
     val listState = if (scrolls != null) remember(file, scrolls) { scrolls.of(file) } else rememberLazyListState()
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else Modifier),
+        modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListTopGap + topInset, bottom = 16.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

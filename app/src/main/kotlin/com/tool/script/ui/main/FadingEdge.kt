@@ -27,6 +27,10 @@ fun Modifier.fadingEdges(state: LazyListState, length: Dp = FadingEdgeLength): M
 fun Modifier.fadingEdges(state: ScrollState, length: Dp = FadingEdgeLength): Modifier =
     fadingEdges(canScrollBackward = { state.canScrollBackward }, canScrollForward = { state.canScrollForward }, length = length)
 
+/** Chỉ mờ mép trên (khi còn cuộn ngược được), mép dưới để nguyên. Dùng khi đáy đã có dải mờ riêng. */
+fun Modifier.fadingTopEdge(state: LazyListState, length: Dp = FadingEdgeLength): Modifier =
+    fadingEdges(canScrollBackward = { state.canScrollBackward }, canScrollForward = { false }, length = length)
+
 private fun Modifier.fadingEdges(
     canScrollBackward: () -> Boolean,
     canScrollForward: () -> Boolean,
