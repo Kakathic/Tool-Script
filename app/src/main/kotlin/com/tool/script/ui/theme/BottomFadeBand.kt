@@ -1,15 +1,19 @@
 package com.tool.script.ui.theme
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -60,4 +64,25 @@ fun TopFadeBand(height: Dp, modifier: Modifier = Modifier, fade: Dp = 12.dp, col
         Box(Modifier.fillMaxWidth().height(height - fadeLength).background(Brush.verticalGradient(listOf(end, mid))))
         Box(Modifier.fillMaxWidth().height(fadeLength).background(Brush.verticalGradient(listOf(mid, Color.Transparent))))
     }
+}
+
+/** Độ đục của dải phủ nhẹ dưới thanh trên kính ở mép trên (mờ dần về trong suốt ở đáy dải). */
+private const val GLASS_TOP_VEIL_ALPHA = 0.4f
+
+/**
+ * Dải phủ nhẹ che phần nội dung bị thanh trên kính làm mờ (màn hình chính, trang con ở giao diện kính). Đặt ở đỉnh (`Modifier.align(Alignment.TopCenter)`),
+ * NGOÀI lớp backdrop để thanh kính không lấy mẫu chính dải này; nằm dưới thanh, không nhận chạm. [height] gồm thanh trạng thái, thanh trên và đoạn dải mờ thêm.
+ * [visible] = false thì mờ đi (dùng khi danh sách chưa cuộn khỏi đầu: lúc đó thanh chưa có chất liệu kính).
+ */
+@Composable
+fun GlassTopVeil(height: Dp, visible: Boolean, modifier: Modifier = Modifier, color: Color = MiuixTheme.colorScheme.surface) {
+    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "glassTopVeil")
+    if (shown <= 0f) return
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .alpha(shown)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = GLASS_TOP_VEIL_ALPHA), Color.Transparent))),
+    )
 }

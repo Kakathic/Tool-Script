@@ -140,6 +140,7 @@ import com.tool.script.ui.render.isShown
 import com.tool.script.ui.theme.BottomFadeBand
 import com.tool.script.ui.theme.TopFadeBand
 import com.tool.script.ui.theme.DialogButton
+import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.util.Util
@@ -499,6 +500,14 @@ fun MainScreen(
                                             }
                                             FeedbackDialogs(feedback, env)
                                             MenuDialog(show = showMenu, onDismiss = { showMenu = false })
+                                        }
+                                        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên).
+                                        if (glassBar) {
+                                            GlassTopVeil(
+                                                height = barTop + GlassBarBandOverhang,
+                                                visible = pageScrolled,
+                                                modifier = Modifier.align(Alignment.TopCenter),
+                                            )
                                         }
                                         if (floatingBar) {
                                             // Dải mờ dần từ trong suốt sang màu nền (giống dải sau nút cập nhật ở Cài đặt) phía sau đảo kính, để đảo nổi lên khỏi
@@ -904,6 +913,14 @@ private fun SubPageScreen(
                 }
             }
             FeedbackDialogs(feedback, env)
+        }
+        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên); dialog đã có TopFadeBand riêng.
+        if (glassBar && !page.dialog) {
+            GlassTopVeil(
+                height = inner.calculateTopPadding() + GlassBarBandOverhang,
+                visible = sheetScrolled,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
         // Nút nổi của trang con (không có ở dialog): góc dưới phải.
         val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
