@@ -62,7 +62,9 @@ fun BlurDialog(
     val rawContent = content
     // Mọi thẻ item bên trong dialog dùng nền trong suốt (xem LocalTranslucentCards).
     val content: @Composable () -> Unit = { CompositionLocalProvider(LocalTranslucentCards provides true) { rawContent() } }
-    val requests = LocalBlurRequests.current
+    val allRequests = LocalBlurRequests.current
+    // Chỉ dialog giữa màn hình ([centered]) làm mờ nền toàn màn hình; dialog nhỏ kiểu trượt từ dưới chỉ dùng lớp tối (dim) của Miuix.
+    val requests = allRequests.takeIf { centered }
     // Giao diện kính: dialog nhỏ là GlassDialog của Miuix (nền kính tự làm mờ phần phía sau chính nó). Phần nền cả trang phía sau cũng đăng ký [DialogBlurScrim]
     // để được làm mờ thay cho lớp tối nhẹ mặc định của GlassDialog (tắt bằng enableWindowDim bên dưới khi có blur).
     // Dialog full màn hình giữ bản cũ (nội dung tự vẽ, xem SubPageScreen / SheetGlassAlpha).
@@ -96,7 +98,7 @@ fun BlurDialog(
         enableWindowDim = requests == null,
         onDismissRequest = onDismissRequest,
         largeScreen = if (centered) true else null,
-        renderInRootScaffold = fullScreen || requests != null,
+        renderInRootScaffold = fullScreen || allRequests != null,
         outsideMargin = DpSize(16.dp, 16.dp),
         content = content,
     )
