@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -535,7 +536,13 @@ internal fun FilePicker(
                                         if (multi) {
                                             Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, onClick = { toggle(path) })
                                         } else {
-                                            RadioDot(selected = checked)
+                                            // Chọn một: chấm tròn cũng phải bấm được (trước đây chỉ hiển thị nên chạm vào bị hàng hiểu là "mở thư mục"). Vùng chạm nới 8dp, offset giữ chấm đúng chỗ cũ.
+                                            Box(
+                                                Modifier
+                                                    .offset(x = 8.dp)
+                                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { toggle(path) }
+                                                    .padding(8.dp),
+                                            ) { RadioDot(selected = checked) }
                                         }
                                     }
                                 },
