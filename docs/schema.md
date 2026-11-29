@@ -220,6 +220,7 @@ script = 'echo "$picked_file"'
 - `[fab]` không nhận `type` / `title` (bị bỏ qua, báo khóa lạ).
 - Mục `button` / `file` / `folder` được kiểm tra như item thường: thiếu `title`, thiếu hoặc trùng `id` (chung với item cùng trang) thì bỏ mục và báo cảnh báo. `id` của `file` / `folder` là biến như mọi item, được lưu và truyền cho lệnh khác. `refresh` của mục chỉ có tác dụng trong cùng trang.
 - Danh sách chỉ vẽ chữ: `desc`, `icon` của mục không được dùng.
+- Nút tự ẩn khi danh sách cuộn chạm đáy (và thật sự cuộn được), hiện lại khi cuộn ngược lên; menu đang mở thì nút không ẩn. Không có khóa TOML để tắt. Giao diện thường: nút nền màu chính có bóng; giao diện kính: viên tròn kính.
 - `[fab]` ẩn (`visible` sai): mất nút. `readonly` đúng: nút mờ, không bấm được. `lock` đúng: bấm nút hiện snackbar lý do. `readonly` thắng `lock`.
 - `[[fab.item]]` ẩn: mất khỏi danh sách. `readonly`: dòng mờ, không chọn được. `lock`: chọn thì hiện lý do.
 - Chỉ tính các mục đang hiện: còn một mục thì không hiện danh sách, bấm nút là chạy luôn (điều kiện `readonly` / `lock` của mục đó áp lên nút); từ hai mục: hiện danh sách; không còn mục nào hiện: mất nút.

@@ -57,9 +57,9 @@ Trang gồm `[[item]]` (mỗi item một thẻ) và `[[group]]` có `[[group.ite
 | Giao diện app | Tiêu đề lớn thu gọn khi vuốt, thanh tab cửa sổ trượt 5 ô, hộp thoại Cài đặt (thẻ giới thiệu và kiểm tra phiên bản, Hệ thống/Sáng/Tối, Màu động, Rung khi chạm, Làm mờ nền, liên kết GitHub), menu Nguồn |
 | Lỗi | Lỗi cú pháp TOML: trang hiện thẻ lỗi kèm file và dòng. Lỗi nhẹ: bỏ mục sai hoặc dùng mặc định, banner cảnh báo ở đầu trang có lỗi. Crash app: Trung tâm lỗi với stack trace |
 
-## 5. Bộ demo (5 tab)
+## 5. Bộ demo (6 tab)
 
-Mọi lệnh demo chỉ là `echo` / `sleep` / `ls`, không đổi thông số thiết bị; riêng hai tab cuối cố ý gây lỗi.
+Mọi lệnh demo chỉ là `echo` / `sleep` / `ls`, không đổi thông số thiết bị; riêng tab Lỗi code và tab Trang hỏng cố ý gây lỗi.
 
 | Tab | File | Nội dung |
 |---|---|---|
@@ -67,6 +67,7 @@ Mọi lệnh demo chỉ là `echo` / `sleep` / `ls`, không đổi thông số t
 | Tính năng mới | `pages/news.toml` | Các tính năng thêm gần đây, mỗi nhóm có nút bấm thử: snackbar, notice, `@progress`, Ẩn log, Hủy bằng killtree, chọn toàn màn hình, dialog nhỏ gọn / full màn hình, icon, env.sh, slog/glog, busybox, trang đa ngôn ngữ (`@khóa`) |
 | Giới thiệu | `pages/about.toml` | Tác giả (chủ dự án), người viết code (Claude), phân công, công nghệ, thông tin máy |
 | Lỗi code | `pages/crash.toml` | Crash app (`@crash`, `@crash-thread`), lỗi lệnh shell (exit 1, not found, sai cú pháp, permission denied, SIGKILL, hết giờ), lỗi ở mọi kiểu hiển thị, công tắc có lệnh lỗi |
+| Nút nổi | `pages/fab_demo.toml` | Nút nổi nhiều mục, tự ẩn khi cuộn chạm đáy và hiện lại khi cuộn ngược lên; so sánh giao diện thường và kính |
 | Trang hỏng | `pages/broken.toml` | Link tới các trang cố ý hỏng trong `pages/broken/`: `syntax`, `syntax_dup`, mất file, `fields`, `options`, `links`, `nested`, `dialog_bad` |
 
 Quy ước: `id` của item demo có tiền tố theo trang (`t_switch_...`, `n_...`, `c_...`, `b_...`) vì mọi trang dùng chung một kho biến.

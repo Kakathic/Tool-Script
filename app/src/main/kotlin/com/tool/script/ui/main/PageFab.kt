@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,11 +38,15 @@ import com.tool.script.ui.render.RenderEnv
 import com.tool.script.ui.render.isReadonly
 import com.tool.script.ui.render.isShown
 import com.tool.script.ui.render.lockMessage
+import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.util.AppIcons
 import com.tool.script.util.Util
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.glassSurface
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -51,6 +56,11 @@ internal val FabSideMargin = 16.dp
 internal val FabBottomGap = 16.dp
 
 private const val FabPressedAlpha = 0.6f
+
+/** Hiệu ứng ẩn / hiện nút: thời gian, độ thu nhỏ khi ẩn và quãng trượt xuống (nhỏ để không chui sang thanh tab kính phía dưới). */
+private const val FabHideMillis = 200
+private const val FabHiddenScale = 0.7f
+private val FabHideShift = 16.dp
 
 /** Độ mờ của nút / dòng ở trạng thái chỉ đọc. */
 private const val FabReadonlyAlpha = 0.4f
@@ -78,9 +88,18 @@ private fun fabTitle(entry: FabEntry, env: RenderEnv): String {
  * Điều kiện của `[fab]` áp cho cả nút: `readonly` thì nút mờ và không bấm được, `lock` thì bấm hiện snackbar lý do.
  * Điều kiện của từng `[[fab.item]]`: `readonly` thì dòng mờ và không chọn được, `lock` thì chọn hiện lý do. Với một mục duy nhất, điều kiện của mục áp lên nút.
  * Icon nút: `icon` của `[fab]`, không có thì icon theo loại (một mục) hoặc icon menu (nhiều mục).
+ * Có 2 kiểu: thường (nền màu chính, có bóng) và kính (khi [LocalGlassEnabled]: viên tròn kính Miuix làm mờ nội dung phía sau qua [backdrop], icon màu chữ; không có backdrop thì nền kính phẳng).
+ * [visible] = false thì nút mờ dần, thu nhỏ và trượt xuống nhẹ rồi không nhận chạm (dùng khi danh sách cuộn chạm đáy); menu đang mở thì nút luôn hiện.
  */
 @Composable
-fun PageFab(fab: Fab, env: RenderEnv, onEntry: (FabEntry) -> Unit, modifier: Modifier = Modifier) {
+fun PageFab(
+    fab: Fab,
+    env: RenderEnv,
+    onEntry: (FabEntry) -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    backdrop: Backdrop? = null,
+) {
     val haptic = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
     // Mục file / folder đang mở trình chọn (null = không mở).
@@ -90,6 +109,10 @@ fun PageFab(fab: Fab, env: RenderEnv, onEntry: (FabEntry) -> Unit, modifier: Mod
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressedAlpha by animateFloatAsState(if (pressed) FabPressedAlpha else 1f, tween(90), label = "fabPress")
+    // 1 = hiện hẳn, 0 = ẩn hẳn. Menu đang mở thì giữ nút hiện (menu neo theo nút).
+    val showFraction by animateFloatAsState(if (visible || open) 1f else 0f, tween(FabHideMillis), label = "fabShow")
+    val glass = LocalGlassEnabled.current
+    val hideShiftPx = with(LocalDensity.current) { FabHideShift.toPx() }
 
     val shown = fab.entries.filter { isShown(it.cond, env) }
     if (!isShown(fab.cond, env) || shown.isEmpty()) return
@@ -107,14 +130,28 @@ fun PageFab(fab: Fab, env: RenderEnv, onEntry: (FabEntry) -> Unit, modifier: Mod
         Box(
             modifier = Modifier
                 .size(FabSize)
-                .graphicsLayer { alpha = pressedAlpha * (if (readonly) FabReadonlyAlpha else 1f) }
-                .shadow(6.dp, CircleShape)
+                .graphicsLayer {
+                    alpha = pressedAlpha * (if (readonly) FabReadonlyAlpha else 1f) * showFraction
+                    val scale = FabHiddenScale + (1f - FabHiddenScale) * showFraction
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = (1f - showFraction) * hideShiftPx
+                }
+                .then(
+                    if (glass) {
+                        glassSurface(backdrop, GlassPopupDefaults.visuals(), FabSize / 2).invoke(CircleShape)
+                    } else {
+                        Modifier
+                            .shadow(6.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary)
+                    },
+                )
                 .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
-                    enabled = !readonly,
+                    enabled = !readonly && showFraction > 0.5f,
                     role = Role.Button,
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -130,7 +167,7 @@ fun PageFab(fab: Fab, env: RenderEnv, onEntry: (FabEntry) -> Unit, modifier: Mod
                 model = Util.iconModel(icon),
                 contentDescription = description,
                 modifier = Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
+                colorFilter = ColorFilter.tint(if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onPrimary),
             )
         }
         val pickItem = picking?.item

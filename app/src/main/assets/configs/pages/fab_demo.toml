@@ -1,0 +1,103 @@
+# Tab demo nút nổi: tự ẩn khi cuộn chạm đáy, hiện lại khi cuộn ngược lên.
+# Giao diện thường: nút nền màu chính, có bóng. Giao diện kính (Cài đặt > Giao diện kính): viên tròn kính làm mờ nội dung phía sau.
+
+[fab]
+# Nhiều mục nên bấm nút hiện danh sách. Menu đang mở thì nút không ẩn.
+
+[[fab.item]]
+type  = "top"
+title = "Lên đầu trang"
+
+[[fab.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[fab.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "Đã chạy từ nút nổi"'
+shell  = "banner"
+
+[[item]]
+type  = "text"
+title = "Nút nổi tự ẩn"
+desc  = "Cuộn xuống cuối trang: nút nổi ở góc dưới phải mờ dần, thu nhỏ và trượt xuống. Cuộn ngược lên một chút là nút hiện lại. Trang ngắn không cuộn được thì nút luôn hiện."
+
+[[item]]
+type  = "text"
+title = "Thử hai giao diện"
+desc  = "Bật / tắt Giao diện kính trong Cài đặt để so sánh: kiểu thường là nút màu chính có bóng, kiểu kính là viên tròn kính mờ."
+
+[[group]]
+title = "Nội dung dài để thử cuộn"
+
+[[group.item]]
+type    = "text"
+title   = "Mục 1"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 2"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 3"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 4"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 5"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 6"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 7"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 8"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 9"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 10"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 11"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type  = "text"
+title = "Mục 12"
+desc  = "Cuối trang: nút nổi đã ẩn, cuộn lên để hiện lại."

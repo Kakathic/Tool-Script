@@ -525,11 +525,14 @@ fun MainScreen(
                                         }
                                         // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
                                         val fabPage = pages.getOrNull(pagerState.currentPage)
+                                        val fabVisible = rememberFabVisible(fabPage?.ref?.file?.let { scrollStates.of(it) })
                                         fabPage?.fab?.let { fab ->
                                             PageFab(
                                                 fab = fab,
                                                 env = env,
                                                 onEntry = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) },
+                                                visible = fabVisible,
+                                                backdrop = backdrop,
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
                                                     .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
@@ -880,11 +883,14 @@ private fun SubPageScreen(
                     imePadding = !fullSheet,
                 )
                 // Nút nổi của trang con (không có ở dialog): góc dưới phải.
+                val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
                 page.fab?.takeUnless { page.dialog }?.let { fab ->
                     PageFab(
                         fab = fab,
                         env = pageEnv,
                         onEntry = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) },
+                        visible = sheetFabVisible,
+                        backdrop = backdrop,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
                     )
                 }
@@ -1116,6 +1122,18 @@ private fun runFabEntry(
         // file / folder mở trình chọn ngay trong PageFab (cần composable), không đi qua đây.
         FabType.File, FabType.Folder -> Unit
     }
+}
+
+/**
+ * Nút nổi chỉ ẩn khi danh sách đã cuộn chạm đáy và thật sự cuộn được; cuộn ngược lên một chút là hiện lại.
+ * Danh sách ngắn (không cuộn được) hoặc chưa có trạng thái thì nút luôn hiện. Tính thẳng từ trạng thái danh sách nên không bị kẹt khi nội dung đổi.
+ */
+@Composable
+private fun rememberFabVisible(state: LazyListState?): Boolean {
+    val visible by remember(state) {
+        derivedStateOf { state == null || state.canScrollForward || !state.canScrollBackward }
+    }
+    return visible
 }
 
 /**

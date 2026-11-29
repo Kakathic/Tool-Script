@@ -5,7 +5,7 @@ name    = "Tool-Script"
 # lang-sh: tệp shell in ra bảng chuỗi khóa=văn bản; trong TOML viết @khóa để thay (xem trang Tính năng mới, nhóm "Trang đa ngôn ngữ").
 lang-sh = "lang/lang.sh"
 
-# Bộ demo gồm 5 tab. Thanh tab hiện cửa sổ trượt 4 ô: vuốt tới tab thứ 4 thì tab 5 hiện ra.
+# Bộ demo gồm 6 tab. Thanh tab hiện cửa sổ trượt 5 ô: vuốt tới tab thứ 5 thì tab 6 hiện ra.
 # Mọi lệnh trong demo chỉ là echo / sleep / ls, không đổi thông số thiết bị
 # (riêng tab Lỗi code và tab Trang hỏng cố ý gây lỗi).
 
@@ -43,3 +43,10 @@ id    = "broken"
 title = "Trang hỏng"
 icon  = "icons/error.svg"
 file  = "pages/broken.toml"
+
+# Tab 6: demo nút nổi tự ẩn khi cuộn chạm đáy (giao diện thường và kính)
+[[tab]]
+id    = "fab"
+title = "Nút nổi"
+icon  = "icons/fab_menu.svg"
+file  = "pages/fab_demo.toml"
