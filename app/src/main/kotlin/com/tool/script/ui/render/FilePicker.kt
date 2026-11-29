@@ -356,7 +356,7 @@ internal fun FilePicker(
                     // "/" trống hoặc không đọc được (thường do chưa có root): gắn lối vào nhanh sdcard và thư mục dữ liệu của app.
                     dir == "/" && (failed || entries.isEmpty()) -> Column(Modifier.fillMaxWidth().padding(horizontal = PICKER_MARGIN)) {
                         Text(
-                            text = stringResource(R.string.path_need_root) + " · " + stringResource(R.string.path_quick_open),
+                            text = stringResource(R.string.path_quick_open),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(vertical = 8.dp),
