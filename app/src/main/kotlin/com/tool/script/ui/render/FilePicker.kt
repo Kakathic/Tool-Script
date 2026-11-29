@@ -127,8 +127,11 @@ internal fun FilePicker(
     var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val startDir = start.ifBlank { "/" }
+    // Thư mục cuối cùng trước khi vào "/": ở "/" hiện lại thành một dòng để quay về, tránh kẹt khi "/" không liệt kê được.
+    var lastBeforeRoot by remember { mutableStateOf<String?>(null) }
     val go: (String) -> Unit = { target ->
         if (target != dir) {
+            if (target == "/") lastBeforeRoot = dir
             query = ""
             dir = target
         }
@@ -310,20 +313,21 @@ internal fun FilePicker(
             // Không có lề ngang ở đây: lề do từng dòng giữ (contentPadding của danh sách), để danh sách (và vùng kéo thanh cuộn) phủ tới mép màn hình.
             Column(Modifier.weight(1f).fillMaxWidth()) {
                 // Dòng đầu: ".." (lên thư mục cha) bên trái; multi thì "Chọn tất cả" và ô chọn sát lề phải cùng dòng.
-                if (dir != "/" || multi) {
+                if (dir != "/" || multi || lastBeforeRoot != null) {
                     val canSelectAll = selectablePaths.isNotEmpty() && !loading
                     BasicComponent(
                         insideMargin = PICKER_ROW_MARGIN,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = PICKER_MARGIN).clickable(
-                            enabled = dir != "/",
+                            enabled = dir != "/" || lastBeforeRoot != null,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
                             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            go(parentOf(dir))
+                            go(if (dir != "/") parentOf(dir) else lastBeforeRoot ?: dir)
                         },
-                        title = if (dir != "/") ".." else null,
-                        startAction = if (dir != "/") ({ PathIcon(AppIcons.BarFolder) }) else null,
+                        // Ở "/" không có thư mục cha nên dòng này hiện thư mục cuối trước khi vào "/".
+                        title = if (dir != "/") ".." else lastBeforeRoot,
+                        startAction = if (dir != "/" || lastBeforeRoot != null) ({ PathIcon(AppIcons.BarFolder) }) else null,
                         endActions = {
                             if (multi) {
                                 Row(
@@ -349,6 +353,26 @@ internal fun FilePicker(
                 }
                 when {
                     loading -> Unit
+                    // "/" trống hoặc không đọc được (thường do chưa có root): gắn lối vào nhanh sdcard và thư mục dữ liệu của app.
+                    dir == "/" && (failed || entries.isEmpty()) -> Column(Modifier.fillMaxWidth().padding(horizontal = PICKER_MARGIN)) {
+                        Text(
+                            text = stringResource(R.string.path_need_root) + " · " + stringResource(R.string.path_quick_open),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                        listOf("/sdcard", context.applicationInfo.dataDir).distinct().forEach { shortcut ->
+                            BasicComponent(
+                                insideMargin = PICKER_ROW_MARGIN,
+                                modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    go(shortcut)
+                                },
+                                title = shortcut,
+                                startAction = { PathIcon(AppIcons.BarFolder) },
+                            )
+                        }
+                    }
                     failed -> CenterNote(stringResource(R.string.path_read_failed) + "\n" + stringResource(R.string.path_need_root))
                     shown.isEmpty() -> CenterNote(stringResource(if (query.isBlank()) R.string.path_empty else R.string.select_no_match))
                     else -> LazyColumn(
