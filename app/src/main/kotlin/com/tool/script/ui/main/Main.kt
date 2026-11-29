@@ -904,7 +904,10 @@ private fun AnimatedVisibilityScope.FullDialogLayer(
                     exit = slideOutVertically(tween(DIALOG_MILLIS)) { it },
                 ),
         ) {
-            SubPageScreen(page = page, env = env, feedback = feedback, onBack = onBack, onConfirm = onConfirm, sheetFull = true)
+            // Dialog full màn hình: thẻ item dùng nền trong suốt nhẹ như các dialog nhỏ (xem LocalTranslucentCards).
+            CompositionLocalProvider(LocalTranslucentCards provides true) {
+                SubPageScreen(page = page, env = env, feedback = feedback, onBack = onBack, onConfirm = onConfirm, sheetFull = true)
+            }
         }
     }
 }
