@@ -89,6 +89,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.tool.script.ui.main.LocalTranslucentCards
+import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.settingsCardColor
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -352,6 +353,12 @@ internal fun itemCardColors() =
         CardDefaults.defaultColors()
     }
 
+/** Đường kẻ trong thẻ item: trong dialog ([LocalTranslucentCards]) dùng vạch nhạt của trang Cài đặt cho khớp màu thẻ, ngoài dialog giữ HorizontalDivider mặc định. Lề 16dp hai bên. */
+@Composable
+private fun ItemDivider() {
+    if (LocalTranslucentCards.current) SettingsRowDivider() else HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+}
+
 /**
  * Nền của một item. Item đứng riêng (ngoài group) có thẻ của mình;
  * item trong group không vẽ thẻ, vì cả group dùng chung một thẻ lớn (xem [GroupItem]).
@@ -405,7 +412,7 @@ private fun GroupItem(item: Item, env: RenderEnv, readonly: Boolean, lockMsg: St
                 ItemRenderer(child, env, inGroup = true, parentReadonly = readonly, parentLock = lockMsg)
                 // Đường kẻ chỉ vẽ giữa hai item đang hiện: item cuối (kể cả khi các item sau bị ẩn) và group chỉ có một item thì bỏ qua.
                 if (child.divider && index < children.lastIndex) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    ItemDivider()
                 }
             }
         }
@@ -528,7 +535,7 @@ private fun RadioItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
         BasicComponent(insideMargin = CardInsideMargin, title = item.title, summary = item.desc, enabled = enabled, startAction = itemIcon(item))
         // Đường kẻ ngăn cách giữa tiêu đề và danh sách lựa chọn
         if (item.options.isNotEmpty()) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            ItemDivider()
         }
         item.options.forEach { option ->
             val select = {
