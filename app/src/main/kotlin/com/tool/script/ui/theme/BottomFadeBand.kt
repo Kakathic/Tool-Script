@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Dải mờ dần từ trong suốt sang màu nền phía sau các nút nổi ở đáy màn hình, để chữ của danh sách cuộn bên dưới không lẫn vào nút.
