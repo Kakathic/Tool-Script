@@ -748,7 +748,7 @@ private fun SheetTopBar(title: String, onCancel: () -> Unit, backdrop: LayerBack
             expandable = false,
             backdrop = backdrop,
             progressiveBlur = backdrop != null,
-            bandOverhang = GlassBarBandOverhang,
+            bandOverhang = DialogGlassBarBandOverhang,
             navigationIcon = {
                 CompositionLocalProvider(LocalInGlassBar provides true) {
                     TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onCancel)
@@ -806,7 +806,7 @@ private fun SubPageScreen(
     val glassBar = LocalGlassEnabled.current
     // Thanh trên kính chỉ hiện chất liệu khi danh sách đã cuộn khỏi đầu thêm [GlassBarBandOverhang] (cùng quy tắc với màn hình chính).
     val scrolls = LocalPageScroll.current
-    val activatePx = with(LocalDensity.current) { GlassBarBandOverhang.roundToPx() }
+    val activatePx = with(LocalDensity.current) { (if (page.dialog) DialogGlassBarBandOverhang else GlassBarBandOverhang).roundToPx() }
     val sheetScrolled by remember(page.file, scrolls, activatePx) {
         derivedStateOf {
             scrolls?.of(page.file)?.let { it.firstVisibleItemIndex > 0 || it.firstVisibleItemScrollOffset > activatePx } == true

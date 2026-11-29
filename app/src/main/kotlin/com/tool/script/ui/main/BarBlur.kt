@@ -30,6 +30,12 @@ private const val BarBlurTint = 0.8f
  */
 val GlassBarBandOverhang = 20.dp
 
+/**
+ * Như [GlassBarBandOverhang] nhưng cho thanh trên của dialog full màn hình (SheetTopBar): ngắn hơn để phần tối dưới dải blur không kéo dài quá chỗ blur.
+ * Cũng là ngưỡng cuộn để thanh trên của dialog bật chất liệu kính. Tăng số này thì dải dài ra, giảm thì ngắn lại (0.dp = dải kết thúc đúng đáy thanh).
+ */
+val DialogGlassBarBandOverhang = 8.dp
+
 /** Máy có hỗ trợ blur không (Android 13+). Dưới mức này thanh giữ nền đặc như cũ và công tắc "Làm mờ nền" bị ẩn. */
 fun isBlurSupported(): Boolean = isRuntimeShaderSupported()
 
