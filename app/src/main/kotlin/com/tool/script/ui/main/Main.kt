@@ -859,6 +859,8 @@ private fun SubPageScreen(
     ) { inner ->
         // Dialog full màn hình: phần đệm cuối danh sách = chiều cao thanh nút (không tính phần bàn phím đã trừ ở imeBottom).
         val sheetBottomInset = if (fullSheet) (inner.calculateBottomPadding() - imeBottom).coerceAtLeast(0.dp) else inner.calculateBottomPadding()
+        // Nút nổi phải nằm NGOÀI Column có layerBackdrop: nút kính lấy mẫu chính backdrop đó, nằm trong thì layer tự vẽ lại chính nó (đệ quy vô hạn, SIGSEGV ở RenderThread).
+        Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -882,18 +884,6 @@ private fun SubPageScreen(
                     // Dialog full màn hình: thanh nút đáy đã nâng theo bàn phím và Scaffold dồn danh sách lên theo, nên danh sách không thêm imePadding nữa (tránh cộng đôi).
                     imePadding = !fullSheet,
                 )
-                // Nút nổi của trang con (không có ở dialog): góc dưới phải.
-                val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
-                page.fab?.takeUnless { page.dialog }?.let { fab ->
-                    PageFab(
-                        fab = fab,
-                        env = pageEnv,
-                        onEntry = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) },
-                        visible = sheetFabVisible,
-                        backdrop = backdrop,
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
-                    )
-                }
                 // Dialog full màn hình: dải mờ dần phía sau thanh trên (đối xứng dải đáy), danh sách cuộn xuyên qua phía sau.
                 if (fullSheet) {
                     TopFadeBand(
@@ -914,6 +904,19 @@ private fun SubPageScreen(
                 }
             }
             FeedbackDialogs(feedback, env)
+        }
+        // Nút nổi của trang con (không có ở dialog): góc dưới phải.
+        val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
+        page.fab?.takeUnless { page.dialog }?.let { fab ->
+            PageFab(
+                fab = fab,
+                env = pageEnv,
+                onEntry = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) },
+                visible = sheetFabVisible,
+                backdrop = backdrop,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
+            )
+        }
         }
     }
 }
