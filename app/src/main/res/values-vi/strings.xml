@@ -253,4 +253,22 @@
     <string name="cfg_fab_empty">%1$s: không có mục hợp lệ nào, không hiện nút</string>
     <string name="cfg_fab_type_missing">%1$s: thiếu type (refresh, top, button, file, folder), bỏ qua</string>
     <string name="cfg_fab_type_unknown">%1$s: type \"%2$s\" không hỗ trợ (refresh, top, button, file, folder), bỏ qua</string>
+    <string name="exit_prev_title">Lần chạy trước app bị đóng bất thường</string>
+    <string name="exit_marker_msg">Lần trước app bị đóng bất thường khi đang mở (crash, bị hệ thống kill hoặc mất nguồn). Phiên bản Android này không cho biết thêm chi tiết.</string>
+    <string name="exit_line_reason">Lý do: %1$s</string>
+    <string name="exit_line_desc">Mô tả: %1$s</string>
+    <string name="exit_line_time">Thời điểm: %1$s</string>
+    <string name="exit_line_process">Tiến trình: %1$s (pid %2$s)</string>
+    <string name="exit_line_state">Trạng thái: %1$s, mức ưu tiên: %2$s</string>
+    <string name="exit_line_memory">Bộ nhớ: PSS %1$s MB, RSS %2$s MB</string>
+    <string name="exit_section_dropbox">--- Log hệ thống đầy đủ (root, /data/system/dropbox) ---</string>
+    <string name="exit_section_trace">--- Dấu vết của hệ thống ---</string>
+    <string name="exit_r_native">Crash native</string>
+    <string name="exit_r_crash">Crash</string>
+    <string name="exit_r_anr">ANR (app không phản hồi)</string>
+    <string name="exit_r_lowmem">Bị hệ thống kill: hết bộ nhớ</string>
+    <string name="exit_r_resource">Bị hệ thống kill: dùng tài nguyên quá mức</string>
+    <string name="exit_r_init">Khởi tạo lỗi</string>
+    <string name="exit_r_signaled">Bị kill bằng tín hiệu</string>
+    <string name="exit_r_unknown">Không rõ</string>
 </resources>

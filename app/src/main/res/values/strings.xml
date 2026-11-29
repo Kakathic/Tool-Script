@@ -258,4 +258,22 @@
     <string name="cfg_fab_empty">%1$s: no valid entry, the button is not shown</string>
     <string name="cfg_fab_type_missing">%1$s: missing type (refresh, top, button, file, folder), ignored</string>
     <string name="cfg_fab_type_unknown">%1$s: unsupported type \"%2$s\" (refresh, top, button, file, folder), ignored</string>
+    <string name="exit_prev_title">Previous session ended abnormally</string>
+    <string name="exit_marker_msg">The app was closed abnormally while it was open last time (crash, system kill or power loss). This Android version gives no further details.</string>
+    <string name="exit_line_reason">Reason: %1$s</string>
+    <string name="exit_line_desc">Description: %1$s</string>
+    <string name="exit_line_time">Time: %1$s</string>
+    <string name="exit_line_process">Process: %1$s (pid %2$s)</string>
+    <string name="exit_line_state">Status: %1$s, importance: %2$s</string>
+    <string name="exit_line_memory">Memory: PSS %1$s MB, RSS %2$s MB</string>
+    <string name="exit_section_dropbox">--- Full system log (root, /data/system/dropbox) ---</string>
+    <string name="exit_section_trace">--- System trace ---</string>
+    <string name="exit_r_native">Native crash</string>
+    <string name="exit_r_crash">Crash</string>
+    <string name="exit_r_anr">ANR (app not responding)</string>
+    <string name="exit_r_lowmem">Killed by system: low memory</string>
+    <string name="exit_r_resource">Killed by system: excessive resource usage</string>
+    <string name="exit_r_init">Initialization failure</string>
+    <string name="exit_r_signaled">Killed by a signal (kill)</string>
+    <string name="exit_r_unknown">Unknown</string>
 </resources>

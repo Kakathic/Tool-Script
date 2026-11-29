@@ -29,6 +29,8 @@ class App : Application() {
         // Không ghi log ra file: gửi stack trace qua Intent sang CrashActivity rồi kill tiến trình.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            // Đánh dấu để lần mở sau PreviousExit không báo trùng sự cố này.
+            com.tool.script.crash.PreviousExit.markJavaCrash(this)
             try {
                 CrashActivity.launch(
                     context = this,

@@ -68,9 +68,11 @@ class MainActivity : ComponentActivity() {
             private var stopped = false
             override fun onStop(owner: LifecycleOwner) {
                 stopped = true
+                com.tool.script.crash.PreviousExit.markForeground(this@MainActivity, false)
             }
 
             override fun onStart(owner: LifecycleOwner) {
+                com.tool.script.crash.PreviousExit.markForeground(this@MainActivity, true)
                 if (stopped) {
                     stopped = false
                     backdropEpoch++
@@ -79,6 +81,8 @@ class MainActivity : ComponentActivity() {
         })
         // Chỉ lần mở mới: Activity dựng lại (xoay màn hình) thì Intent cũ còn nguyên, không mở lại log lần nữa.
         if (savedInstanceState == null) openLogId = readLogId(intent)
+        // Sự cố lần chạy trước mà bộ bắt lỗi Java không thấy (crash native, ANR, bị kill): báo ở trang lỗi. Chạy nền vì có thể đọc log bằng root.
+        if (savedInstanceState == null) thread(name = "previous-exit") { com.tool.script.crash.PreviousExit.check(this) }
         setContent {
             val activityContext = LocalContext.current
             val systemConfig = LocalConfiguration.current
