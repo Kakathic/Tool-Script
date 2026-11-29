@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -37,7 +38,13 @@ fun DialogButton(
     if (glass) {
         val role = if (primary) GlassDialogButtonRole.Primary else GlassDialogButtonRole.Normal
         val resolved = colors?.let { ButtonColors(it.color, it.disabledColor, it.textColor, it.disabledTextColor) }
-            ?: GlassDialogButtonDefaults.buttonColors(role)
+            ?: GlassDialogButtonDefaults.buttonColors(role).let { base ->
+                // Nút thường (Hủy): màu tonal của Miuix có alpha thấp nên nội dung cuộn phía sau lộ xuyên qua; phủ lên surface để nền đục.
+                if (primary) base else {
+                    val surface = MiuixTheme.colorScheme.surface
+                    ButtonColors(base.color.compositeOver(surface), base.disabledColor.compositeOver(surface), base.contentColor, base.disabledContentColor)
+                }
+            }
         GlassDialogButton(onClick = onClick, modifier = modifier, role = role, colors = resolved) {
             GlassButtonLabel(text, resolved.contentColor)
         }
