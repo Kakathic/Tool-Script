@@ -927,10 +927,15 @@ private fun LogActionRow(entry: LogEntry, onCancel: () -> Unit, onDismiss: () ->
         val colors = when (entry.status) {
             LogStatus.Running -> ButtonDefaults.textButtonColors(color = LogYellow, textColor = Color(0xFF1F1F1F))
             LogStatus.Done, LogStatus.Cancelled -> ButtonDefaults.textButtonColorsPrimary()
-            LogStatus.Failed, LogStatus.TimedOut -> ButtonDefaults.textButtonColors(
-                color = MiuixTheme.colorScheme.errorContainer,
-                textColor = MiuixTheme.colorScheme.onErrorContainer,
-            )
+            // Giao diện tối: errorContainer của Miuix là đỏ rất tối nên nút khó thấy; dùng đỏ sáng LogRed với chữ trắng. Giao diện sáng giữ errorContainer.
+            LogStatus.Failed, LogStatus.TimedOut -> if (MiuixTheme.colorScheme.background.luminance() < 0.5f) {
+                ButtonDefaults.textButtonColors(color = LogRed, textColor = Color.White)
+            } else {
+                ButtonDefaults.textButtonColors(
+                    color = MiuixTheme.colorScheme.errorContainer,
+                    textColor = MiuixTheme.colorScheme.onErrorContainer,
+                )
+            }
         }
         DialogButton(
             glass = glassButtons,
