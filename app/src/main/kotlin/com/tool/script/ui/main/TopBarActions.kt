@@ -19,7 +19,6 @@ import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
 import com.tool.script.util.AppVersion
 import com.tool.script.util.rememberUpdateController
-import com.tool.script.util.pending
 import com.tool.script.util.UpdateChecker
 import com.tool.script.util.UpdateState
 import com.tool.script.util.openUrl
@@ -445,12 +444,12 @@ fun ToolbarFullScreen(
 }
 
 /**
- * Màn hình Cài đặt toàn màn hình kiểu trang "Giới thiệu" HyperOS 3 của Miuix ([SettingsScreen]): nền động OS3, logo / tên app / phiên bản / giới thiệu ở đầu
- * mờ dần khi cuộn, nút kiểm tra phiên bản mới nổi ở đáy. X ở góc trái hoặc Back để đóng; đổi xong áp dụng ngay. Ba nhóm thẻ, từ trên xuống:
+ * Trang Cài đặt ([SettingsScreen]): thẻ giới thiệu ở đầu (bấm để mở trang Cập nhật, có huy hiệu "Mới" khi có bản mới), rồi bốn nhóm thẻ, từ trên xuống:
  * - Giao diện: khay phân đoạn Hệ thống / Sáng / Tối.
  * - Tùy chọn: một thẻ chung, mỗi tùy chọn một dòng có ô tích: Màu động (áp lên mục đang chọn), Làm mờ nền và Giao diện kính (chỉ hiện khi máy hỗ trợ), Rung khi chạm.
  * - Liên kết: GitHub và liên kết khác.
  * - Nhật ký (đáy): 6 log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách.
+ * Các nhóm luôn hiện, kể cả khi có bản mới (nhật ký thay đổi của bản mới nằm ở trang Cập nhật).
  * Ngôn ngữ không còn ở đây: đổi bằng item `app_language` trong TOML.
  */
 @Composable
@@ -471,59 +470,44 @@ fun SettingsDialog(
 ) {
     val update = rememberUpdateController()
     LaunchedEffect(show) { if (show) update.checkOnce() }
-    val pending = update.state.pending
     SettingsScreen(show = show, title = stringResource(R.string.settings_title), update = update, onDismiss = onDismiss) {
-        if (pending != null) {
-            // Có bản mới: ẩn các nhóm tùy chọn (giao diện, tùy chọn, liên kết), chỉ hiện Nhật ký với các thay đổi của bản mới; nút ở đáy tải và cài ngay.
-            SettingsGroup(stringResource(R.string.menu_section_log)) {
-                if (pending.notes.isEmpty()) {
-                    SettingsCenterRow(stringResource(R.string.update_no_notes), accent = false)
-                } else {
-                    pending.notes.forEachIndexed { index, entry ->
-                        if (index > 0) SettingsRowDivider()
-                        SettingsChangelogItem(entry)
-                    }
-                }
+        SettingsGroup(stringResource(R.string.menu_section_appearance)) {
+            Box(Modifier.padding(12.dp)) {
+                SettingsSegmentedRow(
+                    labels = BASE_THEME_MODES.map { stringResource(it.labelRes) },
+                    selectedIndex = BASE_THEME_MODES.indexOf(current.base),
+                    onSelect = { index -> onSelect(BASE_THEME_MODES[index].withMonet(current.monet)) },
+                )
             }
-        } else {
-            SettingsGroup(stringResource(R.string.menu_section_appearance)) {
-                Box(Modifier.padding(12.dp)) {
-                    SettingsSegmentedRow(
-                        labels = BASE_THEME_MODES.map { stringResource(it.labelRes) },
-                        selectedIndex = BASE_THEME_MODES.indexOf(current.base),
-                        onSelect = { index -> onSelect(BASE_THEME_MODES[index].withMonet(current.monet)) },
-                    )
-                }
-            }
-            SettingsGroup(stringResource(R.string.menu_section_options)) {
-                SettingsToggleRow(SettingToggle(stringResource(R.string.option_dynamic_color), current.monet) { onSelect(current.withMonet(it)) })
-                if (isBlurSupported()) {
-                    SettingsRowDivider()
-                    SettingsToggleRow(SettingToggle(stringResource(R.string.option_blur), blur, onBlurChange))
-                    SettingsRowDivider()
-                    SettingsToggleRow(SettingToggle(stringResource(R.string.option_glass), glass, onGlassChange))
-                }
+        }
+        SettingsGroup(stringResource(R.string.menu_section_options)) {
+            SettingsToggleRow(SettingToggle(stringResource(R.string.option_dynamic_color), current.monet) { onSelect(current.withMonet(it)) })
+            if (isBlurSupported()) {
                 SettingsRowDivider()
-                SettingsToggleRow(SettingToggle(stringResource(R.string.option_haptic), haptic, onHapticChange))
+                SettingsToggleRow(SettingToggle(stringResource(R.string.option_blur), blur, onBlurChange))
+                SettingsRowDivider()
+                SettingsToggleRow(SettingToggle(stringResource(R.string.option_glass), glass, onGlassChange))
             }
-            SettingsGroup(stringResource(R.string.menu_section_links)) {
-                SettingsLinkItem(AppIcons.BarGithub, stringResource(R.string.link_github), AppAbout.GithubUrl)
-                if (AppAbout.OtherUrl.isNotBlank()) {
-                    SettingsRowDivider()
-                    SettingsLinkItem(AppIcons.BarLink, stringResource(R.string.link_other), AppAbout.OtherUrl)
+            SettingsRowDivider()
+            SettingsToggleRow(SettingToggle(stringResource(R.string.option_haptic), haptic, onHapticChange))
+        }
+        SettingsGroup(stringResource(R.string.menu_section_links)) {
+            SettingsLinkItem(AppIcons.BarGithub, stringResource(R.string.link_github), AppAbout.GithubUrl)
+            if (AppAbout.OtherUrl.isNotBlank()) {
+                SettingsRowDivider()
+                SettingsLinkItem(AppIcons.BarLink, stringResource(R.string.link_other), AppAbout.OtherUrl)
+            }
+        }
+        // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
+        if (logs.isNotEmpty()) {
+            SettingsGroup(stringResource(R.string.menu_section_log)) {
+                logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
+                    if (index > 0) SettingsRowDivider()
+                    SettingsLogItem(entry) { onOpenLog(entry) }
                 }
-            }
-            // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
-            if (logs.isNotEmpty()) {
-                SettingsGroup(stringResource(R.string.menu_section_log)) {
-                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                        if (index > 0) SettingsRowDivider()
-                        SettingsLogItem(entry) { onOpenLog(entry) }
-                    }
-                    if (logs.any { !it.running }) {
-                        SettingsRowDivider()
-                        SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
-                    }
+                if (logs.any { !it.running }) {
+                    SettingsRowDivider()
+                    SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
                 }
             }
         }

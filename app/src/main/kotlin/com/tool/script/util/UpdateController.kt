@@ -15,8 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Giữ trạng thái cập nhật cho màn hình Cài đặt: kiểm tra, tải và cài. Trạng thái nằm ở đây (không nằm trong nút) để cả danh sách
- * Cài đặt đọc được: có bản mới thì ẩn các nhóm tùy chọn, chỉ hiện Nhật ký.
+ * Giữ trạng thái cập nhật cho trang Cài đặt: kiểm tra, tải và cài. Trạng thái nằm ở đây (không nằm trong nút) để cả trang chính
+ * (huy hiệu "Mới" trên thẻ giới thiệu) lẫn trang Cập nhật đọc được.
  */
 @Stable
 class UpdateController(

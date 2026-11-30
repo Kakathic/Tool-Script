@@ -642,7 +642,7 @@ private val TopBarTitleSize = 22.sp
  * [backdrop] khác null: nền thanh trong suốt và làm mờ phần nội dung cuộn phía dưới (xem BarBlur.kt).
  */
 @Composable
-private fun AppTopBar(
+internal fun AppTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     closeStyle: Boolean = false,

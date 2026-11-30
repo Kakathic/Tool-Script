@@ -100,6 +100,12 @@
     <string name="update_install_failed">Không mở được trình cài đặt</string>
     <string name="update_no_notes">Chưa có ghi chú cho bản này</string>
     <string name="update_failed">Không kiểm tra được. Bấm để thử lại</string>
+    <string name="update_title">Cập nhật</string>
+    <string name="update_badge">Mới</string>
+    <string name="update_current">Hiện tại</string>
+    <string name="update_newest">Mới nhất</string>
+    <string name="update_build">Bản dựng %1$d</string>
+    <string name="update_changes">Thay đổi</string>
     <string name="link_github">GitHub</string>
     <string name="link_other">Liên kết khác</string>
     <string name="link_open_failed">Không mở được liên kết</string>

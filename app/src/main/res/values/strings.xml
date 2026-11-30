@@ -105,6 +105,12 @@
     <string name="update_install_failed">Couldn\'t open the installer</string>
     <string name="update_no_notes">No notes for this version</string>
     <string name="update_failed">Couldn\'t check for updates. Tap to retry</string>
+    <string name="update_title">Update</string>
+    <string name="update_badge">New</string>
+    <string name="update_current">Current</string>
+    <string name="update_newest">Latest</string>
+    <string name="update_build">Build %1$d</string>
+    <string name="update_changes">What\'s new</string>
     <string name="link_github">GitHub</string>
     <string name="link_other">More links</string>
     <string name="link_open_failed">Couldn\'t open the link</string>
