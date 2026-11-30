@@ -3,12 +3,20 @@ package com.tool.script.ui.theme
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButtonColors
@@ -81,6 +89,34 @@ private fun RowScope.GlassButtonLabel(text: String, color: androidx.compose.ui.g
     Text(text = text, color = color, style = MiuixTheme.textStyles.button)
 }
 
+/** Bo góc mọi ô nhập chữ ([AppTextField]); mặc định của Miuix là 16dp. */
+val TextFieldCornerRadius = 10.dp
+
+/**
+ * Khi ô nhập nhiều dòng đang cuộn bên trong (nội dung dài hơn số dòng tối đa), phần cuộn dư ra ở mép trên / dưới không chuyển sang cuộn trang
+ * trong cùng một lần vuốt. Ô chưa cuộn được (nội dung ngắn) hoặc vuốt bắt đầu ngoài ô thì trang cuộn bình thường.
+ */
+@Composable
+private fun Modifier.guardNestedScroll(): Modifier {
+    val connection = remember {
+        object : NestedScrollConnection {
+            private var scrolledInside = false
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y != 0f) scrolledInside = true
+                return if (scrolledInside) Offset(0f, available.y) else Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val taken = if (scrolledInside) Velocity(0f, available.y) else Velocity.Zero
+                scrolledInside = false
+                return taken
+            }
+        }
+    }
+    return nestedScroll(connection)
+}
+
 /**
  * Ô nhập chữ. Thường: [TextField]. Glass: [GlassTextField] (nền mờ trong suốt một phần, chữ nhãn tương phản cao).
  */
@@ -94,6 +130,7 @@ fun AppTextField(
     enabled: Boolean = true,
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    cornerRadius: Dp = TextFieldCornerRadius,
     insideMargin: DpSize,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     trailingIcon: @Composable (() -> Unit)? = null,
@@ -102,7 +139,8 @@ fun AppTextField(
         GlassTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier,
+            modifier = modifier.guardNestedScroll(),
+            cornerRadius = cornerRadius,
             insideMargin = insideMargin,
             label = label,
             enabled = enabled,
@@ -115,7 +153,8 @@ fun AppTextField(
         TextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier,
+            modifier = modifier.guardNestedScroll(),
+            cornerRadius = cornerRadius,
             insideMargin = insideMargin,
             label = label,
             enabled = enabled,

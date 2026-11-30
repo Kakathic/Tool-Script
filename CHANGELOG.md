@@ -4,6 +4,7 @@ Mỗi lần có cập nhật hoặc sửa lỗi đều ghi vào đây: thêm dò
 Workflow ghép file này vào mô tả của release; app đọc 3 mục đầu để hiện trong phần Nhật ký khi có bản cập nhật.
 
 ## 0.1.0 · 2026-11-27
+- Đổi: ô nhập chữ (`AppTextField`) bo góc 10dp (trước là 16dp mặc định của Miuix), chỉnh ở `TextFieldCornerRadius` trong GlassWidgets.kt. Ô nhập nhiều dòng đang cuộn bên trong thì không cuộn lan sang trang trong cùng một lần vuốt (`guardNestedScroll`); ô chưa cuộn được thì trang cuộn bình thường.
 - Đổi: ô nhập chữ của type `input` nhập được nhiều dòng (Enter xuống dòng, ô cao dần tới 6 dòng rồi cuộn trong ô; nhiều dòng được truyền nguyên vào `$id`). `input_type = "number"` vẫn một dòng. `AppTextField` thêm tham số `maxLines`.
 - Sửa: bo góc các dialog đồng đều: dialog log / xác nhận (BlurDialog, trượt từ đáy) trước lấy bán kính theo độ bo góc màn hình máy (32–48dp) nên lệch với dialog nhỏ gọn (FitDialog, 32dp). Nay cả hai kiểu thường và kính dùng chung `AppDialogCornerRadius` (BlurOverlay.kt, = 16dp, nhỏ hơn mặc định 32dp của Miuix).
 - Thêm: `[menu]` trong file trang con: menu ba chấm ở góc phải thanh trên, khai báo `[[menu.item]]` với các type như `[fab]` (refresh, top, button, file, folder). Giao diện kính: menu kính phóng ra từ nút ba chấm rồi thu lại tại chỗ. Có demo `pages/types/menu.toml`.
