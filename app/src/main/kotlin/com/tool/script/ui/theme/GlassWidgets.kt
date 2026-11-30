@@ -93,6 +93,7 @@ fun AppTextField(
     label: String = "",
     enabled: Boolean = true,
     singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     insideMargin: DpSize,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     trailingIcon: @Composable (() -> Unit)? = null,
@@ -106,6 +107,7 @@ fun AppTextField(
             label = label,
             enabled = enabled,
             singleLine = singleLine,
+            maxLines = maxLines,
             keyboardOptions = keyboardOptions,
             trailingIcon = trailingIcon,
         )
@@ -118,6 +120,7 @@ fun AppTextField(
             label = label,
             enabled = enabled,
             singleLine = singleLine,
+            maxLines = maxLines,
             keyboardOptions = keyboardOptions,
             trailingIcon = trailingIcon,
         )

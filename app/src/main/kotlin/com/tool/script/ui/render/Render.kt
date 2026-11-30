@@ -138,6 +138,9 @@ private val RUN_BUTTON_HEIGHT = 40.dp
 
 /** Đệm trong ô nhập: Miuix mặc định DpSize(16.dp, 16.dp), hạ đệm dọc còn 15dp để ô thấp hơn 2dp. */
 internal val TEXT_FIELD_MARGIN = DpSize(16.dp, 15.dp)
+
+/** Số dòng tối đa ô nhập chữ của `input` mở rộng ra trước khi cuộn trong ô. */
+private const val INPUT_MAX_LINES = 6
 private val RUN_BUTTON_GAP = 8.dp
 private val RUN_BUTTON_GAP_START = 12.dp
 
@@ -617,7 +620,9 @@ private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
                 modifier = Modifier.fillMaxWidth(),
                 label = item.hint.orEmpty(),
                 enabled = enabled,
-                singleLine = true,
+                // Nhập chữ: xuống dòng được (tối đa INPUT_MAX_LINES dòng rồi cuộn trong ô); nhập số vẫn một dòng.
+                singleLine = item.numberInput,
+                maxLines = if (item.numberInput) 1 else INPUT_MAX_LINES,
                 insideMargin = TEXT_FIELD_MARGIN,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (item.numberInput) KeyboardType.Number else KeyboardType.Text,

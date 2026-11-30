@@ -28,7 +28,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 // Đăng ký qua [BlurRequests], chỉ có khi MainScreen bật blur ([LocalBlurRequests] = null thì mọi thứ chạy như cũ).
 
 /** Bán kính bo góc chung cho mọi dialog (BlurDialog, FitDialog): cố định, không theo độ bo góc màn hình máy như mặc định của Miuix với dialog trượt từ đáy. */
-val AppDialogCornerRadius = 24.dp
+val AppDialogCornerRadius = 16.dp
 
 /** Số lớp phủ đang yêu cầu làm mờ nền. */
 @Stable
