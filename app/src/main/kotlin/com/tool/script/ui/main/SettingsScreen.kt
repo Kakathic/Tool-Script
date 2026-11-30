@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,10 +49,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,7 @@ import com.tool.script.ui.feedback.LogEntry
 import com.tool.script.ui.feedback.LogStatus
 import com.tool.script.ui.theme.isDarkSurface
 import com.tool.script.ui.theme.LocalGlassEnabled
+import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
 import com.tool.script.util.ChangelogEntry
@@ -80,9 +84,11 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
@@ -92,8 +98,8 @@ import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// Cài đặt là một trang (không phải dialog full màn hình): vào bằng cách trượt từ phải như trang con, thanh trên có nút quay lại và tiêu đề sát trái,
-// không có nền động. Chỉ còn MỘT trang, cuộn dọc, từ trên xuống:
+// Cài đặt là một trang (không phải dialog full màn hình): vào bằng cách trượt từ phải như trang con, thanh trên giống trang con ([LargeTitleTopBar]:
+// nút quay lại, tiêu đề lớn thu nhỏ khi cuộn, kính / blur theo cài đặt), không có nền động. Chỉ còn MỘT trang, cuộn dọc, từ trên xuống:
 // - Thẻ giới thiệu: logo, tên, tác giả | phiên bản, giới thiệu; bên phải là nút cập nhật (kiểm tra / tải / cài, đổi nhãn theo trạng thái).
 // - Phần thân: bình thường là các nhóm cài đặt (Tùy chọn, Liên kết); khi có bản cập nhật thì ẩn chúng và thay bằng nhóm Thay đổi (nhật ký của bản mới).
 // - Phần chân (Nhật ký chạy): luôn hiện, không bị ẩn khi có bản cập nhật.
@@ -122,6 +128,7 @@ internal fun SettingsScreen(
     show: Boolean,
     title: String,
     update: UpdateController,
+    blur: Boolean,
     onDismiss: () -> Unit,
     footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -139,7 +146,7 @@ internal fun SettingsScreen(
                     .fillMaxSize()
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
-                SettingsMainPage(title = title, update = update, onBack = onDismiss, footer = footer, content = content)
+                SettingsMainPage(title = title, update = update, blur = blur, onBack = onDismiss, footer = footer, content = content)
             }
         }
     }
@@ -149,17 +156,32 @@ internal fun SettingsScreen(
 private fun SettingsMainPage(
     title: String,
     update: UpdateController,
+    blur: Boolean,
     onBack: () -> Unit,
     footer: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Scaffold(topBar = { AppTopBar(title = title, onBack = onBack) }) { inner ->
+    // Thanh trên giống trang con (SubPageScreen): tiêu đề lớn thu nhỏ khi cuộn (MiuixScrollBehavior), có blur thì thanh làm mờ nội dung cuộn phía dưới,
+    // giao diện kính thì thanh kính cùng dải phủ nhẹ ([GlassTopVeil]) hiện khi đã cuộn khỏi đầu.
+    val titleScroll = MiuixScrollBehavior()
+    val backdrop = rememberBarBackdrop(blur)
+    val glassBar = LocalGlassEnabled.current
+    // Giao diện thường không blur: nội dung bắt đầu ngay dưới thanh (không cuộn xuyên qua); có blur hoặc kính thì cuộn xuyên qua phía sau thanh.
+    val listBelowBar = !(backdrop != null || glassBar)
+    val scroll = rememberScrollState()
+    val activatePx = with(LocalDensity.current) { GlassBarBandOverhang.roundToPx() }
+    val scrolled by remember(scroll, activatePx) { derivedStateOf { scroll.value > activatePx } }
+    Scaffold(topBar = { LargeTitleTopBar(title = title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop) }) { inner ->
+        Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(titleScroll.nestedScrollConnection)
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .then(if (listBelowBar) Modifier.padding(top = inner.calculateTopPadding()) else Modifier)
+                .verticalScroll(scroll)
                 .padding(
-                    top = inner.calculateTopPadding() + 8.dp,
+                    top = (if (listBelowBar) 0.dp else inner.calculateTopPadding()) + 8.dp,
                     start = ScreenEdge,
                     end = ScreenEdge,
                     bottom = inner.calculateBottomPadding() + 16.dp,
@@ -179,6 +201,15 @@ private fun SettingsMainPage(
                 }
             }
             footer()
+        }
+        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ, NGOÀI lớp backdrop để thanh kính không lấy mẫu chính dải này.
+        if (glassBar) {
+            GlassTopVeil(
+                height = inner.calculateTopPadding() + GlassBarBandOverhang,
+                visible = scrolled,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
         }
     }
 }

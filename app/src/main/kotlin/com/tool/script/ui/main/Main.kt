@@ -724,7 +724,7 @@ internal fun AppTopBar(
  * [backdrop] khác null: nền thanh trong suốt và làm mờ phần nội dung cuộn phía dưới (xem BarBlur.kt).
  */
 @Composable
-private fun LargeTitleTopBar(
+internal fun LargeTitleTopBar(
     title: String,
     scrollBehavior: ScrollBehavior,
     onBack: (() -> Unit)? = null,

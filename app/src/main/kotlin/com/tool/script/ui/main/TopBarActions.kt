@@ -432,6 +432,7 @@ fun SettingsDialog(
         show = show,
         title = stringResource(R.string.settings_title),
         update = update,
+        blur = blur,
         onDismiss = onDismiss,
         footer = {
             // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
