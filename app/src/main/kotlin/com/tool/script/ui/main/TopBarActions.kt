@@ -102,10 +102,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.tool.script.ui.theme.LocalGlassEnabled
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
-import com.tool.script.ui.theme.isDarkSurface
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
@@ -201,44 +197,6 @@ private const val ThemeSelectedAlpha = 0.16f
  * và làm tiến trình render chết ngay (lỗi native ở RenderThread, không qua được bộ bắt lỗi Java nên không hiện màn hình lỗi).
  */
 val LocalGlassScreenBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
-
-/**
- * Hàng chọn một xếp ngang (Hệ thống / Sáng / Tối): các ô chia đều chiều rộng, viên chọn trượt.
- * Thường: [TabRowWithContour] của Miuix. Kính: [GlassSegmentedTabRow] (cần backdrop; thiếu thì dùng bản thường).
- */
-@Composable
-internal fun SettingsSegmentedRow(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    // Chỉ dùng backdrop của trang phía sau (nằm ngoài màn hình Cài đặt). Dùng LocalGlassScreenBackdrop ở đây là vòng tự tham chiếu (xem chú thích ở trên).
-    val backdrop = LocalGlassBackdrop.current
-    if (LocalGlassEnabled.current && backdrop != null) {
-        GlassSegmentedTabRow(
-            tabs = labels,
-            selectedIndex = selectedIndex,
-            onSelect = onSelect,
-            backdrop = backdrop,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        // Khay xám nhạt TRONG SUỐT (onSurface mờ), không pha thành màu đặc: thẻ chứa khay cũng trong suốt nên để lộ nền động phía sau,
-        // khay đặc sẽ lệch màu so với thẻ (xám đục trên nền xanh tím). Màu mờ cùng gốc với thẻ ([settingsCardColor]) nên luôn ăn khớp.
-        // Viên chọn sáng hơn khay một bậc: giao diện sáng dùng nền trắng (surface), giao diện tối dùng onSurface mờ đậm hơn khay.
-        val dark = isDarkSurface()
-        val onSurface = MiuixTheme.colorScheme.onSurface
-        val colors = TabRowDefaults.tabRowColors(
-            backgroundColor = onSurface.copy(alpha = if (dark) 0.08f else 0.06f),
-            selectedBackgroundColor = if (dark) onSurface.copy(alpha = 0.18f) else MiuixTheme.colorScheme.surface,
-        )
-        // maxWidth lớn để các ô chia đều hết chiều rộng (mặc định Miuix giới hạn mỗi ô 84dp).
-        TabRowWithContour(
-            tabs = labels,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = onSelect,
-            modifier = Modifier.fillMaxWidth(),
-            colors = colors,
-            maxWidth = 600.dp,
-        )
-    }
-}
 
 /** Một dòng bật / tắt trong [SettingsToggleCard]. */
 internal class SettingToggle(val label: String, val checked: Boolean, val onChange: (Boolean) -> Unit)
@@ -444,12 +402,12 @@ fun ToolbarFullScreen(
 }
 
 /**
- * Trang Cài đặt ([SettingsScreen]): thẻ giới thiệu ở đầu (bấm để mở trang Cập nhật, có huy hiệu "Mới" khi có bản mới), rồi bốn nhóm thẻ, từ trên xuống:
- * - Giao diện: khay phân đoạn Hệ thống / Sáng / Tối.
- * - Tùy chọn: một thẻ chung, mỗi tùy chọn một dòng có ô tích: Màu động (áp lên mục đang chọn), Làm mờ nền và Giao diện kính (chỉ hiện khi máy hỗ trợ), Rung khi chạm.
+ * Trang Cài đặt ([SettingsScreen]): thẻ giới thiệu ở đầu (bên phải có nút cập nhật: kiểm tra / tải / cài), rồi các nhóm thẻ, từ trên xuống:
+ * - Tùy chọn: một thẻ chung. Dòng đầu là Giao diện dạng dropdown (Hệ thống / Sáng / Tối), tiếp theo mỗi tùy chọn một dòng có ô tích:
+ *   Màu động (áp lên mục đang chọn), Làm mờ nền và Giao diện kính (chỉ hiện khi máy hỗ trợ), Rung khi chạm.
  * - Liên kết: GitHub và liên kết khác.
- * - Nhật ký (đáy): 6 log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách.
- * Các nhóm luôn hiện, kể cả khi có bản mới (nhật ký thay đổi của bản mới nằm ở trang Cập nhật).
+ *   Khi có bản cập nhật, hai nhóm Tùy chọn và Liên kết bị ẩn và thay bằng nhóm Thay đổi (nhật ký của bản mới).
+ * - Nhật ký (đáy): 6 log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách. Luôn hiện, kể cả khi có bản mới.
  * Ngôn ngữ không còn ở đây: đổi bằng item `app_language` trong TOML.
  */
 @Composable
@@ -470,17 +428,35 @@ fun SettingsDialog(
 ) {
     val update = rememberUpdateController()
     LaunchedEffect(show) { if (show) update.checkOnce() }
-    SettingsScreen(show = show, title = stringResource(R.string.settings_title), update = update, onDismiss = onDismiss) {
-        SettingsGroup(stringResource(R.string.menu_section_appearance)) {
-            Box(Modifier.padding(12.dp)) {
-                SettingsSegmentedRow(
-                    labels = BASE_THEME_MODES.map { stringResource(it.labelRes) },
-                    selectedIndex = BASE_THEME_MODES.indexOf(current.base),
-                    onSelect = { index -> onSelect(BASE_THEME_MODES[index].withMonet(current.monet)) },
-                )
+    SettingsScreen(
+        show = show,
+        title = stringResource(R.string.settings_title),
+        update = update,
+        onDismiss = onDismiss,
+        footer = {
+            // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
+            if (logs.isNotEmpty()) {
+                SettingsGroup(stringResource(R.string.menu_section_log)) {
+                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
+                        if (index > 0) SettingsRowDivider()
+                        SettingsLogItem(entry) { onOpenLog(entry) }
+                    }
+                    if (logs.any { !it.running }) {
+                        SettingsRowDivider()
+                        SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
+                    }
+                }
             }
-        }
+        },
+    ) {
         SettingsGroup(stringResource(R.string.menu_section_options)) {
+            SettingsDropdownRow(
+                label = stringResource(R.string.menu_section_appearance),
+                options = BASE_THEME_MODES.map { stringResource(it.labelRes) },
+                selectedIndex = BASE_THEME_MODES.indexOf(current.base),
+                onSelect = { index -> onSelect(BASE_THEME_MODES[index].withMonet(current.monet)) },
+            )
+            SettingsRowDivider()
             SettingsToggleRow(SettingToggle(stringResource(R.string.option_dynamic_color), current.monet) { onSelect(current.withMonet(it)) })
             if (isBlurSupported()) {
                 SettingsRowDivider()
@@ -496,19 +472,6 @@ fun SettingsDialog(
             if (AppAbout.OtherUrl.isNotBlank()) {
                 SettingsRowDivider()
                 SettingsLinkItem(AppIcons.BarLink, stringResource(R.string.link_other), AppAbout.OtherUrl)
-            }
-        }
-        // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
-        if (logs.isNotEmpty()) {
-            SettingsGroup(stringResource(R.string.menu_section_log)) {
-                logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                    if (index > 0) SettingsRowDivider()
-                    SettingsLogItem(entry) { onOpenLog(entry) }
-                }
-                if (logs.any { !it.running }) {
-                    SettingsRowDivider()
-                    SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
-                }
             }
         }
     }

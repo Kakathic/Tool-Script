@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -16,16 +18,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,10 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,25 +67,31 @@ import com.tool.script.util.UpdateState
 import com.tool.script.util.Util
 import com.tool.script.util.openUrl
 import com.tool.script.util.pending
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Cài đặt là một trang (không phải dialog full màn hình): vào bằng cách trượt từ phải như trang con, thanh trên có nút quay lại và tiêu đề sát trái,
-// không có nền động. Hai trang bên trong, chuyển bằng trượt ngang:
-// - Trang chính: thẻ giới thiệu (logo, tên, tác giả | phiên bản, giới thiệu, huy hiệu "Mới" khi có bản cập nhật; bấm để mở trang Cập nhật), rồi các nhóm cài đặt.
-// - Trang Cập nhật: phiên bản hiện tại và mới nhất, nhật ký thay đổi, nút kiểm tra / tải / cài ở đáy.
+// không có nền động. Chỉ còn MỘT trang, cuộn dọc, từ trên xuống:
+// - Thẻ giới thiệu: logo, tên, tác giả | phiên bản, giới thiệu; bên phải là nút cập nhật (kiểm tra / tải / cài, đổi nhãn theo trạng thái).
+// - Phần thân: bình thường là các nhóm cài đặt (Tùy chọn, Liên kết); khi có bản cập nhật thì ẩn chúng và thay bằng nhóm Thay đổi (nhật ký của bản mới).
+// - Phần chân (Nhật ký chạy): luôn hiện, không bị ẩn khi có bản cập nhật.
 
 private val ScreenEdge = 12.dp
-private val UpdateButtonHeight = 52.dp
+private val UpdateButtonHeight = 34.dp
 private const val SETTINGS_PAGE_MILLIS = 320
-private const val SETTINGS_PAGE_PARALLAX = 4
-
-private enum class SettingsPage { Main, Update }
+private const val SETTINGS_BODY_MILLIS = 200
 
 /**
- * Khung Cài đặt. [content] là các nhóm ([SettingsGroup]) xếp dọc dưới thẻ giới thiệu, cách nhau 12dp.
- * Back hoặc nút quay lại: ở trang Cập nhật thì về trang chính, ở trang chính thì đóng Cài đặt.
+ * Khung Cài đặt. [content] là các nhóm ([SettingsGroup]) hiện dưới thẻ giới thiệu khi KHÔNG có bản cập nhật; có bản cập nhật thì [content]
+ * bị ẩn và thay bằng nhóm Thay đổi (nhật ký của bản mới). [footer] luôn hiện dưới cùng. Các nhóm cách nhau 12dp.
+ * Back hoặc nút quay lại đóng Cài đặt.
  */
 @Composable
 internal fun SettingsScreen(
@@ -88,13 +99,10 @@ internal fun SettingsScreen(
     title: String,
     update: UpdateController,
     onDismiss: () -> Unit,
+    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Cài đặt chỉ đóng được từ trang chính (Back ở trang Cập nhật về trang chính trước) nên khi mở lại luôn là trang chính.
-    var page by remember { mutableStateOf(SettingsPage.Main) }
-    BackHandler(enabled = show) {
-        if (page == SettingsPage.Update) page = SettingsPage.Main else onDismiss()
-    }
+    BackHandler(enabled = show) { onDismiss() }
     AnimatedVisibility(
         visible = show,
         enter = slideInHorizontally(tween(SETTINGS_PAGE_MILLIS, easing = FastOutSlowInEasing)) { it },
@@ -107,29 +115,7 @@ internal fun SettingsScreen(
                     .fillMaxSize()
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
-                AnimatedContent(
-                    targetState = page,
-                    transitionSpec = {
-                        val spec = tween<androidx.compose.ui.unit.IntOffset>(SETTINGS_PAGE_MILLIS, easing = FastOutSlowInEasing)
-                        if (targetState == SettingsPage.Update) {
-                            slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / SETTINGS_PAGE_PARALLAX }
-                        } else {
-                            slideInHorizontally(spec) { -it / SETTINGS_PAGE_PARALLAX } togetherWith slideOutHorizontally(spec) { it }
-                        }
-                    },
-                    label = "settingsPage",
-                ) { current ->
-                    when (current) {
-                        SettingsPage.Main -> SettingsMainPage(
-                            title = title,
-                            update = update,
-                            onBack = onDismiss,
-                            onOpenUpdate = { page = SettingsPage.Update },
-                            content = content,
-                        )
-                        SettingsPage.Update -> SettingsUpdatePage(update = update, onBack = { page = SettingsPage.Main })
-                    }
-                }
+                SettingsMainPage(title = title, update = update, onBack = onDismiss, footer = footer, content = content)
             }
         }
     }
@@ -140,7 +126,7 @@ private fun SettingsMainPage(
     title: String,
     update: UpdateController,
     onBack: () -> Unit,
-    onOpenUpdate: () -> Unit,
+    footer: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(topBar = { AppTopBar(title = title, onBack = onBack) }) { inner ->
@@ -156,25 +142,34 @@ private fun SettingsMainPage(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingsAboutCard(update = update, onClick = onOpenUpdate)
-            content()
+            SettingsAboutCard(update = update)
+            // Có bản mới: ẩn các nhóm cài đặt, thay bằng nhật ký thay đổi. Chuyển bằng mờ dần; dùng AnimatedContent (không dùng hai AnimatedVisibility)
+            // để khoảng cách 12dp của Column không bị cộng thêm cho mục đang ẩn.
+            AnimatedContent(
+                targetState = update.state.pending != null,
+                transitionSpec = { fadeIn(tween(SETTINGS_BODY_MILLIS)) togetherWith fadeOut(tween(SETTINGS_BODY_MILLIS)) },
+                label = "settingsBody",
+            ) { hasUpdate ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (hasUpdate) SettingsChangelogGroup(update.state.pending) else content()
+                }
+            }
+            footer()
         }
     }
 }
 
 /**
- * Thẻ giới thiệu ở đầu trang chính: logo, tên app, tác giả | phiên bản, dòng giới thiệu. Bên phải là huy hiệu "Mới" khi có bản cập nhật
- * (hoặc "Đang kiểm tra…" lúc đang kiểm tra) và mũi tên; bấm cả thẻ để mở trang Cập nhật.
+ * Thẻ giới thiệu ở đầu trang: logo, tên app, tác giả | phiên bản, dòng giới thiệu. Bên phải là nút cập nhật ([SettingsUpdateButton]);
+ * thẻ không bấm được (không còn trang Cập nhật riêng).
  */
 @Composable
-private fun SettingsAboutCard(update: UpdateController, onClick: () -> Unit) {
-    val state = update.state
+private fun SettingsAboutCard(update: UpdateController) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(settingsCardColor())
-            .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,31 +191,7 @@ private fun SettingsAboutCard(update: UpdateController, onClick: () -> Unit) {
                 )
             }
             Spacer(Modifier.width(8.dp))
-            when {
-                state.pending != null -> Text(
-                    text = stringResource(R.string.update_badge),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-                state == UpdateState.Checking -> Text(
-                    text = stringResource(R.string.update_checking),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            // Mũi tên chỉ sang phải: dùng icon quay lại xoay 180 độ.
-            AsyncImage(
-                model = Util.iconModel(AppIcons.BarBack),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f },
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary),
-            )
+            SettingsUpdateButton(update)
         }
         Text(
             text = stringResource(R.string.about_intro),
@@ -231,111 +202,56 @@ private fun SettingsAboutCard(update: UpdateController, onClick: () -> Unit) {
     }
 }
 
-/**
- * Trang con Cập nhật: thẻ phiên bản (hiện tại; có bản mới thì thêm bản mới nhất ở bên phải), nhóm Thay đổi (nhật ký của bản mới),
- * nút kiểm tra / tải / cài cố định ở đáy ([SettingsUpdateButton]).
- */
+/** Nhóm Thay đổi: nhật ký các bản mới nhất của bản cập nhật [pending] (null thì không vẽ gì, xảy ra trong lúc mờ dần). */
 @Composable
-private fun SettingsUpdatePage(update: UpdateController, onBack: () -> Unit) {
-    val state = update.state
-    val pending = state.pending
-    Scaffold(
-        topBar = { AppTopBar(title = stringResource(R.string.update_title), onBack = onBack) },
-        bottomBar = {
-            SettingsUpdateButton(
-                update = update,
-                modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        },
-    ) { inner ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    top = inner.calculateTopPadding() + 8.dp,
-                    start = ScreenEdge,
-                    end = ScreenEdge,
-                    bottom = inner.calculateBottomPadding() + 8.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SettingsCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(text = stringResource(R.string.update_current), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                        Text(text = update.version.display, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MiuixTheme.colorScheme.onSurface)
-                    }
-                    if (pending != null) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(text = stringResource(R.string.update_newest), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            Text(
-                                text = stringResource(R.string.update_build, pending.code),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-                if (pending == null) {
-                    val status = when (state) {
-                        UpdateState.Checking -> R.string.update_checking
-                        UpdateState.UpToDate -> R.string.update_latest
-                        UpdateState.Failed -> R.string.update_failed
-                        else -> null
-                    }
-                    if (status != null) {
-                        SettingsRowDivider()
-                        SettingsCenterRow(stringResource(status), accent = false)
-                    }
-                }
-            }
-            if (pending != null) {
-                SettingsGroup(stringResource(R.string.update_changes)) {
-                    if (pending.notes.isEmpty()) {
-                        SettingsCenterRow(stringResource(R.string.update_no_notes), accent = false)
-                    } else {
-                        pending.notes.forEachIndexed { index, entry ->
-                            if (index > 0) SettingsRowDivider()
-                            SettingsChangelogItem(entry)
-                        }
-                    }
-                }
+private fun SettingsChangelogGroup(pending: UpdateState.Available?) {
+    if (pending == null) return
+    SettingsGroup("${stringResource(R.string.update_changes)} · ${stringResource(R.string.update_build, pending.code)}") {
+        if (pending.notes.isEmpty()) {
+            SettingsCenterRow(stringResource(R.string.update_no_notes), accent = false)
+        } else {
+            pending.notes.forEachIndexed { index, entry ->
+                if (index > 0) SettingsRowDivider()
+                SettingsChangelogItem(entry)
             }
         }
     }
 }
 
 /**
- * Nút cập nhật ở đáy trang Cập nhật, đổi nhãn và việc bấm theo [UpdateController.state]: kiểm tra, có bản mới thì tải và cài ngay trong app
- * (đang tải thì nền nút chạy thanh tiến độ), tải xong thì bấm Cài đặt để mở lại trình cài đặt nếu lỡ đóng.
+ * Nút cập nhật nhỏ (viên thuốc) bên phải thẻ giới thiệu, đổi nhãn và việc bấm theo [UpdateController.state]: kiểm tra, có bản mới thì tải
+ * và cài ngay trong app (đang tải thì nền nút chạy thanh tiến độ), tải xong thì bấm Cài đặt để mở lại trình cài đặt nếu lỡ đóng.
+ * Nền đặc (primary) khi có việc để bấm (tải / cài / thử lại), nền nhạt khi chỉ kiểm tra hoặc đã mới nhất.
  */
 @Composable
 private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = Modifier) {
     val state = update.state
     val label = when (state) {
-        UpdateState.Idle -> stringResource(R.string.update_check)
+        UpdateState.Idle -> stringResource(R.string.update_btn_check)
         UpdateState.Checking -> stringResource(R.string.update_checking)
-        UpdateState.UpToDate -> stringResource(R.string.update_latest)
-        UpdateState.Failed -> stringResource(R.string.update_failed)
-        is UpdateState.Available -> stringResource(R.string.update_available, state.code)
-        is UpdateState.Downloading -> stringResource(R.string.update_downloading, (state.progress * 100).toInt())
+        UpdateState.UpToDate -> stringResource(R.string.update_btn_latest)
+        UpdateState.Failed -> stringResource(R.string.update_btn_retry)
+        is UpdateState.Available -> stringResource(R.string.update_btn_download)
+        is UpdateState.Downloading -> stringResource(R.string.update_btn_downloading, (state.progress * 100).toInt())
         is UpdateState.Downloaded -> stringResource(R.string.update_install)
-        is UpdateState.DownloadFailed -> stringResource(R.string.update_download_failed)
+        is UpdateState.DownloadFailed -> stringResource(R.string.update_btn_retry)
     }
     val primary = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val downloading = state as? UpdateState.Downloading
+    val solid = state is UpdateState.Available || state is UpdateState.Downloaded || state is UpdateState.DownloadFailed || state == UpdateState.Failed
+    val background = when {
+        downloading != null -> primary.copy(alpha = 0.45f)
+        solid -> primary
+        else -> primary.copy(alpha = 0.15f)
+    }
+    val textColor = if (solid || downloading != null) onPrimary else primary
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            .widthIn(min = 84.dp)
             .height(UpdateButtonHeight)
             .clip(RoundedCornerShape(UpdateButtonHeight / 2))
-            .background(if (downloading != null) primary.copy(alpha = 0.45f) else primary)
+            .background(background)
             .clickable {
                 when (state) {
                     UpdateState.Checking, is UpdateState.Downloading -> Unit
@@ -344,30 +260,82 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
                     else -> update.check()
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
         if (downloading != null) {
             Box(
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(downloading.progress.coerceIn(0f, 1f))
-                    .background(primary),
+                    .background(primary)
+                    .align(Alignment.CenterStart),
             )
         }
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = Util.iconModel(AppIcons.BarRestart),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                colorFilter = ColorFilter.tint(onPrimary),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(text = label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = onPrimary, maxLines = 1)
-        }
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 14.dp),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+            maxLines = 1,
+        )
     }
+}
+
+/**
+ * Dòng chọn một dạng dropdown trong [SettingsCard]: nhãn bên trái, giá trị đang chọn + mũi tên bên phải; bấm để mở menu thả xuống
+ * (OverlayListPopup + DropdownImpl của Miuix, cùng cách dựng với DropdownItem trong Render.kt), mục đang chọn có nền chọn và dấu tích.
+ */
+@Composable
+internal fun SettingsDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var holdDown by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+    BasicComponent(
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        title = label,
+        endActions = {
+            Text(
+                text = options.getOrNull(selectedIndex).orEmpty(),
+                modifier = Modifier.padding(end = 8.dp).align(Alignment.CenterVertically).weight(1f, fill = false),
+                fontSize = MiuixTheme.textStyles.body2.fontSize,
+                color = actionColor,
+                textAlign = TextAlign.End,
+            )
+            DropdownArrowEndAction(actionColor = actionColor)
+            // Popup đặt trong endActions (sau cụm giá trị + mũi tên): lấy cụm đó làm điểm neo, mép phải menu thẳng với mũi tên.
+            OverlayListPopup(
+                show = expanded,
+                alignment = PopupPositionProvider.Align.End,
+                onDismissRequest = { expanded = false },
+                onDismissFinished = { holdDown = false },
+            ) {
+                ListPopupColumn {
+                    options.forEachIndexed { index, text ->
+                        DropdownImpl(
+                            text = text,
+                            optionSize = options.size,
+                            isSelected = index == selectedIndex,
+                            index = index,
+                            onSelectedIndexChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                expanded = false
+                                onSelect(index)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        onClick = {
+            holdDown = true
+            expanded = !expanded
+            if (expanded) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        },
+        role = Role.DropdownList,
+        holdDownState = holdDown,
+    )
 }
 
 /** Một mục nhật ký thay đổi: tiêu đề (phiên bản · ngày) đậm, các thay đổi bên dưới mỗi dòng một dấu chấm đầu dòng. */
