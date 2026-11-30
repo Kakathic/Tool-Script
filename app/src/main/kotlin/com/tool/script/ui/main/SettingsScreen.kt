@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -380,6 +381,8 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
+    var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
     val haptic = LocalHapticFeedback.current
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
@@ -387,7 +390,7 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { rowBounds = it.boundsInWindow() },
+            .onGloballyPositioned { rowCoords = it },
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         title = label,
         endActions = {
@@ -403,6 +406,7 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
             }
         },
         onClick = {
+            rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
             mounted.value = true
             expanded = true
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)

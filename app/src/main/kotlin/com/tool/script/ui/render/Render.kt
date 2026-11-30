@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -1151,6 +1152,8 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
+    var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
     val haptic = LocalHapticFeedback.current
     val actualEnabled = enabled && item.options.isNotEmpty()
@@ -1160,7 +1163,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { rowBounds = it.boundsInWindow() },
+            .onGloballyPositioned { rowCoords = it },
         insideMargin = CardInsideMargin,
         title = item.title,
         summary = item.desc,
@@ -1181,6 +1184,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
             }
         },
         onClick = {
+            rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
             mounted.value = true
             expanded = true
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
