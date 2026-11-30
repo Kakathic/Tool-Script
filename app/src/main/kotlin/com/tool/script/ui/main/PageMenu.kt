@@ -137,8 +137,6 @@ internal fun BoxScope.GlassEntryMenu(
     onEntry: (FabEntry) -> Unit,
 ) {
     val defaultLock = stringResource(R.string.lock_default_msg)
-    // Xoay màn hình khi menu đang mở: GlassPopupAnchor còn giữ tọa độ nút neo ở hướng cũ, đóng menu (mở lại thì đọc tọa độ mới).
-    CloseOnLayoutChange(open = state.open) { state.open = false }
     val items = shown.map { entry ->
         val rowReadonly = isReadonly(entry.cond, env)
         val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }

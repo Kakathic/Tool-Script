@@ -1,7 +1,7 @@
 package com.tool.script.ui.main
 
 /** Số ô tab tối đa trên thanh tab ở chế độ dọc; màn hình rộng tự tính nhiều hơn (autoVisibleTabs, TabBarWidth.kt; docs/schema.md mục 5). */
-const val MAX_VISIBLE_TABS = 5
+const val MAX_VISIBLE_TABS = 4
 
 /**
  * Tính vị trí đầu của cửa sổ tab sau khi chọn tab [selected].

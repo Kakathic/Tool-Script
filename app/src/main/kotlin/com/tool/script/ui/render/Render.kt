@@ -89,7 +89,6 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import com.tool.script.ui.main.CloseOnLayoutChange
 import com.tool.script.ui.main.LocalTranslucentCards
 import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.settingsCardColor
@@ -1157,11 +1156,6 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
-    // Xoay màn hình khi menu đang mở: tọa độ rowBounds đã lưu lúc bấm sai chỗ, đóng luôn (bỏ cả lớp popup, không chờ hiệu ứng thu lại).
-    CloseOnLayoutChange(open = mounted.value) {
-        expanded = false
-        mounted.value = false
-    }
     val haptic = LocalHapticFeedback.current
     val actualEnabled = enabled && item.options.isNotEmpty()
     val actionColor = if (actualEnabled) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
