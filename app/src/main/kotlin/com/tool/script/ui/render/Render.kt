@@ -28,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -1154,7 +1156,10 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val anchor = rememberGlassPopupAnchor()
+    // Mỗi lần mở dùng một anchor mới: bounds của ô giá trị được lưu đệm và chỉ làm mới khi onGloballyPositioned chạy, mà callback đó không chạy khi hàng bị dịch
+    // bằng hiệu ứng vẽ (trang trượt vào, dialog trượt lên). Anchor mới có đệm rỗng nên popup đọc lại vị trí thật của ô giá trị.
+    var openCount by remember { mutableIntStateOf(0) }
+    val anchor = key(openCount) { rememberGlassPopupAnchor() }
     val haptic = LocalHapticFeedback.current
     val actualEnabled = enabled && item.options.isNotEmpty()
     val actionColor = if (actualEnabled) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
@@ -1185,6 +1190,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
         },
         onClick = {
             rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
+            openCount++
             mounted.value = true
             expanded = true
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)

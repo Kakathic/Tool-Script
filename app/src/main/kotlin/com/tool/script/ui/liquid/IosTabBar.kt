@@ -333,15 +333,18 @@ fun IosFloatingTabBar(
     }
 
     // Keyed on dampedDrag: the position lambda captures it; a stale capture would freeze the press spot.
-    val interactiveHighlight = remember(animationScope, isLtr, dampedDrag) {
+    val insetPx = with(density) { 4.dp.toPx() }
+    val interactiveHighlight = remember(animationScope, isLtr, dampedDrag, insetPx) {
         InteractiveHighlight(
             animationScope = animationScope,
             position = { layerSize, _ ->
+                // Tâm ô đang chọn trong khung viên thuốc: cộng đệm 4dp và trừ slide (cửa sổ tab đã trượt) như viên chọn.
+                val centerX = insetPx + (dampedDrag.value - slide + 0.5f) * tabWidthPx
                 Offset(
                     x = if (isLtr) {
-                        (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
+                        centerX + panelOffset
                     } else {
-                        layerSize.width - (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
+                        layerSize.width - centerX + panelOffset
                     },
                     y = layerSize.height / 2f,
                 )
