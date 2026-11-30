@@ -535,17 +535,22 @@ fun MainScreen(
                                         // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
                                         val fabPage = pages.getOrNull(pagerState.currentPage)
                                         val fabVisible = rememberFabVisible(fabPage?.ref?.file?.let { scrollStates.of(it) })
+                                        val fabState = rememberPageMenuState()
                                         fabPage?.fab?.let { fab ->
+                                            val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) }
                                             PageFab(
                                                 fab = fab,
                                                 env = env,
-                                                onEntry = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) },
+                                                onEntry = onFabEntry,
+                                                state = fabState,
                                                 visible = fabVisible,
                                                 backdrop = backdrop,
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
                                                     .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
                                             )
+                                            // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
+                                            PageFabHost(fab, env, fabState, backdrop, onFabEntry)
                                         }
                                     }
                                 }
@@ -854,6 +859,8 @@ private fun SubPageScreen(
     val titleScroll = MiuixScrollBehavior()
     // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
     val menuState = rememberPageMenuState()
+    // Box gốc bọc cả Scaffold: menu kính của [menu] vẽ ở đây, SAU Scaffold, để nằm trên cả thanh trên (nếu đặt trong vùng nội dung thì thanh trên đè lên menu khi cuộn).
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             Box(topBarModifier) {
@@ -937,23 +944,29 @@ private fun SubPageScreen(
         }
         // Nút nổi của trang con (không có ở dialog): góc dưới phải.
         val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
+        val sheetFabState = rememberPageMenuState()
         page.fab?.takeUnless { page.dialog }?.let { fab ->
+            val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) }
             PageFab(
                 fab = fab,
                 env = pageEnv,
-                onEntry = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) },
+                onEntry = onFabEntry,
+                state = sheetFabState,
                 visible = sheetFabVisible,
                 backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
             )
-        }
-        // Menu ba chấm: trình chọn tệp và menu kính (phóng ra từ nút ba chấm). Đặt sau nút nổi để nằm trên cùng, vẫn ngoài lớp backdrop.
-        if (!page.dialog) {
-            page.menu?.let { menu ->
-                PageMenuHost(menu, pageEnv, menuState, backdrop) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
-            }
+            // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
+            PageFabHost(fab, pageEnv, sheetFabState, backdrop, onFabEntry)
         }
         }
+    }
+    // Menu ba chấm: trình chọn tệp và menu kính (phóng ra từ nút ba chấm), nằm trên thanh trên và nút nổi.
+    if (!page.dialog) {
+        page.menu?.let { menu ->
+            PageMenuHost(menu, pageEnv, menuState, backdrop) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
+        }
+    }
     }
 }
 

@@ -7,13 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,8 +43,9 @@ import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
-import top.yukonga.miuix.kmp.glass.glassSurface
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -96,13 +96,13 @@ fun PageFab(
     env: RenderEnv,
     onEntry: (FabEntry) -> Unit,
     modifier: Modifier = Modifier,
+    state: PageMenuState,
     visible: Boolean = true,
     backdrop: Backdrop? = null,
 ) {
     val haptic = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    // Mục file / folder đang mở trình chọn (null = không mở).
-    var picking by remember { mutableStateOf<FabEntry?>(null) }
+    // Trạng thái mở menu và mục file / folder đang chọn nằm ở [state] (do nơi gọi giữ) vì menu kính vẽ ở Box gốc, xem [PageFabHost].
+    val open = state.open
     val defaultLock = stringResource(R.string.lock_default_msg)
     val menuDescription = stringResource(R.string.fab_menu)
     val interactionSource = remember { MutableInteractionSource() }
@@ -120,60 +120,84 @@ fun PageFab(
     val description = single?.let { fabTitle(it, env) } ?: menuDescription
     // readonly thắng lock (giống item): nút mờ và không bấm được thì không cần hiện lý do.
     val runEntry: (FabEntry) -> Unit = { entry ->
-        if (entry.type == FabType.File || entry.type == FabType.Folder) picking = entry else onEntry(entry)
+        if (entry.type == FabType.File || entry.type == FabType.Folder) state.picking = entry else onEntry(entry)
     }
     val readonly = isReadonly(fab.cond, env) || (single != null && isReadonly(single.cond, env))
     val lockText = if (readonly) null else (lockMessage(fab.cond, env) ?: single?.let { lockMessage(it.cond, env) })?.ifBlank { defaultLock }
 
-    Box(modifier) {
-        Box(
-            modifier = Modifier
-                .size(FabSize)
-                .graphicsLayer {
-                    alpha = pressedAlpha * (if (readonly) FabReadonlyAlpha else 1f) * showFraction
-                    val scale = FabHiddenScale + (1f - FabHiddenScale) * showFraction
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = (1f - showFraction) * hideShiftPx
-                }
-                .then(
-                    if (glass) {
-                        glassSurface(backdrop, GlassPopupDefaults.visuals(), FabSize / 2).invoke(CircleShape)
-                    } else {
-                        Modifier
-                            .shadow(6.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary)
-                    },
-                )
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = !readonly && showFraction > 0.5f,
-                    role = Role.Button,
-                ) {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    when {
-                        lockText != null -> env.feedback.showSnackbar(lockText)
-                        single != null -> runEntry(single)
-                        else -> open = !open
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = Util.iconModel(icon),
-                contentDescription = description,
-                modifier = Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onPrimary),
-            )
+    // Bấm nút: có lock thì hiện lý do, một mục thì chạy luôn, nhiều mục thì mở / đóng menu. Nút đang ẩn hoặc chỉ đọc thì không nhận.
+    val onFabClick: () -> Unit = {
+        if (!readonly && showFraction > 0.5f) {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            when {
+                lockText != null -> env.feedback.showSnackbar(lockText)
+                single != null -> runEntry(single)
+                else -> state.open = !state.open
+            }
         }
-        FabPickerSlot(picking, env) { picking = null }
-        if (single == null) {
-            FabEntryPopup(show = open, onDismiss = { open = false }, shown = shown, env = env) { entry ->
-                open = false
-                runEntry(entry)
+    }
+
+    Box(modifier) {
+        if (glass) {
+            // Kính: viên kính Miuix gắn điểm neo; nhiều mục thì menu kính ([PageFabHost]) phóng ra từ chính nút này rồi thu lại tại chỗ.
+            GlassIconButton(
+                onClick = onFabClick,
+                modifier = Modifier
+                    .glassPopupAnchor(state.anchor, FabSize / 2, floating = true)
+                    .graphicsLayer {
+                        alpha = (if (readonly) FabReadonlyAlpha else 1f) * showFraction
+                        val scale = FabHiddenScale + (1f - FabHiddenScale) * showFraction
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = (1f - showFraction) * hideShiftPx
+                    },
+                backdrop = backdrop,
+                size = FabSize,
+            ) {
+                AsyncImage(
+                    model = Util.iconModel(icon),
+                    contentDescription = description,
+                    modifier = Modifier.size(24.dp).glassPopupAnchorContent(state.anchor),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(FabSize)
+                    .graphicsLayer {
+                        alpha = pressedAlpha * (if (readonly) FabReadonlyAlpha else 1f) * showFraction
+                        val scale = FabHiddenScale + (1f - FabHiddenScale) * showFraction
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = (1f - showFraction) * hideShiftPx
+                    }
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        enabled = !readonly && showFraction > 0.5f,
+                        role = Role.Button,
+                        onClick = onFabClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = Util.iconModel(icon),
+                    contentDescription = description,
+                    modifier = Modifier.size(24.dp),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
+                )
+            }
+            // Thường: popup Miuix neo theo nút (kính dùng menu kính ở Box gốc, xem [PageFabHost]).
+            if (single == null) {
+                FabEntryPopup(show = state.open, onDismiss = { state.open = false }, shown = shown, env = env) { entry ->
+                    state.open = false
+                    runEntry(entry)
+                }
             }
         }
     }
@@ -240,4 +264,17 @@ internal fun FabEntryPopup(show: Boolean, onDismiss: () -> Unit, shown: List<Fab
             }
         }
     }
+}
+
+/**
+ * Phần của nút nổi nằm ở Box gốc (cùng chỗ với nút, ngoài vùng ghi backdrop): trình chọn file / folder, và ở giao diện kính với từ hai mục đang hiện trở lên
+ * là menu kính phóng ra từ nút rồi thu lại tại chỗ ([GlassEntryMenu]). Gọi ngay sau [PageFab], cùng [state].
+ */
+@Composable
+fun BoxScope.PageFabHost(fab: Fab, env: RenderEnv, state: PageMenuState, backdrop: Backdrop?, onEntry: (FabEntry) -> Unit) {
+    FabPickerSlot(state.picking, env) { state.picking = null }
+    if (!LocalGlassEnabled.current) return
+    val shown = fab.entries.filter { isShown(it.cond, env) }
+    if (!isShown(fab.cond, env) || shown.size < 2) return
+    GlassEntryMenu(fab.icon ?: AppIcons.FabMenu, 24.dp, shown, env, state, backdrop, onEntry)
 }

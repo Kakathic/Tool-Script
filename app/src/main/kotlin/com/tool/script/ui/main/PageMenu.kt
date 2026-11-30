@@ -58,7 +58,7 @@ fun rememberPageMenuState(): PageMenuState {
 }
 
 /** Mục file / folder mở trình chọn tệp, các mục khác chạy qua [onEntry] (xem runFabEntry). */
-private fun PageMenuState.choose(entry: FabEntry, onEntry: (FabEntry) -> Unit) {
+internal fun PageMenuState.choose(entry: FabEntry, onEntry: (FabEntry) -> Unit) {
     open = false
     if (entry.type == FabType.File || entry.type == FabType.Folder) picking = entry else onEntry(entry)
 }
@@ -116,10 +116,27 @@ fun PageMenuButton(menu: Fab, env: RenderEnv, state: PageMenuState, onEntry: (Fa
 fun BoxScope.PageMenuHost(menu: Fab, env: RenderEnv, state: PageMenuState, backdrop: Backdrop?, onEntry: (FabEntry) -> Unit) {
     FabPickerSlot(state.picking, env) { state.picking = null }
     if (!LocalGlassEnabled.current) return
-    val defaultLock = stringResource(R.string.lock_default_msg)
-    val description = stringResource(R.string.menu_more)
     val shown = menu.entries.filter { isShown(it.cond, env) }
     if (!isShown(menu.cond, env) || shown.isEmpty()) return
+    GlassEntryMenu(AppIcons.FabMenu, 22.dp, shown, env, state, backdrop, onEntry)
+}
+
+/**
+ * Menu kính Miuix ([GlassIconDropdownMenu]) phóng ra từ nút neo [PageMenuState.anchor] rồi thu lại tại chỗ; một cấp, không có menu con. Dùng chung cho menu ba chấm
+ * và nút nổi. Phải gọi trong Box gốc của trang (cùng chỗ với nút, ngoài lớp ghi backdrop). Dòng `readonly` mờ và không chọn được, dòng `lock` chọn thì hiện lý do.
+ * [icon] / [iconSize] là bản sao icon của nút dùng trong hiệu ứng phóng ra.
+ */
+@Composable
+internal fun BoxScope.GlassEntryMenu(
+    icon: String,
+    iconSize: androidx.compose.ui.unit.Dp,
+    shown: List<FabEntry>,
+    env: RenderEnv,
+    state: PageMenuState,
+    backdrop: Backdrop?,
+    onEntry: (FabEntry) -> Unit,
+) {
+    val defaultLock = stringResource(R.string.lock_default_msg)
     val items = shown.map { entry ->
         val rowReadonly = isReadonly(entry.cond, env)
         val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
@@ -142,9 +159,9 @@ fun BoxScope.PageMenuHost(menu: Fab, env: RenderEnv, state: PageMenuState, backd
         anchor = state.anchor,
         anchorContent = {
             AsyncImage(
-                model = Util.iconModel(AppIcons.FabMenu),
-                contentDescription = description,
-                modifier = Modifier.size(22.dp),
+                model = Util.iconModel(icon),
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
                 colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
             )
         },
