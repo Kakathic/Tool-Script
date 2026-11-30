@@ -537,7 +537,7 @@ fun MainScreen(
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else if (tabBarStyle == TabBarStyle.Ios) {
-                                                // Kiểu iOS tự chừa lề 24dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
+                                                // Kiểu iOS tự chừa lề 16dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
                                                 IosFloatingTabBar(
                                                     items = pages.map { it.ref },
                                                     visibleTabs = visibleTabs,
