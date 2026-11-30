@@ -102,6 +102,12 @@ title = "fab"
 desc  = "Nút nổi góc dưới phải: refresh, top; một mục chạy luôn, nhiều mục hiện danh sách"
 page  = "pages/types/fab.toml"
 
+[[group.item]]
+type  = "link"
+title = "menu"
+desc  = "Menu ba chấm ở góc thanh trên của trang con, cùng mục với fab"
+page  = "pages/types/menu.toml"
+
 [[group]]
 title = "Điều hướng và bố cục"
 

@@ -227,6 +227,33 @@ script = 'echo "$picked_file"'
 - Khóa lạ, `type` thiếu hoặc không hợp lệ: bỏ qua mục đó và báo cảnh báo; không có mục hợp lệ nào thì không hiện nút.
 - Các type khác (link, page, input, select...) sẽ bổ sung sau.
 
+### 5.2 Menu ba chấm (`[menu]`)
+
+Nút ba chấm ở góc phải thanh trên, **chỉ của file trang con** (trang mở từ item `link` có `page`). File tab và `main.toml` khai báo `[menu]` thì bị bỏ qua và có cảnh báo; trang dialog cũng không hiện.
+
+Cú pháp, các type của mục (`refresh`, `top`, `button`, `file`, `folder`), khóa riêng và điều kiện `visible` / `readonly` / `lock` giống hệt `[fab]` (mục 5.1), chỉ khác:
+
+- Mục khai báo bằng `[[menu.item]]`.
+- `[menu]` không có `icon`: nút luôn là ba chấm (khóa này bị báo khóa lạ).
+- Luôn mở danh sách khi bấm, kể cả chỉ còn một mục đang hiện.
+- `id` của mục `file` / `folder` dùng chung phạm vi với item và `[[fab.item]]` cùng trang (trùng id thì bỏ mục và báo cảnh báo).
+
+```toml
+[menu]
+
+[[menu.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[menu.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "xong"'
+shell  = "banner"
+```
+
+Demo: `pages/types/menu.toml` (mở từ trang "Các type" > menu).
+
 ## 6. Các trường chung của item
 
 | Trường | Bắt buộc | Mô tả |

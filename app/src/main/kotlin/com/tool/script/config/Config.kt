@@ -159,7 +159,8 @@ data class Fab(val entries: List<FabEntry>, val icon: String? = null, val cond: 
 fun Fab?.entryItems(): List<Item> = this?.entries?.mapNotNull { it.item }.orEmpty()
 
 /** Kết quả đọc một file trang: danh sách item và nút nổi (null = không khai báo hoặc không hợp lệ). */
-data class ParsedPage(val items: List<Item>, val fab: Fab? = null)
+/** [menu]: menu ba chấm ở thanh trên (chỉ dùng ở trang con), cùng dạng với [fab]. */
+data class ParsedPage(val items: List<Item>, val fab: Fab? = null, val menu: Fab? = null)
 
 /**
  * Một trang đã nạp. [error] khác null nghĩa là file trang bị lỗi parse (trang hiện thông báo lỗi).
@@ -185,6 +186,8 @@ data class SubPage(
     /** Cảnh báo cấu hình của riêng file này (không gồm lỗi parse). */
     val warnings: List<String> = emptyList(),
     val fab: Fab? = null,
+    /** Menu ba chấm ở góc thanh trên (khai báo `[menu]`, cùng dạng với `[fab]`, chỉ trang con thường). */
+    val menu: Fab? = null,
 )
 
 data class LoadedConfig(
@@ -231,11 +234,14 @@ object TomlParser {
     private val APP_KEYS = setOf("name", "env", "lang", "lang-sh", "load-string", "load-string-sh")
     private val MAIN_KEYS = setOf("app", "tab", "page", "fab")
     private val TAB_KEYS = setOf("id", "title", "icon", "file")
-    private val PAGE_KEYS = setOf("item", "group", "fab")
+    private val PAGE_KEYS = setOf("item", "group", "fab", "menu")
 
     /** Khóa điều kiện dùng được ở `[fab]` (cả nút) và `[[fab.item]]` (từng mục). */
     private val FAB_COND_KEYS = setOf("visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh")
     private val FAB_KEYS = setOf("icon", "item") + FAB_COND_KEYS
+
+    /** `[menu]` (menu ba chấm của trang con) như `[fab]` nhưng không có `icon`: nút luôn là ba chấm. */
+    private val MENU_KEYS = setOf("item") + FAB_COND_KEYS
     private val FAB_ITEM_KEYS = setOf("type", "title") + FAB_COND_KEYS
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
@@ -341,7 +347,8 @@ object TomlParser {
             parseEntry(element, isGroup, "$file: $kind #$number", warnings, ids)?.let { out += it }
         }
         val fab = parseFab(file, root, warnings, ids)?.let { resolveFabRefresh(file, it, out, warnings) }
-        return ParsedPage(resolveRefresh(file, out, warnings), fab)
+        val menu = parseFab(file, root, warnings, ids, key = "menu")?.let { resolveFabRefresh(file, it, out, warnings) }
+        return ParsedPage(resolveRefresh(file, out, warnings), fab, menu)
     }
 
     /**
@@ -358,23 +365,24 @@ object TomlParser {
         },
     )
 
-    private fun parseFab(file: String, root: TomlTable, warnings: MutableList<String>, ids: MutableSet<String>): Fab? {
-        val node = root["fab"] ?: return null
-        val label = "$file: [fab]"
+    /** Đọc `[fab]` (nút nổi) hoặc, với [key] = "menu", `[menu]` (menu ba chấm): cùng cú pháp `[[key.item]]` và cùng các type. */
+    private fun parseFab(file: String, root: TomlTable, warnings: MutableList<String>, ids: MutableSet<String>, key: String = "fab"): Fab? {
+        val node = root[key] ?: return null
+        val label = "$file: [$key]"
         val table = node as? TomlTable ?: run {
             warnings += AppText.get(R.string.cfg_fab_empty, label)
             return null
         }
-        warnUnknownKeys(table, FAB_KEYS, label, warnings)
+        warnUnknownKeys(table, if (key == "menu") MENU_KEYS else FAB_KEYS, label, warnings)
         val entries = mutableListOf<FabEntry>()
         fun add(t: TomlTable, where: String) {
-            val key = t.str("type")?.trim()
-            if (key.isNullOrEmpty()) {
+            val typeKey = t.str("type")?.trim()
+            if (typeKey.isNullOrEmpty()) {
                 warnings += AppText.get(R.string.cfg_fab_type_missing, where)
                 return
             }
-            val type = FabType.from(key) ?: run {
-                warnings += AppText.get(R.string.cfg_fab_type_unknown, where, key)
+            val type = FabType.from(typeKey) ?: run {
+                warnings += AppText.get(R.string.cfg_fab_type_unknown, where, typeKey)
                 return
             }
             when (type) {
@@ -391,7 +399,7 @@ object TomlParser {
             }
         }
         (table["item"] as? TomlArray)?.forEachIndexed { index, element ->
-            val where = "$file: [[fab.item]] #${index + 1}"
+            val where = "$file: [[$key.item]] #${index + 1}"
             val t = element as? TomlTable
             if (t == null) {
                 warnings += AppText.get(R.string.cfg_fab_empty, where)
@@ -848,6 +856,8 @@ object ConfigRepository {
         val pages = refs.map { ref ->
             try {
                 val parsed = TomlParser.parsePage(ref.file, readAsset(context, ref.file), byFile.warningsOf(ref.file))
+                // Menu ba chấm nằm ở thanh trên của trang con; trang là tab thì không có chỗ hiện.
+                if (parsed.menu != null) byFile.warningsOf(ref.file).add(AppText.get(R.string.cfg_menu_tab, ref.file))
                 LoadedPage(ref, parsed.items, fab = parsed.fab)
             } catch (e: ConfigParseException) {
                 LoadedPage(ref, emptyList(), error = e.message ?: AppText.get(R.string.cfg_parse_error, ref.file))
@@ -897,7 +907,11 @@ object ConfigRepository {
                         val parsed = TomlParser.parsePage(page, readAsset(context, page), pageWarnings)
                         // Dialog chỉ để truyền biến, không có nút nổi: khai báo fab trong trang dialog bị bỏ qua.
                         if (link.dialog && parsed.fab != null) pageWarnings.add(AppText.get(R.string.cfg_fab_dialog, page))
-                        SubPage(page, link.title, dialogItems(page, link, parsed.items, pageWarnings), dialog = link.dialog, action = link, fab = parsed.fab.takeUnless { link.dialog })
+                        if (link.dialog && parsed.menu != null) pageWarnings.add(AppText.get(R.string.cfg_menu_dialog, page))
+                        SubPage(
+                            page, link.title, dialogItems(page, link, parsed.items, pageWarnings), dialog = link.dialog, action = link,
+                            fab = parsed.fab.takeUnless { link.dialog }, menu = parsed.menu.takeUnless { link.dialog },
+                        )
                     } catch (e: ConfigParseException) {
                         SubPage(page, link.title, emptyList(), error = e.message ?: AppText.get(R.string.cfg_parse_error, page), dialog = link.dialog, action = link)
                     } catch (e: java.io.IOException) {

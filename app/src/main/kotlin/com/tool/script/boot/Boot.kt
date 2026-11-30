@@ -161,14 +161,14 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
         )
         val defaults = LinkedHashMap<String, String>()
         config.pages.forEach { collectDefaults(it.items + it.fab.entryItems(), defaults) }
-        config.subPages.values.forEach { collectDefaults(it.items + it.fab.entryItems(), defaults) }
+        config.subPages.values.forEach { collectDefaults(it.items + it.fab.entryItems() + it.menu.entryItems(), defaults) }
 
         // Giá trị đã lưu: mỗi item có id một file trong files/state (tên file = id), chỉ được tạo khi giá trị đổi.
         // Có file hợp lệ thì lấy giá trị trong đó; chưa có file thì dùng mặc định (không ghi gì); file hỏng thì xóa. Item không id không lưu.
         val specs = LinkedHashMap<String, Item>()
         val duplicateIds = LinkedHashSet<String>()
         config.pages.forEach { collectPersisted(it.items + it.fab.entryItems(), specs, duplicateIds) }
-        config.subPages.values.forEach { collectPersisted(it.items + it.fab.entryItems(), specs, duplicateIds) }
+        config.subPages.values.forEach { collectPersisted(it.items + it.fab.entryItems() + it.menu.entryItems(), specs, duplicateIds) }
         duplicateIds.forEach { log(app.getString(R.string.boot_duplicate_id, it)) }
         val files = StateFiles(File(app.filesDir, "state"))
         val values = LinkedHashMap(defaults)

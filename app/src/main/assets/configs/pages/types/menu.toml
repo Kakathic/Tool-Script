@@ -1,0 +1,108 @@
+# [menu]: menu ba chấm ở góc phải thanh trên của TRANG CON (trang mở từ item link có page). Không dùng được ở file tab và main.toml, không hiện ở trang dialog.
+# Cú pháp và các type của mục giống hệt [fab]: [[menu.item]] với type = refresh | top | button | file | folder (xem pages/types/fab.toml).
+# Khác [fab]: [menu] không có icon (nút luôn là ba chấm) và luôn mở danh sách, kể cả khi chỉ có một mục.
+# visible / readonly / lock (và bản -sh): ở [menu] áp cho cả nút ba chấm (ẩn: mất nút; readonly: nút mờ, không bấm được; lock: bấm hiện lý do),
+#   ở [[menu.item]] áp cho từng mục. Không còn mục nào hiện thì mất nút.
+
+[menu]
+
+[[menu.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[menu.item]]
+type  = "top"
+title = "Lên đầu trang"
+
+[[menu.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "Đã chạy từ menu ba chấm"'
+shell  = "banner"
+
+[[menu.item]]
+type   = "folder"
+id     = "t_menu_folder"
+title  = "Chọn thư mục"
+script = 'echo "Đã chọn: $t_menu_folder"'
+shell  = "banner"
+
+[[item]]
+type  = "text"
+title = "menu"
+desc  = "Trang con này có menu ba chấm ở góc phải thanh trên với bốn mục: Làm mới trang, Lên đầu trang, Chạy script, Chọn thư mục. Cuộn xuống rồi thử mục Lên đầu trang."
+
+[[group]]
+title = "Nội dung dài để thử cuộn"
+
+[[group.item]]
+type    = "text"
+title   = "Mục 1"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 2"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 3"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 4"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 5"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 6"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 7"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 8"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 9"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 10"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 11"
+desc    = "Chỉ để trang đủ dài."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Mục 12"
+desc    = "Chỉ để trang đủ dài."
+divider = false

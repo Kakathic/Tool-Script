@@ -858,7 +858,18 @@ private fun SubPageScreen(
                 if (page.dialog) {
                     SheetTopBar(page.title, onCancel = onBack)
                 } else {
-                    LargeTitleTopBar(title = page.title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop)
+                    LargeTitleTopBar(
+                        title = page.title,
+                        scrollBehavior = titleScroll,
+                        onBack = onBack,
+                        backdrop = backdrop,
+                        actions = {
+                            // Menu ba chấm `[menu]` của trang con (không có ở tab và dialog).
+                            page.menu?.let { menu ->
+                                PageMenuButton(menu, pageEnv) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
+                            }
+                        },
+                    )
                 }
             }
         },

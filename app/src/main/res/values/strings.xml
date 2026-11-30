@@ -276,4 +276,7 @@
     <string name="exit_r_init">Initialization failure</string>
     <string name="exit_r_signaled">Killed by a signal (kill)</string>
     <string name="exit_r_unknown">Unknown</string>
+    <string name="cfg_menu_tab">%1$s: [menu] only works in a sub-page (a page opened by a link), ignored</string>
+    <string name="cfg_menu_dialog">%1$s: [menu] is not shown in a dialog page, ignored</string>
+    <string name="menu_more">More</string>
 </resources>

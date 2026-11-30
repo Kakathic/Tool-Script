@@ -75,7 +75,7 @@ private fun FabType.defaultIcon(): String = when (this) {
 
 /** Nhãn của mục: có `title-sh` (button / file / folder) và đã có kết quả thì lấy dòng đầu của nó, không thì `title`. */
 @Composable
-private fun fabTitle(entry: FabEntry, env: RenderEnv): String {
+internal fun fabTitle(entry: FabEntry, env: RenderEnv): String {
     val sh = entry.item?.titleSh ?: return entry.title
     return env.flags.text(sh)?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim() ?: entry.title
 }
@@ -169,59 +169,74 @@ fun PageFab(
                 colorFilter = ColorFilter.tint(if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onPrimary),
             )
         }
-        val pickItem = picking?.item
-        FilePickerSlot(
-            show = pickItem != null,
-            title = pickItem?.title.orEmpty(),
-            folder = pickItem?.type == ItemType.Folder,
-            multi = pickItem?.multi == true,
-            ext = pickItem?.ext.orEmpty(),
-            start = pickItem?.start ?: "/sdcard",
-            separator = pickItem?.separator ?: "\n",
-            current = pickItem?.id?.let { env.store[it] }.orEmpty(),
-            onDismiss = { picking = null },
-            onConfirm = { newValue ->
-                val id = pickItem?.id
-                picking = null
-                if (pickItem != null && id != null) {
-                    env.run(pickItem, pickItem.script, mapOf(id to newValue)) { result ->
-                        if (result.ok) env.store[id] = newValue
-                    }
-                }
-            },
-        )
+        FabPickerSlot(picking, env) { picking = null }
         if (single == null) {
-            OverlayListPopup(
-                show = open,
-                alignment = PopupPositionProvider.Align.End,
-                onDismissRequest = { open = false },
-            ) {
-                ListPopupColumn {
-                    shown.forEachIndexed { index, entry ->
-                        val rowReadonly = isReadonly(entry.cond, env)
-                        val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
-                        // Không bọc thêm Box: bọc làm hàng chỉ rộng bằng chữ nên nền nhấn bị cắt ở mép phải menu. Dòng readonly dùng enabled = false (màu mờ của Miuix, không chọn được).
-                        DropdownImpl(
-                            text = fabTitle(entry, env),
-                            optionSize = shown.size,
-                            isSelected = false,
-                            index = index,
-                            enabled = !rowReadonly,
-                            onSelectedIndexChange = {
-                                when {
-                                    rowLock != null -> {
-                                        open = false
-                                        env.feedback.showSnackbar(rowLock)
-                                    }
-                                    else -> {
-                                        open = false
-                                        runEntry(entry)
-                                    }
-                                }
-                            },
-                        )
-                    }
+            FabEntryPopup(show = open, onDismiss = { open = false }, shown = shown, env = env) { entry ->
+                open = false
+                runEntry(entry)
+            }
+        }
+    }
+}
+
+/** Trình chọn file / folder của mục [picking] (null = không mở); chọn xong chạy `script` của mục với `$id` là đường dẫn đã chọn. Dùng chung cho nút nổi và menu ba chấm. */
+@Composable
+internal fun FabPickerSlot(picking: FabEntry?, env: RenderEnv, onDismiss: () -> Unit) {
+    val pickItem = picking?.item
+    FilePickerSlot(
+        show = pickItem != null,
+        title = pickItem?.title.orEmpty(),
+        folder = pickItem?.type == ItemType.Folder,
+        multi = pickItem?.multi == true,
+        ext = pickItem?.ext.orEmpty(),
+        start = pickItem?.start ?: "/sdcard",
+        separator = pickItem?.separator ?: "\n",
+        current = pickItem?.id?.let { env.store[it] }.orEmpty(),
+        onDismiss = onDismiss,
+        onConfirm = { newValue ->
+            val id = pickItem?.id
+            onDismiss()
+            if (pickItem != null && id != null) {
+                env.run(pickItem, pickItem.script, mapOf(id to newValue)) { result ->
+                    if (result.ok) env.store[id] = newValue
                 }
+            }
+        },
+    )
+}
+
+/**
+ * Danh sách mục dạng menu Miuix (neo theo nơi gọi, căn mép phải). Dòng `readonly` mờ và không chọn được, dòng `lock` chọn thì hiện snackbar lý do,
+ * còn lại gọi [onRun]. Dùng chung cho nút nổi (nhiều mục) và menu ba chấm.
+ */
+@Composable
+internal fun FabEntryPopup(show: Boolean, onDismiss: () -> Unit, shown: List<FabEntry>, env: RenderEnv, onRun: (FabEntry) -> Unit) {
+    val defaultLock = stringResource(R.string.lock_default_msg)
+    OverlayListPopup(
+        show = show,
+        alignment = PopupPositionProvider.Align.End,
+        onDismissRequest = onDismiss,
+    ) {
+        ListPopupColumn {
+            shown.forEachIndexed { index, entry ->
+                val rowReadonly = isReadonly(entry.cond, env)
+                val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
+                // Không bọc thêm Box: bọc làm hàng chỉ rộng bằng chữ nên nền nhấn bị cắt ở mép phải menu. Dòng readonly dùng enabled = false (màu mờ của Miuix, không chọn được).
+                DropdownImpl(
+                    text = fabTitle(entry, env),
+                    optionSize = shown.size,
+                    isSelected = false,
+                    index = index,
+                    enabled = !rowReadonly,
+                    onSelectedIndexChange = {
+                        if (rowLock != null) {
+                            onDismiss()
+                            env.feedback.showSnackbar(rowLock)
+                        } else {
+                            onRun(entry)
+                        }
+                    },
+                )
             }
         }
     }
