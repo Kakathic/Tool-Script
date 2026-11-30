@@ -88,7 +88,7 @@ fun FitDialog(
             contentAlignment = Alignment.Center,
         ) {
             val backdrop = LocalGlassBackdrop.current
-            val shape = GlassShape(DialogDefaults.CornerRadius)
+            val shape = GlassShape(AppDialogCornerRadius)
             val surface = if (glass) {
                 val fallbackNeeded = backdrop == null || !isRuntimeShaderSupported()
                 val containerColor = GlassDialogDefaults.containerColor()
@@ -102,7 +102,7 @@ fun FitDialog(
                     fallback = if (fallbackNeeded) Modifier.clip(shape).background(containerColor) else null,
                 )
             } else {
-                Modifier.squircleSurface(color = DialogDefaults.backgroundColor(), cornerRadius = DialogDefaults.CornerRadius)
+                Modifier.squircleSurface(color = DialogDefaults.backgroundColor(), cornerRadius = AppDialogCornerRadius)
             }
             Column(
                 modifier = Modifier

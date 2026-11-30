@@ -27,6 +27,9 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 // Làm mờ nền phía sau dialog (OverlayDialog của Miuix, vẽ ở lớp popup của Scaffold gốc) bật nền mờ riêng thay cho lớp tối của Miuix.
 // Đăng ký qua [BlurRequests], chỉ có khi MainScreen bật blur ([LocalBlurRequests] = null thì mọi thứ chạy như cũ).
 
+/** Bán kính bo góc chung cho mọi dialog (BlurDialog, FitDialog): cố định, không theo độ bo góc màn hình máy như mặc định của Miuix với dialog trượt từ đáy. */
+val AppDialogCornerRadius = 24.dp
+
 /** Số lớp phủ đang yêu cầu làm mờ nền. */
 @Stable
 class BlurRequests {
@@ -87,6 +90,7 @@ fun BlurDialog(
             backdrop = LocalGlassBackdrop.current,
             largeScreen = if (centered) true else null,
             outsideMargin = DpSize(16.dp, 16.dp),
+            cornerRadius = AppDialogCornerRadius,
             content = content,
         )
         return
@@ -100,6 +104,7 @@ fun BlurDialog(
         largeScreen = if (centered) true else null,
         renderInRootScaffold = fullScreen || allRequests != null,
         outsideMargin = DpSize(16.dp, 16.dp),
+        cornerRadius = AppDialogCornerRadius,
         content = content,
     )
 }
