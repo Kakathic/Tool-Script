@@ -46,6 +46,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -117,6 +118,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.IntOffset
 import coil3.compose.AsyncImage
 import com.tool.script.config.PageRef
+import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.util.Util
 
 @Composable
@@ -231,7 +233,8 @@ fun IosFloatingTabBar(
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
     val containerColor = if (isBlurActive) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
 
-    val tabsBackdrop = rememberLayerBackdrop()
+    // Dựng lại khi app đổi bố cục (xoay màn hình, quay lại từ nền): lớp cũ còn giữ nội dung ghi ở kích thước cũ (xem LocalBackdropEpoch).
+    val tabsBackdrop = key(LocalBackdropEpoch.current) { rememberLayerBackdrop() }
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
