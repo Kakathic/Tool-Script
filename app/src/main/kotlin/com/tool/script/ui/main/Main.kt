@@ -73,6 +73,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -331,344 +332,351 @@ fun MainScreen(
         )
     }
 
-    // Dialog luôn nằm trên cùng ngăn xếp và là lớp phủ riêng (xem FullDialogLayer / CompactDialog): trang bên dưới giữ nguyên, không chạy chuyển trang.
-    // Chế độ (nhỏ gọn hay full màn hình) chốt một lần lúc mở theo số mục hiển thị, giữ nguyên tới khi đóng xong.
-    val dialogFile = stack.lastOrNull()?.takeIf { config.subPages[it]?.dialog == true }
-    val lastDialog = remember { LastDialog() }
-    if (dialogFile != null) {
-        if (!lastDialog.open || lastDialog.file != dialogFile) {
-            lastDialog.compact = config.subPages[dialogFile]?.let { dialogItemCount(it.items, env) < DIALOG_FULL_MIN_ITEMS } == true
+    // Khóa bố cục: đổi khi xoay màn hình, đổi kích thước cửa sổ (đa cửa sổ, gập mở) hoặc đổi mật độ điểm ảnh. Chỉ phần giao diện bên dưới
+    // (thanh trên, pager, dialog, Cài đặt, các lớp phủ) được dựng lại theo kích thước mới; các trạng thái phiên làm việc khai báo phía trên
+    // (ngăn xếp trang con, tab đang mở, lệnh shell đang chạy, log, cờ -sh) nằm ngoài khóa nên giữ nguyên khi xoay.
+    val layoutConfig = LocalConfiguration.current
+    val screenKey = "${layoutConfig.orientation}-${layoutConfig.screenWidthDp}x${layoutConfig.screenHeightDp}-${layoutConfig.densityDpi}"
+    key(screenKey) {
+        // Dialog luôn nằm trên cùng ngăn xếp và là lớp phủ riêng (xem FullDialogLayer / CompactDialog): trang bên dưới giữ nguyên, không chạy chuyển trang.
+        // Chế độ (nhỏ gọn hay full màn hình) chốt một lần lúc mở theo số mục hiển thị, giữ nguyên tới khi đóng xong.
+        val dialogFile = stack.lastOrNull()?.takeIf { config.subPages[it]?.dialog == true }
+        val lastDialog = remember { LastDialog() }
+        if (dialogFile != null) {
+            if (!lastDialog.open || lastDialog.file != dialogFile) {
+                lastDialog.compact = config.subPages[dialogFile]?.let { dialogItemCount(it.items, env) < DIALOG_FULL_MIN_ITEMS } == true
+            }
+            lastDialog.file = dialogFile
+            lastDialog.open = true
+        } else {
+            lastDialog.open = false
         }
-        lastDialog.file = dialogFile
-        lastDialog.open = true
-    } else {
-        lastDialog.open = false
-    }
-    val top = if (dialogFile != null) stack.getOrNull(stack.size - 2) else stack.lastOrNull()
-    // pageBackdrop: hình của trang đang mở, làm nền mờ cho dialog sheet và banner.
-    // fullBackdrop: hình của cả trang + dialog sheet + banner, làm nền mờ cho mọi OverlayDialog (không có blur thì nền tối như cũ).
-    val pageBackdrop = rememberBarBackdrop(blurEnabled)
-    val fullBackdrop = rememberBarBackdrop(blurEnabled)
-    val blurRequests = remember { BlurRequests() }
-    // Màn hình chọn toàn màn hình (select từ 6 mục) vẽ ở gốc để dùng chung nền mờ của trang.
-    val selectHost = remember { SelectHost() }
-    // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
-    val filePickerHost = remember { FilePickerHost() }
-    CompositionLocalProvider(
-        LocalPageWarnings provides pageWarningHost,
-        LocalPageScroll provides scrollStates,
-        LocalBlurRequests provides (if (fullBackdrop != null) blurRequests else null),
-        LocalGlassEnabled provides (glassEnabled && isBlurSupported()),
-        LocalGlassBackdrop provides fullBackdrop,
-        LocalSelectHost provides selectHost,
-        LocalFilePickerHost provides filePickerHost,
-    ) {
-        // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
-        Scaffold { _ ->
-            Box(Modifier.fillMaxSize()) {
+        val top = if (dialogFile != null) stack.getOrNull(stack.size - 2) else stack.lastOrNull()
+        // pageBackdrop: hình của trang đang mở, làm nền mờ cho dialog sheet và banner.
+        // fullBackdrop: hình của cả trang + dialog sheet + banner, làm nền mờ cho mọi OverlayDialog (không có blur thì nền tối như cũ).
+        val pageBackdrop = rememberBarBackdrop(blurEnabled)
+        val fullBackdrop = rememberBarBackdrop(blurEnabled)
+        val blurRequests = remember { BlurRequests() }
+        // Màn hình chọn toàn màn hình (select từ 6 mục) vẽ ở gốc để dùng chung nền mờ của trang.
+        val selectHost = remember { SelectHost() }
+        // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
+        val filePickerHost = remember { FilePickerHost() }
+        CompositionLocalProvider(
+            LocalPageWarnings provides pageWarningHost,
+            LocalPageScroll provides scrollStates,
+            LocalBlurRequests provides (if (fullBackdrop != null) blurRequests else null),
+            LocalGlassEnabled provides (glassEnabled && isBlurSupported()),
+            LocalGlassBackdrop provides fullBackdrop,
+            LocalSelectHost provides selectHost,
+            LocalFilePickerHost provides filePickerHost,
+        ) {
+            // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
+            Scaffold { _ ->
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
-                        AnimatedContent(
-                            targetState = top,
-                            modifier = if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier,
-                            transitionSpec = {
-                                val from = initialState
-                                val to = targetState
-                                // zIndex theo độ sâu trong stack (tab = 0): AnimatedContent giữ zIndex đặt lúc trang là đích, nên giá trị cố định +1/-1 làm lần đóng thứ hai bị vẽ sai lớp.
-                                val depth = if (to == null) 0f else (stack.lastIndexOf(to) + 1).toFloat()
-                                when {
-                                    // Trang con thường: mở thì trượt vào từ phải, trang bên dưới lùi nhẹ sang trái;
-                                    // đóng thì trang trên trượt ra phải, trang bên dưới trượt về chỗ cũ.
-                                    // Trang bị gỡ khỏi stack = đang đóng (kể cả khi bấm link về tab và đóng hết một lượt).
-                                    to != null && (from == null || from in stack) ->
-                                        (
-                                            slideInHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { it } togetherWith
-                                                slideOutHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { -it / PAGE_PARALLAX }
-                                            ).also { it.targetContentZIndex = depth }
-                                    from != null && from !in stack ->
-                                        (
-                                            slideInHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { -it / PAGE_PARALLAX } togetherWith
-                                                slideOutHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { it }
-                                            ).also { it.targetContentZIndex = depth }
-                                    else -> (EnterTransition.None togetherWith ExitTransition.None).also { it.targetContentZIndex = depth }
-                                }
-                            },
-                            label = "subPage",
-                        ) { file ->
-                            val subPage = file?.let { config.subPages[it] }
-                            if (subPage != null) {
-                                SubPageScreen(subPage, env, feedback, onBack = { closeIfTop(file.orEmpty(), false) }, onConfirm = { closeIfTop(file.orEmpty(), true) }, blur = blurEnabled)
-                            } else {
-                                val backdrop = rememberBarBackdrop(blurEnabled)
-                                // Giao diện kính: thanh tab là viên thuốc kính nổi ở đáy (FloatingTabBar), nội dung cuộn tràn xuống dưới nó.
-                                val glassBar = glassEnabled && isBlurSupported()
-                                // Bật giao diện kính: thanh tab là viên thuốc nổi (kiểu Gốc / Kính / iOS, chọn trong Cài đặt); tắt thì thanh tab thường dính đáy (bottomBar bên dưới).
-                                val floatingBar = glassBar && pages.size >= 2
-                                var floatingBarHeight by remember { mutableStateOf(0.dp) }
-                                val density = LocalDensity.current
-                                // Thanh trên kính chỉ hiện chất liệu khi trang hiện tại đã cuộn khỏi đầu.
-                                val currentFile = pages.getOrNull(pagerState.currentPage)?.ref?.file
-                                // Nút chuyển sang viên kính tròn và dải mờ bật khi đã cuộn quá [GlassBarBandOverhang] (BarBlur.kt, dùng chung với chiều cao dải mờ), không phải từ pixel đầu tiên.
-                                val activatePx = with(density) { GlassBarBandOverhang.roundToPx() }
-                                val pageScrolled by remember(currentFile, activatePx) {
-                                    derivedStateOf {
-                                        currentFile?.let { file ->
-                                            val list = scrollStates.of(file)
-                                            list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > activatePx
-                                        } == true
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
+                            AnimatedContent(
+                                targetState = top,
+                                modifier = if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier,
+                                transitionSpec = {
+                                    val from = initialState
+                                    val to = targetState
+                                    // zIndex theo độ sâu trong stack (tab = 0): AnimatedContent giữ zIndex đặt lúc trang là đích, nên giá trị cố định +1/-1 làm lần đóng thứ hai bị vẽ sai lớp.
+                                    val depth = if (to == null) 0f else (stack.lastIndexOf(to) + 1).toFloat()
+                                    when {
+                                        // Trang con thường: mở thì trượt vào từ phải, trang bên dưới lùi nhẹ sang trái;
+                                        // đóng thì trang trên trượt ra phải, trang bên dưới trượt về chỗ cũ.
+                                        // Trang bị gỡ khỏi stack = đang đóng (kể cả khi bấm link về tab và đóng hết một lượt).
+                                        to != null && (from == null || from in stack) ->
+                                            (
+                                                slideInHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { it } togetherWith
+                                                    slideOutHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { -it / PAGE_PARALLAX }
+                                                ).also { it.targetContentZIndex = depth }
+                                        from != null && from !in stack ->
+                                            (
+                                                slideInHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { -it / PAGE_PARALLAX } togetherWith
+                                                    slideOutHorizontally(tween(PAGE_MILLIS, easing = FastOutSlowInEasing)) { it }
+                                                ).also { it.targetContentZIndex = depth }
+                                        else -> (EnterTransition.None togetherWith ExitTransition.None).also { it.targetContentZIndex = depth }
                                     }
-                                }
-                                Scaffold(
-                                    topBar = {
-                                        // Màn hình chính: tên app cố định (không phóng to / thu nhỏ), icon 3 gạch bên trái mở cửa sổ menu.
-                                        AppTopBar(
-                                            title = config.app.name,
-                                            leading = { TopBarIcon(icon = AppIcons.BarMenu, description = stringResource(R.string.menu_title), onClick = { showMenu = true }, pressAlpha = true) },
-                                            backdrop = backdrop,
-                                            scrolled = pageScrolled,
-                                            actions = {
-                                                // Nút nguồn (cạnh nút cài đặt): mở màn hình Nguồn toàn màn hình (vẽ ở gốc, bên dưới).
-                                                PowerMenu(onOpen = { showRestartMenu = true })
-                                                // Nút cài đặt: sát lề phải, mở màn hình Cài đặt toàn màn hình (giao diện, tùy chọn, liên kết).
-                                                SettingsButton(onClick = { showSettings = true })
-                                            },
-                                        )
-                                    },
-                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
-                                    bottomBar = {
-                                        if (pages.size >= 2 && !floatingBar) {
-                                            NavigationBar(
-                                                modifier = Modifier.barBlur(backdrop),
-                                                color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                                            ) {
-                                                // Cửa sổ tab trượt mượt: cả hàng tab nằm trong một khung cắt, dịch sang trái / phải theo windowStart.
-                                                val slide by animateFloatAsState(
-                                                    targetValue = windowStart.toFloat(),
-                                                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                                                    label = "tabWindowSlide",
-                                                )
-                                                BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
-                                                    val itemWidth = maxWidth / visibleTabs
-                                                    val itemWidthPx = constraints.maxWidth.toFloat() / visibleTabs
-                                                    Row(
-                                                        Modifier
-                                                            // Không dùng requiredWidth: khi rộng hơn khung cha nó tự căn GIỮA, làm cả hàng tab lệch nửa ô.
-                                                            // Căn từ mép trái (unbounded) để windowStart = 0 khớp đúng ô đầu tiên.
-                                                            .wrapContentWidth(Alignment.Start, unbounded = true)
-                                                            .width(itemWidth * pages.size)
-                                                            .offset { IntOffset((-slide * itemWidthPx).roundToInt(), 0) },
-                                                    ) {
-                                                        pages.forEachIndexed { index, page ->
-                                                            TabItem(
-                                                                ref = page.ref,
-                                                                selected = pagerState.currentPage == index,
-                                                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                                                            )
+                                },
+                                label = "subPage",
+                            ) { file ->
+                                val subPage = file?.let { config.subPages[it] }
+                                if (subPage != null) {
+                                    SubPageScreen(subPage, env, feedback, onBack = { closeIfTop(file.orEmpty(), false) }, onConfirm = { closeIfTop(file.orEmpty(), true) }, blur = blurEnabled)
+                                } else {
+                                    val backdrop = rememberBarBackdrop(blurEnabled)
+                                    // Giao diện kính: thanh tab là viên thuốc kính nổi ở đáy (FloatingTabBar), nội dung cuộn tràn xuống dưới nó.
+                                    val glassBar = glassEnabled && isBlurSupported()
+                                    // Bật giao diện kính: thanh tab là viên thuốc nổi (kiểu Gốc / Kính / iOS, chọn trong Cài đặt); tắt thì thanh tab thường dính đáy (bottomBar bên dưới).
+                                    val floatingBar = glassBar && pages.size >= 2
+                                    var floatingBarHeight by remember { mutableStateOf(0.dp) }
+                                    val density = LocalDensity.current
+                                    // Thanh trên kính chỉ hiện chất liệu khi trang hiện tại đã cuộn khỏi đầu.
+                                    val currentFile = pages.getOrNull(pagerState.currentPage)?.ref?.file
+                                    // Nút chuyển sang viên kính tròn và dải mờ bật khi đã cuộn quá [GlassBarBandOverhang] (BarBlur.kt, dùng chung với chiều cao dải mờ), không phải từ pixel đầu tiên.
+                                    val activatePx = with(density) { GlassBarBandOverhang.roundToPx() }
+                                    val pageScrolled by remember(currentFile, activatePx) {
+                                        derivedStateOf {
+                                            currentFile?.let { file ->
+                                                val list = scrollStates.of(file)
+                                                list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > activatePx
+                                            } == true
+                                        }
+                                    }
+                                    Scaffold(
+                                        topBar = {
+                                            // Màn hình chính: tên app cố định (không phóng to / thu nhỏ), icon 3 gạch bên trái mở cửa sổ menu.
+                                            AppTopBar(
+                                                title = config.app.name,
+                                                leading = { TopBarIcon(icon = AppIcons.BarMenu, description = stringResource(R.string.menu_title), onClick = { showMenu = true }, pressAlpha = true) },
+                                                backdrop = backdrop,
+                                                scrolled = pageScrolled,
+                                                actions = {
+                                                    // Nút nguồn (cạnh nút cài đặt): mở màn hình Nguồn toàn màn hình (vẽ ở gốc, bên dưới).
+                                                    PowerMenu(onOpen = { showRestartMenu = true })
+                                                    // Nút cài đặt: sát lề phải, mở màn hình Cài đặt toàn màn hình (giao diện, tùy chọn, liên kết).
+                                                    SettingsButton(onClick = { showSettings = true })
+                                                },
+                                            )
+                                        },
+                                        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
+                                        bottomBar = {
+                                            if (pages.size >= 2 && !floatingBar) {
+                                                NavigationBar(
+                                                    modifier = Modifier.barBlur(backdrop),
+                                                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+                                                ) {
+                                                    // Cửa sổ tab trượt mượt: cả hàng tab nằm trong một khung cắt, dịch sang trái / phải theo windowStart.
+                                                    val slide by animateFloatAsState(
+                                                        targetValue = windowStart.toFloat(),
+                                                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                                        label = "tabWindowSlide",
+                                                    )
+                                                    BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
+                                                        val itemWidth = maxWidth / visibleTabs
+                                                        val itemWidthPx = constraints.maxWidth.toFloat() / visibleTabs
+                                                        Row(
+                                                            Modifier
+                                                                // Không dùng requiredWidth: khi rộng hơn khung cha nó tự căn GIỮA, làm cả hàng tab lệch nửa ô.
+                                                                // Căn từ mép trái (unbounded) để windowStart = 0 khớp đúng ô đầu tiên.
+                                                                .wrapContentWidth(Alignment.Start, unbounded = true)
+                                                                .width(itemWidth * pages.size)
+                                                                .offset { IntOffset((-slide * itemWidthPx).roundToInt(), 0) },
+                                                        ) {
+                                                            pages.forEachIndexed { index, page ->
+                                                                TabItem(
+                                                                    ref = page.ref,
+                                                                    selected = pagerState.currentPage == index,
+                                                                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
-                                        }
-                                    },
-                                ) { inner ->
-                                    // Có blur: nội dung kéo xuống dưới thanh trên (thẻ cuộn qua thanh thì bị làm mờ), chừa chỗ bằng padding của danh sách.
-                                    val barTop = inner.calculateTopPadding()
-                                    val bannerShown = warningText.isNotEmpty() && !warningDismissed
-                                    Box(Modifier.fillMaxSize()) {
-                                        Column(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                                                // Thanh kính (kể cả khi tắt blur) vẫn để nội dung cuộn tràn lên dưới thanh, như Miuix.
-                                                .then(if (backdrop == null && !glassBar) Modifier.padding(top = barTop) else Modifier),
-                                        ) {
-                                            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { pageIndex ->
-                                                val page = pages[pageIndex]
-                                                PageList(
-                                                    list = page.items.filter { isShown(it, env) },
-                                                    error = page.error,
-                                                    file = page.ref.file,
-                                                    warnings = page.warnings,
-                                                    env = env,
-                                                    bottomInset = if (floatingBar) floatingBarHeight else inner.calculateBottomPadding(),
-                                                    topInset = if (backdrop != null || glassBar) barTop else 0.dp,
-                                                    appBanner = if (bannerShown) {
-                                                        {
-                                                            Banner(
-                                                                message = warningText,
-                                                                warning = true,
-                                                                actionLabel = viewLabel,
-                                                                onAction = { onShowDetails(context.getString(R.string.warn_startup_title), buildDetails(context, result)) },
-                                                                onDismiss = { warningDismissed = true },
-                                                            )
-                                                        }
-                                                    } else null,
-                                                )
-                                            }
-                                            FeedbackDialogs(feedback, env)
-                                            MenuDialog(show = showMenu, onDismiss = { showMenu = false })
-                                        }
-                                        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên).
-                                        if (glassBar) {
-                                            GlassTopVeil(
-                                                height = barTop + GlassBarBandOverhang,
-                                                visible = pageScrolled,
-                                                modifier = Modifier.align(Alignment.TopCenter),
-                                            )
-                                        }
-                                        if (floatingBar) {
-                                            // Dải mờ dần từ trong suốt sang màu nền (giống dải sau nút cập nhật ở Cài đặt) phía sau đảo kính, để đảo nổi lên khỏi
-                                            // thẻ cuộn bên dưới. Nằm NGOÀI lớp backdrop nên đảo không làm mờ chính dải này; không nhận chạm nên thẻ phía dưới vẫn cuộn được.
-                                            Box(
+                                        },
+                                    ) { inner ->
+                                        // Có blur: nội dung kéo xuống dưới thanh trên (thẻ cuộn qua thanh thì bị làm mờ), chừa chỗ bằng padding của danh sách.
+                                        val barTop = inner.calculateTopPadding()
+                                        val bannerShown = warningText.isNotEmpty() && !warningDismissed
+                                        Box(Modifier.fillMaxSize()) {
+                                            Column(
                                                 Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .fillMaxWidth()
-                                                    .height(floatingBarHeight + FloatingBarBandExtra)
-                                                    .background(Brush.verticalGradient(listOf(Color.Transparent, MiuixTheme.colorScheme.surface))),
-                                            )
-                                            if (tabBarStyle == TabBarStyle.Original) {
-                                                FloatingIconTabBar(
-                                                    items = pages.map { it.ref },
-                                                    visibleTabs = visibleTabs,
-                                                    windowStart = windowStart,
-                                                    selectedIndex = pagerState.currentPage,
-                                                    onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-                                                    backdrop = backdrop,
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomCenter)
-                                                        .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
-                                                )
-                                            } else if (tabBarStyle == TabBarStyle.Ios) {
-                                                // Kiểu iOS tự chừa lề 16dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
-                                                IosFloatingTabBar(
-                                                    items = pages.map { it.ref },
-                                                    visibleTabs = visibleTabs,
-                                                    windowStart = windowStart,
-                                                    selectedIndex = pagerState.currentPage,
-                                                    onItemClick = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-                                                    backdrop = backdrop,
-                                                    isBlurActive = backdrop != null,
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomCenter)
-                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 40dp = lề 16dp hai bên + đệm 4dp hai bên của viên thuốc iOS).
-                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 40.dp))
-                                                        .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
-                                                )
-                                            } else {
-                                                FloatingGlassTabBar(
-                                                    items = pages.map { it.ref },
-                                                    visibleTabs = visibleTabs,
-                                                    windowStart = windowStart,
-                                                    selectedIndex = pagerState.currentPage,
-                                                    onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-                                                    backdrop = backdrop,
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomCenter)
-                                                        .padding(horizontal = FloatingBarSideMargin)
-                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 24dp cho đệm hai bên của viên thuốc kính).
-                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 24.dp))
-                                                        .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                    .fillMaxSize()
+                                                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                                                    // Thanh kính (kể cả khi tắt blur) vẫn để nội dung cuộn tràn lên dưới thanh, như Miuix.
+                                                    .then(if (backdrop == null && !glassBar) Modifier.padding(top = barTop) else Modifier),
+                                            ) {
+                                                HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { pageIndex ->
+                                                    val page = pages[pageIndex]
+                                                    PageList(
+                                                        list = page.items.filter { isShown(it, env) },
+                                                        error = page.error,
+                                                        file = page.ref.file,
+                                                        warnings = page.warnings,
+                                                        env = env,
+                                                        bottomInset = if (floatingBar) floatingBarHeight else inner.calculateBottomPadding(),
+                                                        topInset = if (backdrop != null || glassBar) barTop else 0.dp,
+                                                        appBanner = if (bannerShown) {
+                                                            {
+                                                                Banner(
+                                                                    message = warningText,
+                                                                    warning = true,
+                                                                    actionLabel = viewLabel,
+                                                                    onAction = { onShowDetails(context.getString(R.string.warn_startup_title), buildDetails(context, result)) },
+                                                                    onDismiss = { warningDismissed = true },
+                                                                )
+                                                            }
+                                                        } else null,
+                                                    )
+                                                }
+                                                FeedbackDialogs(feedback, env)
+                                                MenuDialog(show = showMenu, onDismiss = { showMenu = false })
+                                            }
+                                            // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên).
+                                            if (glassBar) {
+                                                GlassTopVeil(
+                                                    height = barTop + GlassBarBandOverhang,
+                                                    visible = pageScrolled,
+                                                    modifier = Modifier.align(Alignment.TopCenter),
                                                 )
                                             }
-                                        }
-                                        // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
-                                        val fabPage = pages.getOrNull(pagerState.currentPage)
-                                        val fabVisible = rememberFabVisible(fabPage?.ref?.file?.let { scrollStates.of(it) })
-                                        val fabState = rememberPageMenuState()
-                                        fabPage?.fab?.let { fab ->
-                                            val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) }
-                                            PageFab(
-                                                fab = fab,
-                                                env = env,
-                                                onEntry = onFabEntry,
-                                                state = fabState,
-                                                visible = fabVisible,
-                                                backdrop = backdrop,
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
-                                            )
-                                            // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
-                                            PageFabHost(fab, env, fabState, backdrop, onFabEntry)
+                                            if (floatingBar) {
+                                                // Dải mờ dần từ trong suốt sang màu nền (giống dải sau nút cập nhật ở Cài đặt) phía sau đảo kính, để đảo nổi lên khỏi
+                                                // thẻ cuộn bên dưới. Nằm NGOÀI lớp backdrop nên đảo không làm mờ chính dải này; không nhận chạm nên thẻ phía dưới vẫn cuộn được.
+                                                Box(
+                                                    Modifier
+                                                        .align(Alignment.BottomCenter)
+                                                        .fillMaxWidth()
+                                                        .height(floatingBarHeight + FloatingBarBandExtra)
+                                                        .background(Brush.verticalGradient(listOf(Color.Transparent, MiuixTheme.colorScheme.surface))),
+                                                )
+                                                if (tabBarStyle == TabBarStyle.Original) {
+                                                    FloatingIconTabBar(
+                                                        items = pages.map { it.ref },
+                                                        visibleTabs = visibleTabs,
+                                                        windowStart = windowStart,
+                                                        selectedIndex = pagerState.currentPage,
+                                                        onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                                        backdrop = backdrop,
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                    )
+                                                } else if (tabBarStyle == TabBarStyle.Ios) {
+                                                    // Kiểu iOS tự chừa lề 16dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
+                                                    IosFloatingTabBar(
+                                                        items = pages.map { it.ref },
+                                                        visibleTabs = visibleTabs,
+                                                        windowStart = windowStart,
+                                                        selectedIndex = pagerState.currentPage,
+                                                        onItemClick = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                                        backdrop = backdrop,
+                                                        isBlurActive = backdrop != null,
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            // Màn hình rộng: mỗi ô tối đa 88dp (cộng 40dp = lề 16dp hai bên + đệm 4dp hai bên của viên thuốc iOS).
+                                                            .widthIn(max = wideTabBarMaxWidth(visibleTabs, 40.dp))
+                                                            .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                    )
+                                                } else {
+                                                    FloatingGlassTabBar(
+                                                        items = pages.map { it.ref },
+                                                        visibleTabs = visibleTabs,
+                                                        windowStart = windowStart,
+                                                        selectedIndex = pagerState.currentPage,
+                                                        onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                                        backdrop = backdrop,
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            .padding(horizontal = FloatingBarSideMargin)
+                                                            // Màn hình rộng: mỗi ô tối đa 88dp (cộng 24dp cho đệm hai bên của viên thuốc kính).
+                                                            .widthIn(max = wideTabBarMaxWidth(visibleTabs, 24.dp))
+                                                            .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                    )
+                                                }
+                                            }
+                                            // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
+                                            val fabPage = pages.getOrNull(pagerState.currentPage)
+                                            val fabVisible = rememberFabVisible(fabPage?.ref?.file?.let { scrollStates.of(it) })
+                                            val fabState = rememberPageMenuState()
+                                            fabPage?.fab?.let { fab ->
+                                                val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) }
+                                                PageFab(
+                                                    fab = fab,
+                                                    env = env,
+                                                    onEntry = onFabEntry,
+                                                    state = fabState,
+                                                    visible = fabVisible,
+                                                    backdrop = backdrop,
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomEnd)
+                                                        .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
+                                                )
+                                                // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
+                                                PageFabHost(fab, env, fabState, backdrop, onFabEntry)
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        // Dialog full màn hình: nền mờ + màn hình trượt từ dưới lên (giữ trang cuối trong lúc chạy hiệu ứng đóng).
-                        AnimatedVisibility(visible = dialogFile != null && !lastDialog.compact, enter = EnterTransition.None, exit = ExitTransition.None) {
-                            val sheetPage = lastDialog.file?.let { config.subPages[it] }
-                            if (sheetPage != null) {
-                                val sheetFile = lastDialog.file.orEmpty()
-                                FullDialogLayer(sheetPage, env, feedback, onBack = { closeIfTop(sheetFile, false) }, onConfirm = { closeIfTop(sheetFile, true) }, backdrop = pageBackdrop)
+                            // Dialog full màn hình: nền mờ + màn hình trượt từ dưới lên (giữ trang cuối trong lúc chạy hiệu ứng đóng).
+                            AnimatedVisibility(visible = dialogFile != null && !lastDialog.compact, enter = EnterTransition.None, exit = ExitTransition.None) {
+                                val sheetPage = lastDialog.file?.let { config.subPages[it] }
+                                if (sheetPage != null) {
+                                    val sheetFile = lastDialog.file.orEmpty()
+                                    FullDialogLayer(sheetPage, env, feedback, onBack = { closeIfTop(sheetFile, false) }, onConfirm = { closeIfTop(sheetFile, true) }, backdrop = pageBackdrop)
+                                }
                             }
+                            // Các banner thông báo xếp chồng ở đầu màn hình, đè lên cả thanh trên, trượt xuống / lên.
+                            BannerOverlay(feedback, Modifier.align(Alignment.TopCenter), backdrop = pageBackdrop)
                         }
-                        // Các banner thông báo xếp chồng ở đầu màn hình, đè lên cả thanh trên, trượt xuống / lên.
-                        BannerOverlay(feedback, Modifier.align(Alignment.TopCenter), backdrop = pageBackdrop)
+                        if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
                     }
-                    if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
-                }
-                // Chọn toàn màn hình: cùng chỗ với log toàn màn hình (ngoài lớp bị menu làm mờ, trên trang và dialog sheet).
-                SelectFullScreenHost(selectHost)
-                FilePickerFullScreenHost(filePickerHost)
-                // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
-                lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
-                    val compactFile = lastDialog.file.orEmpty()
-                    CompactDialog(
-                        show = dialogFile != null,
-                        page = compactPage,
-                        env = env,
-                        onBack = { closeIfTop(compactFile, false) },
-                        onConfirm = { closeIfTop(compactFile, true) },
+                    // Chọn toàn màn hình: cùng chỗ với log toàn màn hình (ngoài lớp bị menu làm mờ, trên trang và dialog sheet).
+                    SelectFullScreenHost(selectHost)
+                    FilePickerFullScreenHost(filePickerHost)
+                    // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
+                    lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
+                        val compactFile = lastDialog.file.orEmpty()
+                        CompactDialog(
+                            show = dialogFile != null,
+                            page = compactPage,
+                            env = env,
+                            onBack = { closeIfTop(compactFile, false) },
+                            onConfirm = { closeIfTop(compactFile, true) },
+                        )
+                    }
+                    // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
+                    PowerScreen(
+                        show = showRestartMenu,
+                        onDismiss = { showRestartMenu = false },
+                        hasRoot = ExecutorManager.hasRoot,
+                        onRestartApp = {
+                            showRestartMenu = false
+                            env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) { Util.restartApp(context) }
+                        },
+                        onCloseApp = {
+                            showRestartMenu = false
+                            env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) { Util.exitApp(context) }
+                        },
+                        onDeviceAction = { action ->
+                            showRestartMenu = false
+                            env.confirm = ConfirmRequest(context.getString(action.confirmRes)) {
+                                scope.launch {
+                                    val result = ExecutorManager.current.exec(action.command, 10)
+                                    if (!result.ok) feedback.toast(powerErrorText(context, action, result))
+                                }
+                            }
+                        },
+                    )
+                    SettingsDialog(
+                        show = showSettings,
+                        onDismiss = { showSettings = false },
+                        current = themeMode,
+                        onSelect = onThemeChange,
+                        haptic = hapticEnabled,
+                        onHapticChange = onHapticChange,
+                        blur = blurEnabled,
+                        onBlurChange = onBlurChange,
+                        glass = glassEnabled,
+                        onGlassChange = onGlassChange,
+                        tabBarStyle = tabBarStyle,
+                        onTabBarStyleChange = onTabBarStyleChange,
+                        logs = feedback.history,
+                        onOpenLog = { feedback.openLog(it) },
+                        onClearLogs = { feedback.clearFinishedLogs() },
+                    )
+                    // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
+                    LogFullScreen(
+                        entry = feedback.log,
+                        onDismiss = { feedback.log = null },
+                        onCancel = { feedback.log?.cancel() },
+                        onHide = { feedback.log?.let { feedback.hideLog(it) } },
                     )
                 }
-                // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
-                PowerScreen(
-                    show = showRestartMenu,
-                    onDismiss = { showRestartMenu = false },
-                    hasRoot = ExecutorManager.hasRoot,
-                    onRestartApp = {
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) { Util.restartApp(context) }
-                    },
-                    onCloseApp = {
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) { Util.exitApp(context) }
-                    },
-                    onDeviceAction = { action ->
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(action.confirmRes)) {
-                            scope.launch {
-                                val result = ExecutorManager.current.exec(action.command, 10)
-                                if (!result.ok) feedback.toast(powerErrorText(context, action, result))
-                            }
-                        }
-                    },
-                )
-                SettingsDialog(
-                    show = showSettings,
-                    onDismiss = { showSettings = false },
-                    current = themeMode,
-                    onSelect = onThemeChange,
-                    haptic = hapticEnabled,
-                    onHapticChange = onHapticChange,
-                    blur = blurEnabled,
-                    onBlurChange = onBlurChange,
-                    glass = glassEnabled,
-                    onGlassChange = onGlassChange,
-                    tabBarStyle = tabBarStyle,
-                    onTabBarStyleChange = onTabBarStyleChange,
-                    logs = feedback.history,
-                    onOpenLog = { feedback.openLog(it) },
-                    onClearLogs = { feedback.clearFinishedLogs() },
-                )
-                // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
-                LogFullScreen(
-                    entry = feedback.log,
-                    onDismiss = { feedback.log = null },
-                    onCancel = { feedback.log?.cancel() },
-                    onHide = { feedback.log?.let { feedback.hideLog(it) } },
-                )
             }
         }
     }

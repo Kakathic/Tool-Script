@@ -18,7 +18,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,32 +241,28 @@ private fun AppRoot(
     }
 
     val result = state.result
-    // Activity không dựng lại khi xoay (configChanges), nên trạng thái bố cục Compose nhớ (kích thước thanh tab, vị trí popup, lớp backdrop...)
-    // còn ở kích thước cũ. Khóa theo hướng + kích thước + mật độ để dựng lại riêng màn hình chính, như vào lại app. Phần dò backend / nạp TOML
-    // ở trên không bị chạy lại.
-    val layoutConfig = LocalConfiguration.current
-    val screenKey = "${layoutConfig.orientation}-${layoutConfig.screenWidthDp}x${layoutConfig.screenHeightDp}-${layoutConfig.densityDpi}"
+    // Activity không dựng lại khi xoay (configChanges), nên không được dựng lại cả MainScreen khi bố cục đổi: mọi trạng thái phiên làm việc
+    // (ngăn xếp trang con, tab đang mở, lệnh shell đang chạy, log, cờ -sh) sống trong MainScreen. Phần giao diện cần khớp kích thước mới
+    // do chính MainScreen dựng lại theo khóa bố cục (xem screenKey trong ui/main/Main.kt).
     if (result != null) {
-        key(screenKey) {
-            MainScreen(
-                result = result,
-                themeMode = themeMode,
-                onThemeChange = onThemeChange,
-                hapticEnabled = hapticEnabled,
-                onHapticChange = onHapticChange,
-                blurEnabled = blurEnabled,
-                onBlurChange = onBlurChange,
-                glassEnabled = glassEnabled,
-                onGlassChange = onGlassChange,
-                tabBarStyle = tabBarStyle,
-                onTabBarStyleChange = onTabBarStyleChange,
-                language = language,
-                onLanguageChange = onLanguageChange,
-                onShowDetails = { title, text -> CrashActivity.launch(context, title, text, fatal = false) },
-                openLogId = openLogId,
-                onLogOpened = onLogOpened,
-            )
-        }
+        MainScreen(
+            result = result,
+            themeMode = themeMode,
+            onThemeChange = onThemeChange,
+            hapticEnabled = hapticEnabled,
+            onHapticChange = onHapticChange,
+            blurEnabled = blurEnabled,
+            onBlurChange = onBlurChange,
+            glassEnabled = glassEnabled,
+            onGlassChange = onGlassChange,
+            tabBarStyle = tabBarStyle,
+            onTabBarStyleChange = onTabBarStyleChange,
+            language = language,
+            onLanguageChange = onLanguageChange,
+            onShowDetails = { title, text -> CrashActivity.launch(context, title, text, fatal = false) },
+            openLogId = openLogId,
+            onLogOpened = onLogOpened,
+        )
     } else {
         SplashScreen(state)
     }
