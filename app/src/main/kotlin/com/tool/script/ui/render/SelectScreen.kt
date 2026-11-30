@@ -1,5 +1,6 @@
 package com.tool.script.ui.render
 
+import com.tool.script.ui.theme.horizontalSafeInsets
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
@@ -318,6 +319,7 @@ internal fun SelectFullScreen(
                         },
                     )
                     .statusBarsPadding()
+                    .horizontalSafeInsets()
                     .imePadding(),
             ) {
                 // Danh sách kéo xuống tận đáy, cuộn xuyên qua phía sau hai nút; hai nút nổi ở đáy trên một dải mờ dần (BottomFadeBand).

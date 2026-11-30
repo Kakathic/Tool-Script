@@ -1,5 +1,6 @@
 package com.tool.script.ui.feedback
 
+import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
@@ -699,8 +700,10 @@ private const val LogWindowOverheadDp = 150
 /** Chiều cao khung log ở bảng log thường: [LogWindowFraction] màn hình trừ phần cố định, không thấp hơn 160dp. */
 @Composable
 private fun logCardHeight(): Dp {
-    val screen = LocalConfiguration.current.screenHeightDp
-    return (screen * LogWindowFraction - LogWindowOverheadDp).dp.coerceAtLeast(160.dp)
+    val config = LocalConfiguration.current
+    // Xoay ngang: màn hình thấp (~360dp), khung log 160dp + phần cố định 150dp vượt quá khung dialog nên hàng nút bị cắt; hạ mức tối thiểu.
+    val minHeight = if (config.screenWidthDp > config.screenHeightDp) 80.dp else 160.dp
+    return (config.screenHeightDp * LogWindowFraction - LogWindowOverheadDp).dp.coerceAtLeast(minHeight)
 }
 
 /** Chiều cao ô giữ chỗ của thanh tiến trình. */
@@ -774,7 +777,8 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
                 .background(if (requests != null) base.copy(alpha = 0.6f) else base)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .horizontalSafeInsets(),
         ) {
             Column(
                 modifier = Modifier
@@ -1216,7 +1220,7 @@ class BannerEntry(
 @Composable
 fun BannerOverlay(feedback: FeedbackHost, modifier: Modifier = Modifier, backdrop: LayerBackdrop? = null) {
     if (feedback.banners.isEmpty()) return
-    Column(modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp)) {
+    Column(modifier.fillMaxWidth().statusBarsPadding().horizontalSafeInsets().padding(top = 4.dp)) {
         for (entry in feedback.banners.toList()) {
             key(entry.id) { BannerEntryView(entry, feedback, backdrop) }
         }

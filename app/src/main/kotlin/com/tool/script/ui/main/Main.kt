@@ -1,5 +1,6 @@
 package com.tool.script.ui.main
 
+import com.tool.script.ui.theme.horizontalSafeInsets
 import android.content.Context
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
@@ -432,7 +433,7 @@ fun MainScreen(
                                             },
                                         )
                                     },
-                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
+                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.horizontalSafeInsets().padding(horizontal = SnackbarHostSideInset)) },
                                     bottomBar = {
                                         if (pages.size >= 2 && !floatingBar) {
                                             NavigationBar(
@@ -580,6 +581,7 @@ fun MainScreen(
                                                 backdrop = backdrop,
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
+                                                    .horizontalSafeInsets()
                                                     .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
                                             )
                                             // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
@@ -725,6 +727,7 @@ internal fun AppTopBar(
             .barBlur(backdrop)
             .background(if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
+            .horizontalSafeInsets()
             .height(56.dp)
             .padding(start = if (hasLeading) 4.dp else 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -834,6 +837,7 @@ private fun SheetTopBar(title: String, onCancel: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
+            .horizontalSafeInsets()
             .height(DIALOG_TOP_BAR_HEIGHT)
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -917,7 +921,7 @@ private fun SubPageScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
+        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.horizontalSafeInsets().padding(horizontal = SnackbarHostSideInset)) },
         bottomBar = { if (page.dialog && sheetFull) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
         containerColor = MiuixTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
     ) { inner ->
@@ -989,7 +993,7 @@ private fun SubPageScreen(
                 state = sheetFabState,
                 visible = sheetFabVisible,
                 backdrop = backdrop,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
+                modifier = Modifier.align(Alignment.BottomEnd).horizontalSafeInsets().padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
             )
             // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
             PageFabHost(fab, pageEnv, sheetFabState, backdrop, onFabEntry)
@@ -1101,6 +1105,7 @@ private fun DialogButtons(onCancel: () -> Unit, onConfirm: () -> Unit) {
             // imePadding đặt trước navigationBarsPadding: khi bàn phím hiện, imePadding đã tính cả phần thanh điều hướng nên không bị cộng đôi.
             .imePadding()
             .navigationBarsPadding()
+            .horizontalSafeInsets()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1163,7 +1168,7 @@ private fun PageList(
     val listState = if (scrolls != null) remember(file, scrolls) { scrolls.of(file) } else rememberLazyListState()
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
+        modifier = Modifier.fillMaxSize().horizontalSafeInsets().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListTopGap + topInset, bottom = 16.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

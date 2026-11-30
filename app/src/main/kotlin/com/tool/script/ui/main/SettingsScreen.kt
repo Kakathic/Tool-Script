@@ -1,5 +1,6 @@
 package com.tool.script.ui.main
 
+import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -180,6 +181,7 @@ private fun SettingsMainPage(
                 .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                 .then(if (listBelowBar) Modifier.padding(top = inner.calculateTopPadding()) else Modifier)
                 .verticalScroll(scroll)
+                .horizontalSafeInsets()
                 .padding(
                     top = (if (listBelowBar) 0.dp else inner.calculateTopPadding()) + 8.dp,
                     start = ScreenEdge,

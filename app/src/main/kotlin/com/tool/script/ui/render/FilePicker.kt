@@ -1,5 +1,6 @@
 package com.tool.script.ui.render
 
+import com.tool.script.ui.theme.horizontalSafeInsets
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -344,6 +345,7 @@ internal fun FilePicker(
                     },
                 )
                 .statusBarsPadding()
+                .horizontalSafeInsets()
                 .imePadding(),
         ) {
         Column(Modifier.fillMaxSize()) {
