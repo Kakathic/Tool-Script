@@ -82,6 +82,10 @@
     <string name="option_haptic">Haptic feedback</string>
     <string name="option_blur">Background blur</string>
     <string name="option_glass">Glass style</string>
+    <string name="option_tab_style">Tab bar style</string>
+    <string name="tab_style_original">Original</string>
+    <string name="tab_style_glass">Glass</string>
+    <string name="tab_style_ios">iOS-like</string>
     <string name="menu_section_links">Links</string>
     <string name="menu_section_log">Logs</string>
     <string name="log_history_empty">No logs yet</string>

@@ -46,6 +46,18 @@ enum class ThemeMode(val key: String, @StringRes val labelRes: Int, val monet: B
     }
 }
 
+/**
+ * Kiểu thanh tab ở đáy màn hình chính, chỉ áp dụng khi bật giao diện kính:
+ * - Original: thanh tab thường dính đáy (như khi tắt giao diện kính).
+ * - Glass: viên thuốc kính nổi (GlassNavigationBar của Miuix), mặc định.
+ * - Ios: viên thuốc kính nổi kiểu iOS (thấu kính liquid glass, viên chọn kéo được, phóng to khi chạm).
+ */
+enum class TabBarStyle(val key: String, @StringRes val labelRes: Int) {
+    Original("original", R.string.tab_style_original),
+    Glass("glass", R.string.tab_style_glass),
+    Ios("ios", R.string.tab_style_ios),
+}
+
 /** Lưu lựa chọn chủ đề vào SharedPreferences để lần sau mở app vẫn giữ. */
 object ThemePrefs {
     private const val FILE = "theme_prefs"
@@ -53,6 +65,7 @@ object ThemePrefs {
     private const val KEY_HAPTIC = "haptic"
     private const val KEY_BLUR = "blur"
     private const val KEY_GLASS = "glass"
+    private const val KEY_TAB_STYLE = "tab_bar_style"
 
     fun load(context: Context): ThemeMode {
         val key = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_MODE, null)
@@ -87,6 +100,16 @@ object ThemePrefs {
 
     fun saveGlass(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_GLASS, enabled).apply()
+    }
+
+    /** Kiểu thanh tab khi bật giao diện kính (Cài đặt): mặc định Kính. */
+    fun loadTabBarStyle(context: Context): TabBarStyle {
+        val key = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_TAB_STYLE, null)
+        return TabBarStyle.entries.firstOrNull { it.key == key } ?: TabBarStyle.Glass
+    }
+
+    fun saveTabBarStyle(context: Context, style: TabBarStyle) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY_TAB_STYLE, style.key).apply()
     }
 }
 

@@ -142,6 +142,8 @@ import com.tool.script.ui.theme.TopFadeBand
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.ui.theme.LocalGlassEnabled
+import com.tool.script.ui.liquid.IosFloatingTabBar
+import com.tool.script.ui.theme.TabBarStyle
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.util.Util
 import kotlinx.coroutines.Job
@@ -196,6 +198,8 @@ fun MainScreen(
     onBlurChange: (Boolean) -> Unit,
     glassEnabled: Boolean,
     onGlassChange: (Boolean) -> Unit,
+    tabBarStyle: TabBarStyle,
+    onTabBarStyleChange: (TabBarStyle) -> Unit,
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
     onShowDetails: (title: String, text: String) -> Unit,
@@ -396,7 +400,8 @@ fun MainScreen(
                                 val backdrop = rememberBarBackdrop(blurEnabled)
                                 // Giao diện kính: thanh tab là viên thuốc kính nổi ở đáy (FloatingTabBar), nội dung cuộn tràn xuống dưới nó.
                                 val glassBar = glassEnabled && isBlurSupported()
-                                val floatingBar = glassBar && pages.size >= 2
+                                // Kiểu Original: thanh tab thường dính đáy (bottomBar bên dưới); Glass / iOS: viên thuốc kính nổi.
+                                val floatingBar = glassBar && tabBarStyle != TabBarStyle.Original && pages.size >= 2
                                 var floatingBarHeight by remember { mutableStateOf(0.dp) }
                                 val density = LocalDensity.current
                                 // Thanh trên kính chỉ hiện chất liệu khi trang hiện tại đã cuộn khỏi đầu.
@@ -519,18 +524,34 @@ fun MainScreen(
                                                     .height(floatingBarHeight + FloatingBarBandExtra)
                                                     .background(Brush.verticalGradient(listOf(Color.Transparent, MiuixTheme.colorScheme.surface))),
                                             )
-                                            FloatingGlassTabBar(
-                                                items = pages.map { it.ref },
-                                                visibleTabs = visibleTabs,
-                                                windowStart = windowStart,
-                                                selectedIndex = pagerState.currentPage,
-                                                onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-                                                backdrop = backdrop,
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .padding(horizontal = FloatingBarSideMargin)
-                                                    .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
-                                            )
+                                            if (tabBarStyle == TabBarStyle.Ios) {
+                                                // Kiểu iOS tự chừa lề 24dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
+                                                IosFloatingTabBar(
+                                                    items = pages.map { it.ref },
+                                                    visibleTabs = visibleTabs,
+                                                    windowStart = windowStart,
+                                                    selectedIndex = pagerState.currentPage,
+                                                    onItemClick = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                                    backdrop = backdrop,
+                                                    isBlurActive = backdrop != null,
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomCenter)
+                                                        .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                )
+                                            } else {
+                                                FloatingGlassTabBar(
+                                                    items = pages.map { it.ref },
+                                                    visibleTabs = visibleTabs,
+                                                    windowStart = windowStart,
+                                                    selectedIndex = pagerState.currentPage,
+                                                    onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                                                    backdrop = backdrop,
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomCenter)
+                                                        .padding(horizontal = FloatingBarSideMargin)
+                                                        .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
+                                                )
+                                            }
                                         }
                                         // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
                                         val fabPage = pages.getOrNull(pagerState.currentPage)
@@ -617,6 +638,8 @@ fun MainScreen(
                     onBlurChange = onBlurChange,
                     glass = glassEnabled,
                     onGlassChange = onGlassChange,
+                    tabBarStyle = tabBarStyle,
+                    onTabBarStyleChange = onTabBarStyleChange,
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onClearLogs = { feedback.clearFinishedLogs() },
