@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,10 +89,8 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import com.tool.script.ui.main.LocalItemPath
+import com.tool.script.ui.main.CloseOnLayoutChange
 import com.tool.script.ui.main.LocalTranslucentCards
-import com.tool.script.ui.main.OpenPopups
-import com.tool.script.ui.main.OpenPopupRef
 import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.settingsCardColor
 import top.yukonga.miuix.kmp.basic.Checkbox
@@ -107,7 +104,8 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import com.tool.script.ui.main.BlurDialog
 import com.tool.script.ui.main.LocalGlassBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -416,11 +414,8 @@ private fun GroupItem(item: Item, env: RenderEnv, readonly: Boolean, lockMsg: St
         }
         // Mọi item con gộp chung trong một thẻ lớn, tiêu đề dính sát thẻ.
         Card(Modifier.fillMaxWidth(), colors = itemCardColors()) {
-            val parentPath = LocalItemPath.current
             children.forEachIndexed { index, child ->
-                CompositionLocalProvider(LocalItemPath provides "$parentPath/g$index") {
-                    ItemRenderer(child, env, inGroup = true, parentReadonly = readonly, parentLock = lockMsg)
-                }
+                ItemRenderer(child, env, inGroup = true, parentReadonly = readonly, parentLock = lockMsg)
                 // Đường kẻ chỉ vẽ giữa hai item đang hiện: item cuối (kể cả khi các item sau bị ẩn) và group chỉ có một item thì bỏ qua.
                 if (child.divider && index < children.lastIndex) {
                     ItemDivider()
@@ -1155,15 +1150,18 @@ private const val GlassDropdownExitMillis = 450L
  * popup vẽ ở lớp popup của Scaffold gốc, neo theo giá trị đang chọn, bo [GlassDropdownCorner].
  */
 @Composable
-private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, backdrop: Backdrop?, ref: OpenPopupRef, onSelect: (SelectOption) -> Unit) {
+private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, backdrop: Backdrop?, onSelect: (SelectOption) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
-    // Tọa độ hàng cập nhật ở MỌI lần layout (không chỉ lúc bấm): xoay màn hình hay mở bàn phím làm hàng đổi chỗ thì popup đang mở
-    // tự neo lại theo vị trí mới. Hiệu ứng trượt bằng vẽ (dialog full màn trượt lên, trang Cài đặt vào) không chạy layout nên không làm popup nhảy.
+    // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
-    // Trạng thái mở lưu trong OpenPopups (sống qua xoay); mounted chỉ điều khiển việc gỡ / gắn lớp popup để chạy hiệu ứng.
-    val expanded = OpenPopups.current == ref
+    // Xoay màn hình khi menu đang mở: tọa độ rowBounds đã lưu lúc bấm sai chỗ, đóng luôn (bỏ cả lớp popup, không chờ hiệu ứng thu lại).
+    CloseOnLayoutChange(open = mounted.value) {
+        expanded = false
+        mounted.value = false
+    }
     val haptic = LocalHapticFeedback.current
     val actualEnabled = enabled && item.options.isNotEmpty()
     val actionColor = if (actualEnabled) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
@@ -1172,12 +1170,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { coords ->
-                rowCoords = coords
-                if (coords.isAttached) rowBounds = coords.boundsInWindow()
-                // Xoay màn hình làm giao diện dựng lại: popup đang mở trước đó (ref còn trong OpenPopups) gắn lại ngay tại vị trí mới của hàng.
-                if (OpenPopups.current == ref && !mounted.value) mounted.value = true
-            },
+            .onGloballyPositioned { rowCoords = it },
         insideMargin = CardInsideMargin,
         title = item.title,
         summary = item.desc,
@@ -1200,7 +1193,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
         onClick = {
             rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
             mounted.value = true
-            OpenPopups.open(ref)
+            expanded = true
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         },
         role = Role.DropdownList,
@@ -1226,7 +1219,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
         Box(Modifier.fillMaxSize()) {
             GlassDropdownPopup(
                 show = expanded && actualEnabled,
-                onDismissRequest = { OpenPopups.close(ref) },
+                onDismissRequest = { expanded = false },
                 anchorBounds = rowBounds,
                 backdrop = backdrop,
                 anchor = anchor,
@@ -1238,7 +1231,7 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
                         selected = selectedIndex == index,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            OpenPopups.close(ref)
+                            expanded = false
                             onSelect(option)
                         },
                     )
@@ -1257,12 +1250,10 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
 private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
     val current = env.store[id]
-    // Khóa nhận diện dropdown của item này: đường dẫn vị trí trong trang (LocalItemPath), thiếu thì dùng id.
-    val ref = OpenPopupRef("dropdown", LocalItemPath.current.ifEmpty { id })
 
     if (LocalGlassEnabled.current) {
         ItemSurface(modifier, inGroup) {
-            GlassDropdownRow(item, current, enabled, LocalGlassBackdrop.current, ref) { option ->
+            GlassDropdownRow(item, current, enabled, LocalGlassBackdrop.current) { option ->
                 env.run(item, item.script, mapOf(id to option.value)) { result ->
                     if (result.ok) env.store[id] = option.value
                 }
@@ -1271,8 +1262,7 @@ private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
         return
     }
 
-    // Trạng thái mở lưu trong OpenPopups (sống qua xoay): giao diện dựng lại thì menu mở lại neo theo vị trí mới của hàng.
-    val expanded = OpenPopups.current == ref
+    var expanded by remember { mutableStateOf(false) }
     var holdDown by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val selectedIndex = item.options.indexOfFirst { it.value == current }
@@ -1303,7 +1293,7 @@ private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                 OverlayListPopup(
                     show = expanded,
                     alignment = PopupPositionProvider.Align.End,
-                    onDismissRequest = { OpenPopups.close(ref) },
+                    onDismissRequest = { expanded = false },
                     onDismissFinished = { holdDown = false },
                 ) {
                     ListPopupColumn {
@@ -1315,7 +1305,7 @@ private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                                 index = index,
                                 onSelectedIndexChange = {
                                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    OpenPopups.close(ref)
+                                    expanded = false
                                     env.run(item, item.script, mapOf(id to option.value)) { result ->
                                         if (result.ok) env.store[id] = option.value
                                     }
@@ -1328,8 +1318,8 @@ private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
             onClick = {
                 if (actualEnabled) {
                     holdDown = true
-                    if (expanded) OpenPopups.close(ref) else OpenPopups.open(ref)
-                    if (OpenPopups.current == ref) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    expanded = !expanded
+                    if (expanded) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 }
             },
             role = Role.DropdownList,
@@ -1394,7 +1384,7 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
             enabled = enabled,
             endActions = {
                 Icon(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )

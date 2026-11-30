@@ -46,20 +46,15 @@ private const val MenuReadonlyAlpha = 0.4f
  * [open] = menu đang mở, [picking] = mục file / folder đang mở trình chọn, [anchor] = điểm neo để menu kính phóng ra từ chính nút ba chấm.
  */
 @Stable
-class PageMenuState(val anchor: GlassPopupAnchor, val ref: OpenPopupRef) {
-    // Mở / đóng = ghi xóa nhận diện popup trong OpenPopups: trạng thái sống qua xoay, sau khi xoay menu tự mở lại theo vị trí nút mới.
-    var open: Boolean
-        get() = OpenPopups.current == ref
-        set(value) {
-            if (value) OpenPopups.open(ref) else OpenPopups.close(ref)
-        }
+class PageMenuState(val anchor: GlassPopupAnchor) {
+    var open by mutableStateOf(false)
     var picking by mutableStateOf<FabEntry?>(null)
 }
 
 @Composable
-fun rememberPageMenuState(ref: OpenPopupRef): PageMenuState {
+fun rememberPageMenuState(): PageMenuState {
     val anchor = rememberGlassPopupAnchor()
-    return remember(anchor, ref) { PageMenuState(anchor, ref) }
+    return remember(anchor) { PageMenuState(anchor) }
 }
 
 /** Mục file / folder mở trình chọn tệp, các mục khác chạy qua [onEntry] (xem runFabEntry). */
@@ -142,6 +137,8 @@ internal fun BoxScope.GlassEntryMenu(
     onEntry: (FabEntry) -> Unit,
 ) {
     val defaultLock = stringResource(R.string.lock_default_msg)
+    // Xoay màn hình khi menu đang mở: GlassPopupAnchor còn giữ tọa độ nút neo ở hướng cũ, đóng menu (mở lại thì đọc tọa độ mới).
+    CloseOnLayoutChange(open = state.open) { state.open = false }
     val items = shown.map { entry ->
         val rowReadonly = isReadonly(entry.cond, env)
         val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }
