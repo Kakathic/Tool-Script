@@ -130,6 +130,10 @@ import com.tool.script.ui.feedback.rememberFeedbackHost
 import com.tool.script.ui.render.ConfirmRequest
 import com.tool.script.ui.render.ItemRenderer
 import com.tool.script.ui.render.LocalSelectHost
+import com.tool.script.ui.feedback.LogLandscapeDialog
+import com.tool.script.ui.render.InputFullScreenHost
+import com.tool.script.ui.render.InputHost
+import com.tool.script.ui.render.LocalInputHost
 import com.tool.script.ui.render.PageErrorCard
 import com.tool.script.ui.render.RenderEnv
 import com.tool.script.ui.render.FilePickerFullScreenHost
@@ -353,6 +357,7 @@ fun MainScreen(
     val selectHost = remember { SelectHost() }
     // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
     val filePickerHost = remember { FilePickerHost() }
+    val inputHost = remember { InputHost() }
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -361,6 +366,7 @@ fun MainScreen(
         LocalGlassBackdrop provides fullBackdrop,
         LocalSelectHost provides selectHost,
         LocalFilePickerHost provides filePickerHost,
+        LocalInputHost provides inputHost,
     ) {
         // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
         Scaffold { _ ->
@@ -607,6 +613,7 @@ fun MainScreen(
                 // Chọn toàn màn hình: cùng chỗ với log toàn màn hình (ngoài lớp bị menu làm mờ, trên trang và dialog sheet).
                 SelectFullScreenHost(selectHost)
                 FilePickerFullScreenHost(filePickerHost)
+                InputFullScreenHost(inputHost)
                 // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
                 lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
                     val compactFile = lastDialog.file.orEmpty()
@@ -657,6 +664,13 @@ fun MainScreen(
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onClearLogs = { feedback.clearFinishedLogs() },
+                )
+                // Xoay ngang: bảng log live mở rộng như dialog nhỏ gọn (LogDialog ở trang không vẽ khi ngang).
+                LogLandscapeDialog(
+                    entry = feedback.log,
+                    onDismiss = { feedback.log = null },
+                    onCancel = { feedback.log?.cancel() },
+                    onHide = { feedback.log?.let { feedback.hideLog(it) } },
                 )
                 // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
                 LogFullScreen(
@@ -1068,7 +1082,7 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
     // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
     FitDialog(show = show, onDismissRequest = onBack, title = page.title) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
-        CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
+        CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null, LocalInputHost provides null) {
         val contentScroll = rememberScrollState()
         Column(Modifier.fillMaxWidth()) {
             Column(

@@ -1,5 +1,6 @@
 package com.tool.script.ui.main
 
+import com.tool.script.ui.theme.DismissOnResize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -236,6 +237,7 @@ internal fun FabPickerSlot(picking: FabEntry?, env: RenderEnv, onDismiss: () -> 
 @Composable
 internal fun FabEntryPopup(show: Boolean, onDismiss: () -> Unit, shown: List<FabEntry>, env: RenderEnv, onRun: (FabEntry) -> Unit) {
     val defaultLock = stringResource(R.string.lock_default_msg)
+    DismissOnResize(onDismiss)
     OverlayListPopup(
         show = show,
         alignment = PopupPositionProvider.Align.End,

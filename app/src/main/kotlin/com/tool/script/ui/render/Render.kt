@@ -1,5 +1,7 @@
 package com.tool.script.ui.render
 
+import com.tool.script.ui.theme.DismissOnResize
+import com.tool.script.ui.theme.isLandscape
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
@@ -608,6 +610,10 @@ private fun ProgressItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
 @Composable
 private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
+    // Xoay ngang: màn hình rất thấp, bàn phím che ô nhập nằm trong thẻ. Thẻ chỉ còn là hàng xem trước, chạm vào mở màn hình nhập toàn màn hình.
+    val landscape = isLandscape()
+    var editing by remember { mutableStateOf(false) }
+    val keyboardOptions = KeyboardOptions(keyboardType = if (item.numberInput) KeyboardType.Number else KeyboardType.Text)
     ItemSurface(modifier, inGroup) {
         Column(Modifier.padding(CardInsideMargin)) {
             TitleRow(item) { Text(item.title, style = MiuixTheme.textStyles.headline1) }
@@ -615,45 +621,87 @@ private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
                 Text(it, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
             }
             Spacer(Modifier.height(12.dp))
-            AppTextField(
-                value = env.store[id],
-                onValueChange = { env.store[id] = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = item.hint.orEmpty(),
-                enabled = enabled,
-                // Nhập chữ: xuống dòng được (tối đa INPUT_MAX_LINES dòng rồi cuộn trong ô); nhập số vẫn một dòng.
-                singleLine = item.numberInput,
-                maxLines = if (item.numberInput) 1 else INPUT_MAX_LINES,
-                insideMargin = TEXT_FIELD_MARGIN,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (item.numberInput) KeyboardType.Number else KeyboardType.Text,
-                ),
-                // Nút Chạy nằm ngay trong ô nhập, sát mép phải (trang dialog không có nút).
-                trailingIcon = if (env.varsOnly) null else {
-                    {
-                        val runEnabled = enabled && !item.script.isNullOrBlank()
-                        val onRun = withTapHaptic { env.run(item, item.script) }
-                        Box(
-                            modifier = Modifier
-                                .padding(start = RUN_BUTTON_GAP_START, end = RUN_BUTTON_GAP)
-                                .height(RUN_BUTTON_HEIGHT)
-                                .alpha(if (runEnabled) 1f else 0.4f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
-                                .clickable(enabled = runEnabled, onClick = onRun)
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_run),
-                                color = MiuixTheme.colorScheme.primary,
-                                style = MiuixTheme.textStyles.body2,
-                            )
-                        }
+            if (landscape) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        AppTextField(
+                            value = env.store[id],
+                            onValueChange = {},
+                            modifier = Modifier.fillMaxWidth(),
+                            label = item.hint.orEmpty(),
+                            enabled = enabled,
+                            singleLine = true,
+                            maxLines = 1,
+                            insideMargin = TEXT_FIELD_MARGIN,
+                            keyboardOptions = keyboardOptions,
+                        )
+                        // Lớp chạm phủ lên ô: ô không nhận tiêu điểm, chạm là mở màn hình nhập.
+                        Box(Modifier.matchParentSize().clickable(enabled = enabled, onClick = withTapHaptic { editing = true }))
                     }
-                },
-            )
+                    if (!env.varsOnly) {
+                        Spacer(Modifier.width(RUN_BUTTON_GAP))
+                        InputRunButton(item, env, enabled)
+                    }
+                }
+            } else {
+                AppTextField(
+                    value = env.store[id],
+                    onValueChange = { env.store[id] = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = item.hint.orEmpty(),
+                    enabled = enabled,
+                    // Nhập chữ: xuống dòng được (tối đa INPUT_MAX_LINES dòng rồi cuộn trong ô); nhập số vẫn một dòng.
+                    singleLine = item.numberInput,
+                    maxLines = if (item.numberInput) 1 else INPUT_MAX_LINES,
+                    insideMargin = TEXT_FIELD_MARGIN,
+                    keyboardOptions = keyboardOptions,
+                    // Nút Chạy nằm ngay trong ô nhập, sát mép phải (trang dialog không có nút).
+                    trailingIcon = if (env.varsOnly) null else {
+                        {
+                            Box(Modifier.padding(start = RUN_BUTTON_GAP_START, end = RUN_BUTTON_GAP)) {
+                                InputRunButton(item, env, enabled)
+                            }
+                        }
+                    },
+                )
+            }
         }
+    }
+    InputFullScreenSlot(
+        show = editing && landscape,
+        title = item.title,
+        desc = item.desc,
+        hint = item.hint.orEmpty(),
+        value = env.store[id],
+        numberInput = item.numberInput,
+        onDismiss = { editing = false },
+        onConfirm = { newValue ->
+            env.store[id] = newValue
+            editing = false
+        },
+    )
+}
+
+/** Nút Chạy của item `input` (chạy `script` của mục). Dùng cả trong ô nhập (xoay dọc) lẫn cạnh hàng xem trước (xoay ngang). */
+@Composable
+private fun InputRunButton(item: Item, env: RenderEnv, enabled: Boolean) {
+    val runEnabled = enabled && !item.script.isNullOrBlank()
+    val onRun = withTapHaptic { env.run(item, item.script) }
+    Box(
+        modifier = Modifier
+            .height(RUN_BUTTON_HEIGHT)
+            .alpha(if (runEnabled) 1f else 0.4f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
+            .clickable(enabled = runEnabled, onClick = onRun)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.action_run),
+            color = MiuixTheme.colorScheme.primary,
+            style = MiuixTheme.textStyles.body2,
+        )
     }
 }
 
@@ -1152,6 +1200,8 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    // Vị trí neo (rowBounds) đọc lúc bấm nên xoay màn hình thì popup đang mở bị lệch: đóng lại, lần mở sau tính theo bố cục mới.
+    DismissOnResize { expanded = false }
     // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
@@ -1257,6 +1307,7 @@ private fun DropdownItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
 
     var expanded by remember { mutableStateOf(false) }
     var holdDown by remember { mutableStateOf(false) }
+    DismissOnResize { expanded = false }
     val haptic = LocalHapticFeedback.current
     val selectedIndex = item.options.indexOfFirst { it.value == current }
     val label = item.options.getOrNull(selectedIndex)?.label ?: current

@@ -1,5 +1,6 @@
 package com.tool.script.ui.feedback
 
+import com.tool.script.ui.theme.isLandscape
 import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
@@ -110,6 +111,7 @@ import coil3.compose.AsyncImage
 import com.tool.script.config.Item
 import com.tool.script.config.ShellMode
 import com.tool.script.ui.main.BlurDialog
+import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
@@ -700,10 +702,8 @@ private const val LogWindowOverheadDp = 150
 /** Chiều cao khung log ở bảng log thường: [LogWindowFraction] màn hình trừ phần cố định, không thấp hơn 160dp. */
 @Composable
 private fun logCardHeight(): Dp {
-    val config = LocalConfiguration.current
-    // Xoay ngang: màn hình thấp (~360dp), khung log 160dp + phần cố định 150dp vượt quá khung dialog nên hàng nút bị cắt; hạ mức tối thiểu.
-    val minHeight = if (config.screenWidthDp > config.screenHeightDp) 80.dp else 160.dp
-    return (config.screenHeightDp * LogWindowFraction - LogWindowOverheadDp).dp.coerceAtLeast(minHeight)
+    val screen = LocalConfiguration.current.screenHeightDp
+    return (screen * LogWindowFraction - LogWindowOverheadDp).dp.coerceAtLeast(160.dp)
 }
 
 /** Chiều cao ô giữ chỗ của thanh tiến trình. */
@@ -721,8 +721,10 @@ private val LogRed = Color(0xFFE5534B)
 fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
+    // Xoay ngang: bảng log do LogLandscapeDialog vẽ ở gốc Main (mở rộng hết chiều cao như dialog nhỏ gọn), ở đây không vẽ.
+    val landscape = isLandscape()
     BlurDialog(
-        show = entry != null && !entry.full,
+        show = entry != null && !entry.full && !landscape,
         title = null,
         // Đang chạy: chạm ra ngoài không đóng log (Miuix dùng chung một callback cho chạm ngoài và Back, nên Back cũng tạm không đóng);
         // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
@@ -737,6 +739,33 @@ fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onH
                     LogProgress(shown)
                 }
                 LogSelectableCard(shown, output, Modifier.height(logCardHeight()), full = false)
+                Spacer(Modifier.height(LogMargin))
+                LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
+            }
+        }
+    }
+}
+
+/**
+ * Bảng log live khi xoay ngang: cùng nội dung với [LogDialog] nhưng vẽ bằng [FitDialog] như dialog nhỏ gọn, khung log giãn hết chiều cao khả dụng
+ * (trên / dưới chỉ trừ thanh hệ thống) thay cho khung cố định của BlurDialog vốn bị cắt ở màn hình thấp. Vẫn không phải log toàn màn hình.
+ * Đặt ở gốc Main (FitDialog vẽ tại chỗ, cần cả vùng màn hình), cạnh [LogFullScreen]. Đang chạy thì chạm ra ngoài / Back không đóng, giống [LogDialog].
+ */
+@Composable
+fun LogLandscapeDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
+    var last by remember { mutableStateOf(entry) }
+    if (entry != null) last = entry
+    FitDialog(
+        show = entry != null && !entry.full && isLandscape(),
+        onDismissRequest = { if (last?.running != true) onDismiss() },
+    ) {
+        last?.let { shown ->
+            Column(Modifier.fillMaxWidth()) {
+                LogHeader(shown, onHide)
+                Box(Modifier.fillMaxWidth().height(LogMargin), contentAlignment = Alignment.Center) {
+                    LogProgress(shown)
+                }
+                LogSelectableCard(shown, shown.output, Modifier.weight(1f), full = false)
                 Spacer(Modifier.height(LogMargin))
                 LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
             }
