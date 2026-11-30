@@ -63,6 +63,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -581,7 +582,7 @@ fun MainScreen(
                                             // Nút nổi của tab đang xem (khai báo `[fab]` trong file tab): góc dưới phải, nằm trên thanh tab.
                                             val fabPage = pages.getOrNull(pagerState.currentPage)
                                             val fabVisible = rememberFabVisible(fabPage?.ref?.file?.let { scrollStates.of(it) })
-                                            val fabState = rememberPageMenuState()
+                                            val fabState = rememberPageMenuState(OpenPopupRef("fab", fabPage?.ref?.file.orEmpty()))
                                             fabPage?.fab?.let { fab ->
                                                 val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, fabPage.items, fabPage.ref.file, env, scrollStates, scope) }
                                                 PageFab(
@@ -907,7 +908,7 @@ private fun SubPageScreen(
     // Trang con thường: tiêu đề lớn thu nhỏ khi cuộn (mỗi trang một trạng thái riêng).
     val titleScroll = MiuixScrollBehavior()
     // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
-    val menuState = rememberPageMenuState()
+    val menuState = rememberPageMenuState(OpenPopupRef("menu", page.file))
     // Box gốc bọc cả Scaffold: menu kính của [menu] vẽ ở đây, SAU Scaffold, để nằm trên cả thanh trên (nếu đặt trong vùng nội dung thì thanh trên đè lên menu khi cuộn).
     Box(Modifier.fillMaxSize()) {
     Scaffold(
@@ -993,7 +994,7 @@ private fun SubPageScreen(
         }
         // Nút nổi của trang con (không có ở dialog): góc dưới phải.
         val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))
-        val sheetFabState = rememberPageMenuState()
+        val sheetFabState = rememberPageMenuState(OpenPopupRef("fab", page.file))
         page.fab?.takeUnless { page.dialog }?.let { fab ->
             val onFabEntry: (FabEntry) -> Unit = { entry -> runFabEntry(entry, fab, page.items, page.file, pageEnv, scrolls, fabScope) }
             PageFab(
@@ -1089,7 +1090,9 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
             ) {
                 if (shouldShowPageWarnings(page.file, page.warnings)) PageWarningBanner(page.file, page.warnings)
                 page.error?.let { PageErrorCard(it) }
-                page.items.filter { isShown(it, pageEnv) }.forEach { ItemRenderer(it, pageEnv) }
+                page.items.filter { isShown(it, pageEnv) }.forEachIndexed { index, item ->
+                    CompositionLocalProvider(LocalItemPath provides "${page.file}#$index") { ItemRenderer(item, pageEnv) }
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1192,7 +1195,10 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        items(list) { item -> ItemRenderer(item, env) }
+        itemsIndexed(list) { index, item ->
+            // Đường dẫn vị trí của item: khóa nhận diện popup / dropdown của item này (khác nhau giữa các item, ổn định qua xoay).
+            CompositionLocalProvider(LocalItemPath provides "$file#$index") { ItemRenderer(item, env) }
+        }
     }
 }
 

@@ -115,6 +115,8 @@ import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.glassSurface
 import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.OpenPopups
+import com.tool.script.ui.main.OpenPopupRef
 import com.tool.script.ui.main.cardBlur
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import com.tool.script.executor.ExecResult
@@ -802,7 +804,9 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
 @Composable
 private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
     val context = LocalContext.current
-    var menuOpen by remember { mutableStateOf(false) }
+    // Menu ba chấm của log: mở / đóng qua OpenPopups nên sống qua xoay; sau khi xoay menu mở lại neo theo vị trí mới của icon.
+    val menuRef = OpenPopupRef("logmenu", entry.id.toString())
+    val menuOpen = OpenPopups.current == menuRef
     // Toàn màn hình có blur: viên thuốc nằm trên lớp kính nên phủ trắng nhẹ cho nổi (tối 14%, sáng 60%); còn lại giữ nền onSurface 8%.
     val glass = entry.full && LocalBlurRequests.current != null
     val darkUi = MiuixTheme.colorScheme.background.luminance() < 0.5f
@@ -863,12 +867,12 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
             }
             LogToolbarDivider()
             Box {
-                LogIconButton(R.drawable.ic_more_vert, stringResource(R.string.log_menu)) { menuOpen = true }
+                LogIconButton(R.drawable.ic_more_vert, stringResource(R.string.log_menu)) { OpenPopups.open(menuRef) }
                 // Menu của Miuix (OverlayListPopup + DropdownImpl): neo theo icon ba chấm, căn mép phải; mục đang bật có nền chọn và dấu tích.
                 OverlayListPopup(
                     show = menuOpen,
                     alignment = PopupPositionProvider.Align.End,
-                    onDismissRequest = { menuOpen = false },
+                    onDismissRequest = { OpenPopups.close(menuRef) },
                 ) {
                     ListPopupColumn {
                         DropdownImpl(
@@ -879,7 +883,7 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
                             onSelectedIndexChange = {
                                 entry.wrap = !entry.wrap
                                 LogPrefs.saveWrap(context, entry.wrap)
-                                menuOpen = false
+                                OpenPopups.close(menuRef)
                             },
                         )
                         DropdownImpl(
@@ -890,7 +894,7 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
                             onSelectedIndexChange = {
                                 entry.mono = !entry.mono
                                 LogPrefs.saveMono(context, entry.mono)
-                                menuOpen = false
+                                OpenPopups.close(menuRef)
                             },
                         )
                     }

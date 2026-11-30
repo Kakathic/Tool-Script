@@ -353,7 +353,8 @@ internal fun SettingsDropdownRow(label: String, options: List<String>, selectedI
 
 @Composable
 private fun SettingsFlatDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+    val ref = OpenPopupRef("settings", label)
+    val expanded = OpenPopups.current == ref
     var holdDown by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
@@ -373,7 +374,7 @@ private fun SettingsFlatDropdownRow(label: String, options: List<String>, select
             OverlayListPopup(
                 show = expanded,
                 alignment = PopupPositionProvider.Align.End,
-                onDismissRequest = { expanded = false },
+                onDismissRequest = { OpenPopups.close(ref) },
                 onDismissFinished = { holdDown = false },
             ) {
                 ListPopupColumn {
@@ -385,7 +386,7 @@ private fun SettingsFlatDropdownRow(label: String, options: List<String>, select
                             index = index,
                             onSelectedIndexChange = {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                expanded = false
+                                OpenPopups.close(ref)
                                 onSelect(index)
                             },
                         )
@@ -395,8 +396,8 @@ private fun SettingsFlatDropdownRow(label: String, options: List<String>, select
         },
         onClick = {
             holdDown = true
-            expanded = !expanded
-            if (expanded) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            if (expanded) OpenPopups.close(ref) else OpenPopups.open(ref)
+            if (OpenPopups.current == ref) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         },
         role = Role.DropdownList,
         holdDownState = holdDown,
@@ -409,24 +410,25 @@ private fun SettingsFlatDropdownRow(label: String, options: List<String>, select
  */
 @Composable
 private fun SettingsGlassDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+    val ref = OpenPopupRef("settings", label)
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
-    // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
+    // Tọa độ hàng cập nhật ở MỌI lần layout: xoay màn hình làm hàng đổi chỗ thì popup đang mở tự neo lại theo vị trí mới (như GlassDropdownRow).
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
-    // Xoay màn hình khi menu đang mở: tọa độ rowBounds đã lưu lúc bấm sai chỗ, đóng luôn (bỏ cả lớp popup, không chờ hiệu ứng thu lại).
-    CloseOnLayoutChange(open = mounted.value) {
-        expanded = false
-        mounted.value = false
-    }
+    val expanded = OpenPopups.current == ref
     val haptic = LocalHapticFeedback.current
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
 
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { rowCoords = it },
+            .onGloballyPositioned { coords ->
+                rowCoords = coords
+                if (coords.isAttached) rowBounds = coords.boundsInWindow()
+                // Giao diện dựng lại sau xoay: popup đang mở trước đó gắn lại ngay tại vị trí mới của hàng.
+                if (OpenPopups.current == ref && !mounted.value) mounted.value = true
+            },
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         title = label,
         endActions = {
@@ -444,7 +446,7 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
         onClick = {
             rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
             mounted.value = true
-            expanded = true
+            OpenPopups.open(ref)
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         },
         role = Role.DropdownList,
@@ -469,7 +471,7 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
         Box(Modifier.fillMaxSize()) {
             GlassDropdownPopup(
                 show = expanded,
-                onDismissRequest = { expanded = false },
+                onDismissRequest = { OpenPopups.close(ref) },
                 anchorBounds = rowBounds,
                 backdrop = LocalGlassBackdrop.current,
                 anchor = anchor,
@@ -481,7 +483,7 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
                         selected = selectedIndex == index,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            expanded = false
+                            OpenPopups.close(ref)
                             onSelect(index)
                         },
                     )
