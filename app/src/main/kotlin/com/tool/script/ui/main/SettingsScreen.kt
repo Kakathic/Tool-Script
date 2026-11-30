@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -65,7 +65,6 @@ import com.tool.script.R
 import com.tool.script.ui.feedback.LogEntry
 import com.tool.script.ui.feedback.LogStatus
 import com.tool.script.ui.theme.isDarkSurface
-import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
@@ -100,6 +99,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val ScreenEdge = 12.dp
 private val UpdateButtonHeight = 34.dp
+
+/** Chiều rộng CỐ ĐỊNH của nút cập nhật ở mọi trạng thái: nhãn đổi (Kiểm tra, Đang kiểm tra…, phần trăm khi tải) thì nút không co giãn làm thẻ giới thiệu xếp lại. */
+private val UpdateButtonWidth = 112.dp
 private const val SETTINGS_PAGE_MILLIS = 320
 private const val SETTINGS_BODY_MILLIS = 200
 
@@ -242,7 +244,8 @@ private fun SettingsChangelogGroup(pending: UpdateState.Available?) {
 /**
  * Nút cập nhật nhỏ (viên thuốc) bên phải thẻ giới thiệu, đổi nhãn và việc bấm theo [UpdateController.state]: kiểm tra, có bản mới thì tải
  * và cài ngay trong app (đang tải thì nền nút chạy thanh tiến độ), tải xong thì bấm Cài đặt để mở lại trình cài đặt nếu lỡ đóng.
- * Hai kiểu (quy tắc dự án): thường (viên thuốc tự vẽ: nền đặc primary khi có việc để bấm, nền nhạt khi chỉ kiểm tra hoặc đã mới nhất) và kính (khi [LocalGlassEnabled]).
+ * Một kiểu duy nhất cho cả chế độ thường lẫn kính (viên thuốc tự vẽ): nền đặc primary khi có việc để bấm, nền nhạt khi chỉ kiểm tra hoặc đã mới nhất.
+ * Chiều rộng cố định ([UpdateButtonWidth]) nên nhãn đổi (kể cả phần trăm khi tải) không làm thẻ giới thiệu xếp lại.
  */
 @Composable
 private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = Modifier) {
@@ -266,16 +269,6 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
             else -> update.check()
         }
     }
-    // Giao diện kính: nút kính của miuix-glass (DialogButton), chính (primary) khi có việc để bấm, thường khi chỉ kiểm tra / đã mới nhất. Đang tải thì nhãn hiện phần trăm (không có thanh tiến độ).
-    if (LocalGlassEnabled.current) {
-        DialogButton(
-            text = label,
-            onClick = onClick,
-            modifier = modifier.widthIn(min = 84.dp).height(UpdateButtonHeight),
-            primary = solid,
-        )
-        return
-    }
     val primary = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val downloading = state as? UpdateState.Downloading
@@ -287,7 +280,7 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
     val textColor = if (solid || downloading != null) onPrimary else primary
     Box(
         modifier = modifier
-            .widthIn(min = 84.dp)
+            .width(UpdateButtonWidth)
             .height(UpdateButtonHeight)
             .clip(RoundedCornerShape(UpdateButtonHeight / 2))
             .background(background)
@@ -305,11 +298,12 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
         }
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = 6.dp),
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = textColor,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
