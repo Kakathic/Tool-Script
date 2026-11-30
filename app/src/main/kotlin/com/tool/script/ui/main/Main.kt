@@ -1,6 +1,5 @@
 package com.tool.script.ui.main
 
-import com.tool.script.ui.theme.horizontalSafeInsets
 import android.content.Context
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
@@ -58,6 +57,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -130,10 +130,6 @@ import com.tool.script.ui.feedback.rememberFeedbackHost
 import com.tool.script.ui.render.ConfirmRequest
 import com.tool.script.ui.render.ItemRenderer
 import com.tool.script.ui.render.LocalSelectHost
-import com.tool.script.ui.feedback.LogLandscapeDialog
-import com.tool.script.ui.render.InputFullScreenHost
-import com.tool.script.ui.render.InputHost
-import com.tool.script.ui.render.LocalInputHost
 import com.tool.script.ui.render.PageErrorCard
 import com.tool.script.ui.render.RenderEnv
 import com.tool.script.ui.render.FilePickerFullScreenHost
@@ -307,9 +303,10 @@ fun MainScreen(
     BackHandler(enabled = stack.isNotEmpty()) { closeTop(false) }
 
     // Cửa sổ tab trượt.
-    val visibleTabs = min(MAX_VISIBLE_TABS, pages.size)
+    // Chế độ dọc tối đa MAX_VISIBLE_TABS ô; màn hình rộng (chế độ ngang) tự tính theo chiều ngang (TabBarWidth.kt). Xoay màn hình đổi số ô thì tính lại cửa sổ.
+    val visibleTabs = autoVisibleTabs(pages.size)
     var windowStart by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(pagerState.currentPage, visibleTabs) {
         windowStart = nextWindowStart(pagerState.currentPage, windowStart, visibleTabs, pages.size)
     }
 
@@ -357,7 +354,6 @@ fun MainScreen(
     val selectHost = remember { SelectHost() }
     // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
     val filePickerHost = remember { FilePickerHost() }
-    val inputHost = remember { InputHost() }
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -366,7 +362,6 @@ fun MainScreen(
         LocalGlassBackdrop provides fullBackdrop,
         LocalSelectHost provides selectHost,
         LocalFilePickerHost provides filePickerHost,
-        LocalInputHost provides inputHost,
     ) {
         // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
         Scaffold { _ ->
@@ -439,7 +434,7 @@ fun MainScreen(
                                             },
                                         )
                                     },
-                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.horizontalSafeInsets().padding(horizontal = SnackbarHostSideInset)) },
+                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
                                     bottomBar = {
                                         if (pages.size >= 2 && !floatingBar) {
                                             NavigationBar(
@@ -544,7 +539,7 @@ fun MainScreen(
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else if (tabBarStyle == TabBarStyle.Ios) {
-                                                // Kiểu iOS tự chừa lề 24dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
+                                                // Kiểu iOS tự chừa lề 16dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
                                                 IosFloatingTabBar(
                                                     items = pages.map { it.ref },
                                                     visibleTabs = visibleTabs,
@@ -555,6 +550,8 @@ fun MainScreen(
                                                     isBlurActive = backdrop != null,
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
+                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 40dp = lề 16dp hai bên + đệm 4dp hai bên của viên thuốc iOS).
+                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 40.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else {
@@ -568,6 +565,8 @@ fun MainScreen(
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(horizontal = FloatingBarSideMargin)
+                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 24dp cho đệm hai bên của viên thuốc kính).
+                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 24.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             }
@@ -587,7 +586,6 @@ fun MainScreen(
                                                 backdrop = backdrop,
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .horizontalSafeInsets()
                                                     .padding(end = FabSideMargin, bottom = (if (floatingBar) floatingBarHeight else inner.calculateBottomPadding()) + FabBottomGap),
                                             )
                                             // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
@@ -613,7 +611,6 @@ fun MainScreen(
                 // Chọn toàn màn hình: cùng chỗ với log toàn màn hình (ngoài lớp bị menu làm mờ, trên trang và dialog sheet).
                 SelectFullScreenHost(selectHost)
                 FilePickerFullScreenHost(filePickerHost)
-                InputFullScreenHost(inputHost)
                 // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
                 lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
                     val compactFile = lastDialog.file.orEmpty()
@@ -664,13 +661,6 @@ fun MainScreen(
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onClearLogs = { feedback.clearFinishedLogs() },
-                )
-                // Xoay ngang: bảng log live mở rộng như dialog nhỏ gọn (LogDialog ở trang không vẽ khi ngang).
-                LogLandscapeDialog(
-                    entry = feedback.log,
-                    onDismiss = { feedback.log = null },
-                    onCancel = { feedback.log?.cancel() },
-                    onHide = { feedback.log?.let { feedback.hideLog(it) } },
                 )
                 // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
                 LogFullScreen(
@@ -741,7 +731,6 @@ internal fun AppTopBar(
             .barBlur(backdrop)
             .background(if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
-            .horizontalSafeInsets()
             .height(56.dp)
             .padding(start = if (hasLeading) 4.dp else 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -851,7 +840,6 @@ private fun SheetTopBar(title: String, onCancel: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .horizontalSafeInsets()
             .height(DIALOG_TOP_BAR_HEIGHT)
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -935,7 +923,7 @@ private fun SubPageScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.horizontalSafeInsets().padding(horizontal = SnackbarHostSideInset)) },
+        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
         bottomBar = { if (page.dialog && sheetFull) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
         containerColor = MiuixTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
     ) { inner ->
@@ -1007,7 +995,7 @@ private fun SubPageScreen(
                 state = sheetFabState,
                 visible = sheetFabVisible,
                 backdrop = backdrop,
-                modifier = Modifier.align(Alignment.BottomEnd).horizontalSafeInsets().padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
             )
             // Menu kính của nút nổi nằm sau nút để vẽ phía trên nó.
             PageFabHost(fab, pageEnv, sheetFabState, backdrop, onFabEntry)
@@ -1082,7 +1070,7 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
     // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
     FitDialog(show = show, onDismissRequest = onBack, title = page.title) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
-        CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null, LocalInputHost provides null) {
+        CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
         val contentScroll = rememberScrollState()
         Column(Modifier.fillMaxWidth()) {
             Column(
@@ -1119,7 +1107,6 @@ private fun DialogButtons(onCancel: () -> Unit, onConfirm: () -> Unit) {
             // imePadding đặt trước navigationBarsPadding: khi bàn phím hiện, imePadding đã tính cả phần thanh điều hướng nên không bị cộng đôi.
             .imePadding()
             .navigationBarsPadding()
-            .horizontalSafeInsets()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1182,7 +1169,7 @@ private fun PageList(
     val listState = if (scrolls != null) remember(file, scrolls) { scrolls.of(file) } else rememberLazyListState()
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().horizontalSafeInsets().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
+        modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListTopGap + topInset, bottom = 16.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

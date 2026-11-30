@@ -1,6 +1,5 @@
 package com.tool.script.ui.main
 
-import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.fadeIn
@@ -340,7 +339,6 @@ fun ToolbarFullScreen(
                             .then(if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier)
                             .verticalScroll(scrollState)
                             .navigationBarsPadding()
-                            .horizontalSafeInsets()
                             .padding(start = 16.dp, end = 16.dp, top = topInset + TopAppBarDefaults.CollapsedHeight + 8.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                         content = content,
@@ -373,8 +371,7 @@ fun ToolbarFullScreen(
                     .background(if (requests != null) base.copy(alpha = 0.6f) else base)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .horizontalSafeInsets(),
+                    .navigationBarsPadding(),
             ) {
                 Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 10.dp)) {
                     Text(

@@ -1,7 +1,5 @@
 package com.tool.script.ui.feedback
 
-import com.tool.script.ui.theme.isLandscape
-import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
@@ -111,7 +109,6 @@ import coil3.compose.AsyncImage
 import com.tool.script.config.Item
 import com.tool.script.config.ShellMode
 import com.tool.script.ui.main.BlurDialog
-import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
@@ -721,10 +718,8 @@ private val LogRed = Color(0xFFE5534B)
 fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
-    // Xoay ngang: bảng log do LogLandscapeDialog vẽ ở gốc Main (mở rộng hết chiều cao như dialog nhỏ gọn), ở đây không vẽ.
-    val landscape = isLandscape()
     BlurDialog(
-        show = entry != null && !entry.full && !landscape,
+        show = entry != null && !entry.full,
         title = null,
         // Đang chạy: chạm ra ngoài không đóng log (Miuix dùng chung một callback cho chạm ngoài và Back, nên Back cũng tạm không đóng);
         // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
@@ -739,33 +734,6 @@ fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onH
                     LogProgress(shown)
                 }
                 LogSelectableCard(shown, output, Modifier.height(logCardHeight()), full = false)
-                Spacer(Modifier.height(LogMargin))
-                LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
-            }
-        }
-    }
-}
-
-/**
- * Bảng log live khi xoay ngang: cùng nội dung với [LogDialog] nhưng vẽ bằng [FitDialog] như dialog nhỏ gọn, khung log giãn hết chiều cao khả dụng
- * (trên / dưới chỉ trừ thanh hệ thống) thay cho khung cố định của BlurDialog vốn bị cắt ở màn hình thấp. Vẫn không phải log toàn màn hình.
- * Đặt ở gốc Main (FitDialog vẽ tại chỗ, cần cả vùng màn hình), cạnh [LogFullScreen]. Đang chạy thì chạm ra ngoài / Back không đóng, giống [LogDialog].
- */
-@Composable
-fun LogLandscapeDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
-    var last by remember { mutableStateOf(entry) }
-    if (entry != null) last = entry
-    FitDialog(
-        show = entry != null && !entry.full && isLandscape(),
-        onDismissRequest = { if (last?.running != true) onDismiss() },
-    ) {
-        last?.let { shown ->
-            Column(Modifier.fillMaxWidth()) {
-                LogHeader(shown, onHide)
-                Box(Modifier.fillMaxWidth().height(LogMargin), contentAlignment = Alignment.Center) {
-                    LogProgress(shown)
-                }
-                LogSelectableCard(shown, shown.output, Modifier.weight(1f), full = false)
                 Spacer(Modifier.height(LogMargin))
                 LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
             }
@@ -806,8 +774,7 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
                 .background(if (requests != null) base.copy(alpha = 0.6f) else base)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .horizontalSafeInsets(),
+                .navigationBarsPadding(),
         ) {
             Column(
                 modifier = Modifier
@@ -1249,7 +1216,7 @@ class BannerEntry(
 @Composable
 fun BannerOverlay(feedback: FeedbackHost, modifier: Modifier = Modifier, backdrop: LayerBackdrop? = null) {
     if (feedback.banners.isEmpty()) return
-    Column(modifier.fillMaxWidth().statusBarsPadding().horizontalSafeInsets().padding(top = 4.dp)) {
+    Column(modifier.fillMaxWidth().statusBarsPadding().padding(top = 4.dp)) {
         for (entry in feedback.banners.toList()) {
             key(entry.id) { BannerEntryView(entry, feedback, backdrop) }
         }

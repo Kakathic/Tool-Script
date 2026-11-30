@@ -1,7 +1,5 @@
 package com.tool.script.ui.main
 
-import com.tool.script.ui.theme.DismissOnResize
-import com.tool.script.ui.theme.horizontalSafeInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -182,7 +180,6 @@ private fun SettingsMainPage(
                 .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                 .then(if (listBelowBar) Modifier.padding(top = inner.calculateTopPadding()) else Modifier)
                 .verticalScroll(scroll)
-                .horizontalSafeInsets()
                 .padding(
                     top = (if (listBelowBar) 0.dp else inner.calculateTopPadding()) + 8.dp,
                     start = ScreenEdge,
@@ -358,7 +355,6 @@ internal fun SettingsDropdownRow(label: String, options: List<String>, selectedI
 private fun SettingsFlatDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var holdDown by remember { mutableStateOf(false) }
-    DismissOnResize { expanded = false }
     val haptic = LocalHapticFeedback.current
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
     BasicComponent(
@@ -414,7 +410,6 @@ private fun SettingsFlatDropdownRow(label: String, options: List<String>, select
 @Composable
 private fun SettingsGlassDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    DismissOnResize { expanded = false }
     val mounted = remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.

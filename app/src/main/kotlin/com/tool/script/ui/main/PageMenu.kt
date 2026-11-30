@@ -1,6 +1,5 @@
 package com.tool.script.ui.main
 
-import com.tool.script.ui.theme.DismissOnResize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -138,7 +137,6 @@ internal fun BoxScope.GlassEntryMenu(
     onEntry: (FabEntry) -> Unit,
 ) {
     val defaultLock = stringResource(R.string.lock_default_msg)
-    DismissOnResize { state.open = false }
     val items = shown.map { entry ->
         val rowReadonly = isReadonly(entry.cond, env)
         val rowLock = if (rowReadonly) null else lockMessage(entry.cond, env)?.ifBlank { defaultLock }

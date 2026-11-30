@@ -245,8 +245,13 @@ fun IosFloatingTabBar(
         label = "iosTabWindowSlide",
     )
 
-    var tabWidthPx by remember { mutableFloatStateOf(0f) }
     var totalWidthPx by remember { mutableFloatStateOf(0f) }
+    // Bề rộng một ô tab = (bề rộng viên thuốc - đệm 4dp hai bên) / số ô. Tính từ totalWidthPx và slots ngay khi đọc, không gán trong onSizeChanged:
+    // onSizeChanged chỉ chạy khi kích thước đổi nên đổi số ô mà bề rộng giữ nguyên sẽ để lại giá trị cũ, viên chọn lệch khỏi tab.
+    val sidePaddingPx = with(density) { 8.dp.toPx() }
+    val tabWidthPx by remember(slots, sidePaddingPx) {
+        computedStateOf { ((totalWidthPx - sidePaddingPx) / slots).coerceAtLeast(0f) }
+    }
 
     val offsetAnimation = remember { Animatable(0f) }
     val rubberBandPx = with(density) { 4.dp.toPx() }
@@ -339,9 +344,9 @@ fun IosFloatingTabBar(
             position = { layerSize, _ ->
                 Offset(
                     x = if (isLtr) {
-                        (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
+                        (dampedDrag.value - slide + 0.5f) * tabWidthPx + panelOffset
                     } else {
-                        layerSize.width - (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
+                        layerSize.width - (dampedDrag.value - slide + 0.5f) * tabWidthPx + panelOffset
                     },
                     y = layerSize.height / 2f,
                 )
@@ -455,8 +460,6 @@ fun IosFloatingTabBar(
                         .selectableGroup()
                         .onSizeChanged { coords ->
                             totalWidthPx = coords.width.toFloat()
-                            val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
-                            tabWidthPx = (contentWidthPx / slots).coerceAtLeast(0f)
                         }
                         .graphicsLayer { translationX = panelOffset }
                         .dropShadow(
