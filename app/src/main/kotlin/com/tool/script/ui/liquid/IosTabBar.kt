@@ -124,6 +124,16 @@ import com.tool.script.util.Util
 @Composable
 private fun isInDarkTheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
 
+/** Lề trái / phải của thanh tab iOS (cùng lề với kiểu Gốc và kiểu Kính). */
+private val IosSideMargin = 16.dp
+
+/**
+ * Độ khúc xạ của thấu kính viên thuốc (cả hai lớp lens của viên thuốc). Thấu kính lấy mẫu nền lệch ra ngoài mép viên thuốc tới ngần ấy dp;
+ * lề ngoài nhỏ hơn mức này thì mẫu rơi ra ngoài lớp backdrop (ngoài màn hình) và viền bên trái / phải bị vẽ sai (lệch, lẹm) khi có nội dung
+ * phía sau thanh. Bản gốc của Miuix dùng 24dp với lề 24dp; lề 16dp nên giới hạn ở 16dp.
+ */
+private val IosPillRefraction = minOf(24.dp, IosSideMargin)
+
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
 
 private val iosIndicatorSpecular: EdgeStroke = EdgeStroke(
@@ -453,7 +463,7 @@ fun IosFloatingTabBar(
                     WindowInsets.displayCutout.union(WindowInsets.navigationBars)
                         .only(WindowInsetsSides.Horizontal),
                 )
-                .padding(bottom = floatingMargin, start = 16.dp, end = 16.dp)
+                .padding(bottom = floatingMargin, start = IosSideMargin, end = IosSideMargin)
                 .fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -488,8 +498,8 @@ fun IosFloatingTabBar(
                                             4.dp.toPx(),
                                         )
                                         lens(
-                                            refractionHeight = 24.dp.toPx(),
-                                            refractionAmount = 24.dp.toPx(),
+                                            refractionHeight = IosPillRefraction.toPx(),
+                                            refractionAmount = IosPillRefraction.toPx(),
                                         )
                                     },
                                     // Drawn at draw time, like the highlight it replaces: the
@@ -547,8 +557,8 @@ fun IosFloatingTabBar(
                                     vibrancy()
                                     blur(4.dp.toPx(), 4.dp.toPx())
                                     lens(
-                                        refractionHeight = 24.dp.toPx(),
-                                        refractionAmount = 24.dp.toPx(),
+                                        refractionHeight = IosPillRefraction.toPx(),
+                                        refractionAmount = IosPillRefraction.toPx(),
                                     )
                                 },
                                 onDrawSurface = { drawRect(containerColor) },
