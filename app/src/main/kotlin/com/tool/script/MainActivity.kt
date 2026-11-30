@@ -2,7 +2,6 @@ package com.tool.script
 
 import com.tool.script.R
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -63,34 +62,9 @@ class MainActivity : ComponentActivity() {
         readLogId(intent)?.let { openLogId = it }
     }
 
-    /**
-     * Activity khai báo configChanges nên xoay màn hình không dựng lại Activity: các lớp backdrop (đồ họa ghi nội dung để làm kính) vẫn giữ số đo của hướng cũ.
-     * Đổi hướng / kích thước thì tăng epoch để dựng lại chúng, như khi app quay lại từ nền (xem LocalBackdropEpoch).
-     */
-    // Hướng và kích thước lần trước: lúc onConfigurationChanged chạy, resources.configuration đã là cấu hình mới nên không so với nó được.
-    private var lastOrientation = -1
-    private var lastWidthDp = -1
-    private var lastHeightDp = -1
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        val sizeChanged = lastOrientation != newConfig.orientation ||
-            lastWidthDp != newConfig.screenWidthDp ||
-            lastHeightDp != newConfig.screenHeightDp
-        lastOrientation = newConfig.orientation
-        lastWidthDp = newConfig.screenWidthDp
-        lastHeightDp = newConfig.screenHeightDp
-        if (sizeChanged) backdropEpoch++
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        resources.configuration.let {
-            lastOrientation = it.orientation
-            lastWidthDp = it.screenWidthDp
-            lastHeightDp = it.screenHeightDp
-        }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             private var stopped = false
             override fun onStop(owner: LifecycleOwner) {

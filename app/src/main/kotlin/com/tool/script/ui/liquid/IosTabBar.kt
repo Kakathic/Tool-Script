@@ -445,7 +445,7 @@ fun IosFloatingTabBar(
                     WindowInsets.displayCutout.union(WindowInsets.navigationBars)
                         .only(WindowInsetsSides.Horizontal),
                 )
-                .padding(bottom = floatingMargin, start = 16.dp, end = 16.dp)
+                .padding(bottom = floatingMargin, start = 24.dp, end = 24.dp)
                 .fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
         ) {

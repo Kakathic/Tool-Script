@@ -57,7 +57,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -303,10 +302,9 @@ fun MainScreen(
     BackHandler(enabled = stack.isNotEmpty()) { closeTop(false) }
 
     // Cửa sổ tab trượt.
-    // Chế độ dọc tối đa MAX_VISIBLE_TABS ô; màn hình rộng (chế độ ngang) tự tính theo chiều ngang (TabBarWidth.kt). Xoay màn hình đổi số ô thì tính lại cửa sổ.
-    val visibleTabs = autoVisibleTabs(pages.size)
+    val visibleTabs = min(MAX_VISIBLE_TABS, pages.size)
     var windowStart by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(pagerState.currentPage, visibleTabs) {
+    LaunchedEffect(pagerState.currentPage) {
         windowStart = nextWindowStart(pagerState.currentPage, windowStart, visibleTabs, pages.size)
     }
 
@@ -539,7 +537,7 @@ fun MainScreen(
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else if (tabBarStyle == TabBarStyle.Ios) {
-                                                // Kiểu iOS tự chừa lề 16dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
+                                                // Kiểu iOS tự chừa lề 24dp hai bên và lề đáy theo thanh điều hướng hệ thống (xem IosTabBar.kt).
                                                 IosFloatingTabBar(
                                                     items = pages.map { it.ref },
                                                     visibleTabs = visibleTabs,
@@ -550,8 +548,6 @@ fun MainScreen(
                                                     isBlurActive = backdrop != null,
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
-                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 40dp = lề 16dp hai bên + đệm 4dp hai bên của viên thuốc iOS).
-                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 40.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else {
@@ -565,8 +561,6 @@ fun MainScreen(
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(horizontal = FloatingBarSideMargin)
-                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 24dp cho đệm hai bên của viên thuốc kính).
-                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 24.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             }
