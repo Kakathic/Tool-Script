@@ -3,6 +3,8 @@ package com.tool.script.ui.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,9 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -59,6 +65,8 @@ import com.tool.script.R
 import com.tool.script.ui.feedback.LogEntry
 import com.tool.script.ui.feedback.LogStatus
 import com.tool.script.ui.theme.isDarkSurface
+import com.tool.script.ui.theme.DialogButton
+import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
 import com.tool.script.util.ChangelogEntry
@@ -67,6 +75,7 @@ import com.tool.script.util.UpdateState
 import com.tool.script.util.Util
 import com.tool.script.util.openUrl
 import com.tool.script.util.pending
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownImpl
@@ -74,7 +83,13 @@ import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Cài đặt là một trang (không phải dialog full màn hình): vào bằng cách trượt từ phải như trang con, thanh trên có nút quay lại và tiêu đề sát trái,
@@ -87,6 +102,12 @@ private val ScreenEdge = 12.dp
 private val UpdateButtonHeight = 34.dp
 private const val SETTINGS_PAGE_MILLIS = 320
 private const val SETTINGS_BODY_MILLIS = 200
+
+/** Bo góc menu dropdown kính (thư viện mặc định 24dp, giữ 16dp như menu phẳng, cùng DropdownItem trong Render.kt). */
+private val GlassDropdownCorner = 16.dp
+
+/** Thời gian chờ hiệu ứng đóng của menu kính chạy xong trước khi gỡ popup. */
+private const val GlassDropdownExitMillis = 450L
 
 /**
  * Khung Cài đặt. [content] là các nhóm ([SettingsGroup]) hiện dưới thẻ giới thiệu khi KHÔNG có bản cập nhật; có bản cập nhật thì [content]
@@ -221,7 +242,7 @@ private fun SettingsChangelogGroup(pending: UpdateState.Available?) {
 /**
  * Nút cập nhật nhỏ (viên thuốc) bên phải thẻ giới thiệu, đổi nhãn và việc bấm theo [UpdateController.state]: kiểm tra, có bản mới thì tải
  * và cài ngay trong app (đang tải thì nền nút chạy thanh tiến độ), tải xong thì bấm Cài đặt để mở lại trình cài đặt nếu lỡ đóng.
- * Nền đặc (primary) khi có việc để bấm (tải / cài / thử lại), nền nhạt khi chỉ kiểm tra hoặc đã mới nhất.
+ * Hai kiểu (quy tắc dự án): thường (viên thuốc tự vẽ: nền đặc primary khi có việc để bấm, nền nhạt khi chỉ kiểm tra hoặc đã mới nhất) và kính (khi [LocalGlassEnabled]).
  */
 @Composable
 private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = Modifier) {
@@ -236,10 +257,28 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
         is UpdateState.Downloaded -> stringResource(R.string.update_install)
         is UpdateState.DownloadFailed -> stringResource(R.string.update_btn_retry)
     }
+    val solid = state is UpdateState.Available || state is UpdateState.Downloaded || state is UpdateState.DownloadFailed || state == UpdateState.Failed
+    val onClick = {
+        when (state) {
+            UpdateState.Checking, is UpdateState.Downloading -> Unit
+            is UpdateState.Available, is UpdateState.DownloadFailed -> update.download()
+            is UpdateState.Downloaded -> update.install()
+            else -> update.check()
+        }
+    }
+    // Giao diện kính: nút kính của miuix-glass (DialogButton), chính (primary) khi có việc để bấm, thường khi chỉ kiểm tra / đã mới nhất. Đang tải thì nhãn hiện phần trăm (không có thanh tiến độ).
+    if (LocalGlassEnabled.current) {
+        DialogButton(
+            text = label,
+            onClick = onClick,
+            modifier = modifier.widthIn(min = 84.dp).height(UpdateButtonHeight),
+            primary = solid,
+        )
+        return
+    }
     val primary = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val downloading = state as? UpdateState.Downloading
-    val solid = state is UpdateState.Available || state is UpdateState.Downloaded || state is UpdateState.DownloadFailed || state == UpdateState.Failed
     val background = when {
         downloading != null -> primary.copy(alpha = 0.45f)
         solid -> primary
@@ -252,14 +291,7 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
             .height(UpdateButtonHeight)
             .clip(RoundedCornerShape(UpdateButtonHeight / 2))
             .background(background)
-            .clickable {
-                when (state) {
-                    UpdateState.Checking, is UpdateState.Downloading -> Unit
-                    is UpdateState.Available, is UpdateState.DownloadFailed -> update.download()
-                    is UpdateState.Downloaded -> update.install()
-                    else -> update.check()
-                }
-            },
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (downloading != null) {
@@ -283,11 +315,18 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
 }
 
 /**
- * Dòng chọn một dạng dropdown trong [SettingsCard]: nhãn bên trái, giá trị đang chọn + mũi tên bên phải; bấm để mở menu thả xuống
- * (OverlayListPopup + DropdownImpl của Miuix, cùng cách dựng với DropdownItem trong Render.kt), mục đang chọn có nền chọn và dấu tích.
+ * Dòng chọn một dạng dropdown trong [SettingsCard]: nhãn bên trái, giá trị đang chọn + mũi tên bên phải; bấm để mở menu thả xuống.
+ * Hai kiểu (quy tắc dự án): thường ([SettingsFlatDropdownRow], OverlayListPopup + DropdownImpl của Miuix, cùng cách dựng với DropdownItem trong Render.kt)
+ * và kính ([SettingsGlassDropdownRow], khi [LocalGlassEnabled]). Mục đang chọn có nền chọn và dấu tích ở cả hai.
  */
 @Composable
 internal fun SettingsDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    if (LocalGlassEnabled.current) SettingsGlassDropdownRow(label, options, selectedIndex, onSelect)
+    else SettingsFlatDropdownRow(label, options, selectedIndex, onSelect)
+}
+
+@Composable
+private fun SettingsFlatDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var holdDown by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -336,6 +375,86 @@ internal fun SettingsDropdownRow(label: String, options: List<String>, selectedI
         role = Role.DropdownList,
         holdDownState = holdDown,
     )
+}
+
+/**
+ * Bản kính của [SettingsDropdownRow]: dựng bằng [GlassDropdownPopup] như GlassDropdownRow trong Render.kt, popup vẽ ở lớp popup của Scaffold gốc,
+ * neo theo giá trị đang chọn. Trang Cài đặt không cấp backdrop ([LocalGlassBackdrop] = null) nên nền menu là kính phẳng.
+ */
+@Composable
+private fun SettingsGlassDropdownRow(label: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val mounted = remember { mutableStateOf(false) }
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    val anchor = rememberGlassPopupAnchor()
+    val haptic = LocalHapticFeedback.current
+    val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+
+    BasicComponent(
+        modifier = Modifier
+            .glassPopupAnchorRow(anchor)
+            .onGloballyPositioned { rowBounds = it.boundsInWindow() },
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        title = label,
+        endActions = {
+            Row(modifier = Modifier.glassPopupAnchorValue(anchor), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = options.getOrNull(selectedIndex).orEmpty(),
+                    modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
+                    color = actionColor,
+                    style = MiuixTheme.textStyles.body2,
+                    textAlign = TextAlign.End,
+                )
+                DropdownArrowEndAction(actionColor = actionColor)
+            }
+        },
+        onClick = {
+            mounted.value = true
+            expanded = true
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        },
+        role = Role.DropdownList,
+        holdDownState = mounted.value,
+    )
+
+    LaunchedEffect(expanded) {
+        if (!expanded && mounted.value) {
+            delay(GlassDropdownExitMillis)
+            if (!expanded) mounted.value = false
+        }
+    }
+    if (!mounted.value) return
+
+    PopupLayout(
+        visible = mounted,
+        enableWindowDim = false,
+        enableBackHandler = false,
+        enterTransition = EnterTransition.None,
+        exitTransition = ExitTransition.None,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
+                show = expanded,
+                onDismissRequest = { expanded = false },
+                anchorBounds = rowBounds,
+                backdrop = LocalGlassBackdrop.current,
+                anchor = anchor,
+                cornerRadius = GlassDropdownCorner,
+            ) {
+                options.forEachIndexed { index, text ->
+                    GlassPopupItem(
+                        text = text,
+                        selected = selectedIndex == index,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            expanded = false
+                            onSelect(index)
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** Một mục nhật ký thay đổi: tiêu đề (phiên bản · ngày) đậm, các thay đổi bên dưới mỗi dòng một dấu chấm đầu dòng. */

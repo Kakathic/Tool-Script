@@ -89,8 +89,8 @@ private fun RowScope.GlassButtonLabel(text: String, color: androidx.compose.ui.g
     Text(text = text, color = color, style = MiuixTheme.textStyles.button)
 }
 
-/** Bo góc mọi ô nhập chữ ([AppTextField]); 16dp bằng mặc định của Miuix và bằng bo góc dialog. */
-val TextFieldCornerRadius = 16.dp
+/** Bo góc mọi ô nhập chữ ([AppTextField]). */
+val TextFieldCornerRadius = 14.dp
 
 /**
  * Khi ô nhập nhiều dòng đang cuộn bên trong (nội dung dài hơn số dòng tối đa), phần cuộn dư ra ở mép trên / dưới không chuyển sang cuộn trang
