@@ -48,8 +48,8 @@ enum class ThemeMode(val key: String, @StringRes val labelRes: Int, val monet: B
 
 /**
  * Kiểu thanh tab ở đáy màn hình chính, chỉ áp dụng khi bật giao diện kính:
- * - Original: thanh tab thường dính đáy (như khi tắt giao diện kính).
- * - Glass: viên thuốc kính nổi (GlassNavigationBar của Miuix), mặc định.
+ * - Original: viên thuốc nổi kiểu gốc của Miuix (FloatingNavigationBar): chỉ có icon, không có tiêu đề.
+ * - Glass: viên thuốc kính nổi có icon và tiêu đề (GlassNavigationBar của Miuix), mặc định.
  * - Ios: viên thuốc kính nổi kiểu iOS (thấu kính liquid glass, viên chọn kéo được, phóng to khi chạm).
  */
 enum class TabBarStyle(val key: String, @StringRes val labelRes: Int) {
