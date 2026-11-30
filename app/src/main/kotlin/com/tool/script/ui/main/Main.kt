@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -548,6 +549,8 @@ fun MainScreen(
                                                     isBlurActive = backdrop != null,
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
+                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 40dp = lề 16dp hai bên + đệm 4dp hai bên của viên thuốc iOS).
+                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 40.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             } else {
@@ -561,6 +564,8 @@ fun MainScreen(
                                                     modifier = Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(horizontal = FloatingBarSideMargin)
+                                                        // Màn hình rộng: mỗi ô tối đa 88dp (cộng 24dp cho đệm hai bên của viên thuốc kính).
+                                                        .widthIn(max = wideTabBarMaxWidth(visibleTabs, 24.dp))
                                                         .onSizeChanged { floatingBarHeight = with(density) { it.height.toDp() } },
                                                 )
                                             }

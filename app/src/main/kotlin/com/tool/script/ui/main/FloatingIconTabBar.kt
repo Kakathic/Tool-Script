@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,7 +91,11 @@ fun FloatingIconTabBar(
             .edgeStroke(shape = shape, stroke = stroke)
     } else {
         Modifier
-    }).fillMaxWidth()
+    })
+        // Màn hình rộng (chế độ ngang): mỗi ô tối đa WideTabSlotMaxWidth, viên thuốc thu về giữa (cộng 24dp = đệm trái / phải của FloatingNavigationBar).
+        // widthIn phải đứng TRƯỚC fillMaxWidth: đứng sau thì ràng buộc đã chặt (min = max) nên không thu lại được.
+        .widthIn(max = wideTabBarMaxWidth(slots, FloatingNavigationBarDefaults.HorizontalPadding * 2))
+        .fillMaxWidth()
 
     // FloatingNavigationBar áp `modifier` của nó vào chính viên thuốc (không phải vỏ ngoài), nên modifier của người gọi nằm ở Box bọc ngoài.
     Box(modifier.padding(horizontal = FloatingIconTabBarSideMargin)) {
