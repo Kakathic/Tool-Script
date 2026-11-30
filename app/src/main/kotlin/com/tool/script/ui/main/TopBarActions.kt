@@ -93,7 +93,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import coil3.compose.AsyncImage
 import com.tool.script.ui.theme.CompactRipple
-import com.tool.script.ui.theme.TabBarStyle
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.util.Util
 import androidx.compose.foundation.layout.WindowInsets
@@ -423,8 +422,6 @@ fun SettingsDialog(
     onBlurChange: (Boolean) -> Unit,
     glass: Boolean,
     onGlassChange: (Boolean) -> Unit,
-    tabBarStyle: TabBarStyle,
-    onTabBarStyleChange: (TabBarStyle) -> Unit,
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
     onClearLogs: () -> Unit,
@@ -467,16 +464,6 @@ fun SettingsDialog(
                 SettingsToggleRow(SettingToggle(stringResource(R.string.option_blur), blur, onBlurChange))
                 SettingsRowDivider()
                 SettingsToggleRow(SettingToggle(stringResource(R.string.option_glass), glass, onGlassChange))
-                // Kiểu thanh tab chỉ có nghĩa khi bật giao diện kính (tắt thì luôn là thanh tab thường).
-                if (glass) {
-                    SettingsRowDivider()
-                    SettingsDropdownRow(
-                        label = stringResource(R.string.option_tab_style),
-                        options = TabBarStyle.entries.map { stringResource(it.labelRes) },
-                        selectedIndex = TabBarStyle.entries.indexOf(tabBarStyle),
-                        onSelect = { index -> onTabBarStyleChange(TabBarStyle.entries[index]) },
-                    )
-                }
             }
             SettingsRowDivider()
             SettingsToggleRow(SettingToggle(stringResource(R.string.option_haptic), haptic, onHapticChange))

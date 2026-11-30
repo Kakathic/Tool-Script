@@ -37,7 +37,6 @@ import com.tool.script.crash.CrashActivity
 import com.tool.script.ui.feedback.LogCenter
 import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.MainScreen
-import com.tool.script.ui.theme.TabBarStyle
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.ui.theme.ThemePrefs
 import com.tool.script.ui.theme.ToolScriptTheme
@@ -123,7 +122,6 @@ class MainActivity : ComponentActivity() {
             var hapticEnabled by remember { mutableStateOf(ThemePrefs.loadHaptic(context)) }
             var blurEnabled by remember { mutableStateOf(ThemePrefs.loadBlur(context)) }
             var glassEnabled by remember { mutableStateOf(ThemePrefs.loadGlass(context)) }
-            var tabBarStyle by remember { mutableStateOf(ThemePrefs.loadTabBarStyle(context)) }
             val dark = isDarkTheme(themeMode)
             // Thanh trạng thái / thanh điều hướng đổi màu icon theo chủ đề app (có thể khác chủ đề hệ thống).
             DisposableEffect(dark) {
@@ -155,11 +153,6 @@ class MainActivity : ComponentActivity() {
                         onGlassChange = {
                             glassEnabled = it
                             ThemePrefs.saveGlass(context, it)
-                        },
-                        tabBarStyle = tabBarStyle,
-                        onTabBarStyleChange = {
-                            tabBarStyle = it
-                            ThemePrefs.saveTabBarStyle(context, it)
                         },
                         onThemeChange = {
                             themeMode = it
@@ -195,8 +188,6 @@ private fun AppRoot(
     onBlurChange: (Boolean) -> Unit,
     glassEnabled: Boolean,
     onGlassChange: (Boolean) -> Unit,
-    tabBarStyle: TabBarStyle,
-    onTabBarStyleChange: (TabBarStyle) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
@@ -259,8 +250,6 @@ private fun AppRoot(
                 onBlurChange = onBlurChange,
                 glassEnabled = glassEnabled,
                 onGlassChange = onGlassChange,
-                tabBarStyle = tabBarStyle,
-                onTabBarStyleChange = onTabBarStyleChange,
                 language = language,
                 onLanguageChange = onLanguageChange,
                 onShowDetails = { title, text -> CrashActivity.launch(context, title, text, fatal = false) },
