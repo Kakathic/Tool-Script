@@ -852,6 +852,8 @@ private fun SubPageScreen(
     val imeBottom = if (fullSheet) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
     // Trang con thường: tiêu đề lớn thu nhỏ khi cuộn (mỗi trang một trạng thái riêng).
     val titleScroll = MiuixScrollBehavior()
+    // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
+    val menuState = rememberPageMenuState()
     Scaffold(
         topBar = {
             Box(topBarModifier) {
@@ -866,7 +868,7 @@ private fun SubPageScreen(
                         actions = {
                             // Menu ba chấm `[menu]` của trang con (không có ở tab và dialog).
                             page.menu?.let { menu ->
-                                PageMenuButton(menu, pageEnv) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
+                                PageMenuButton(menu, pageEnv, menuState) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
                             }
                         },
                     )
@@ -944,6 +946,12 @@ private fun SubPageScreen(
                 backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = sheetBottomInset + FabBottomGap),
             )
+        }
+        // Menu ba chấm: trình chọn tệp và menu kính (phóng ra từ nút ba chấm). Đặt sau nút nổi để nằm trên cùng, vẫn ngoài lớp backdrop.
+        if (!page.dialog) {
+            page.menu?.let { menu ->
+                PageMenuHost(menu, pageEnv, menuState, backdrop) { entry -> runFabEntry(entry, menu, page.items, page.file, pageEnv, scrolls, fabScope) }
+            }
         }
         }
     }

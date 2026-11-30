@@ -236,6 +236,7 @@ Cú pháp, các type của mục (`refresh`, `top`, `button`, `file`, `folder`),
 - Mục khai báo bằng `[[menu.item]]`.
 - `[menu]` không có `icon`: nút luôn là ba chấm (khóa này bị báo khóa lạ).
 - Luôn mở danh sách khi bấm, kể cả chỉ còn một mục đang hiện.
+- Giao diện kính: nút ba chấm là viên kính, bấm thì menu kính phóng ra từ chính nút và thu lại tại chỗ (Miuix `GlassIconDropdownMenu`, một cấp, không có menu con). Giao diện thường: popup Miuix neo theo nút.
 - `id` của mục `file` / `folder` dùng chung phạm vi với item và `[[fab.item]]` cùng trang (trùng id thì bỏ mục và báo cảnh báo).
 
 ```toml
