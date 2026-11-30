@@ -303,9 +303,10 @@ fun MainScreen(
     BackHandler(enabled = stack.isNotEmpty()) { closeTop(false) }
 
     // Cửa sổ tab trượt.
-    val visibleTabs = min(MAX_VISIBLE_TABS, pages.size)
+    // Chế độ dọc tối đa MAX_VISIBLE_TABS ô; màn hình rộng (chế độ ngang) tự tính theo chiều ngang (TabBarWidth.kt). Xoay màn hình đổi số ô thì tính lại cửa sổ.
+    val visibleTabs = autoVisibleTabs(pages.size)
     var windowStart by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(pagerState.currentPage, visibleTabs) {
         windowStart = nextWindowStart(pagerState.currentPage, windowStart, visibleTabs, pages.size)
     }
 
