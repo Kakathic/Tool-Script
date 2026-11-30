@@ -1,7 +1,6 @@
 <resources>
     <color name="window_bg">#FFFFFFFF</color>
-    <!-- Icon launcher: một bộ màu cố định cho cả hai chế độ (không có bản values-night). -->
-    <color name="ic_launcher_bg">#A6BFDF</color>
+    <color name="ic_launcher_bg">#ffc5dbf8</color>
     <color name="ic_launcher_window">#FF1B2A4A</color>
     <color name="ic_launcher_prompt">#FF3482FF</color>
     <color name="ic_launcher_cursor">#FFFFFFFF</color>
