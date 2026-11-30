@@ -415,6 +415,11 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
     // Chỉ giữ tọa độ của hàng; vị trí trong cửa sổ đọc LÚC BẤM. onGloballyPositioned không chạy lại khi hàng bị dịch bằng hiệu ứng vẽ (dialog full màn trượt lên, trang Cài đặt trượt vào) nên vị trí lưu sẵn sẽ lệch.
     var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val anchor = rememberGlassPopupAnchor()
+    // Xoay màn hình khi menu đang mở: tọa độ rowBounds đã lưu lúc bấm sai chỗ, đóng luôn (bỏ cả lớp popup, không chờ hiệu ứng thu lại).
+    CloseOnLayoutChange(open = mounted.value) {
+        expanded = false
+        mounted.value = false
+    }
     val haptic = LocalHapticFeedback.current
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
 
