@@ -240,7 +240,7 @@ fun MainScreen(
         }
     }
 
-    // Ngăn xếp trang con (khóa = đường dẫn file); rỗng thì đang ở màn hình chính.
+    // Ngăn xếp trang con (khóa = [pageKey] của link đã mở: file với trang thường, file + dấu vân tay lệnh với dialog); rỗng thì đang ở màn hình chính.
     var stack by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var pendingTab by remember { mutableStateOf<Int?>(null) }
     // Giá trị biến của dialog lúc mở, để khôi phục khi bấm Hủy.
@@ -267,12 +267,12 @@ fun MainScreen(
                 val index = pages.indexOfFirst { it.ref.id == id }
                 if (index >= 0) {
                     pendingTab = index
-                    stack.forEach { scrollStates.forget(it) }
+                    stack.forEach { key -> scrollStates.forget(config.entries[key]?.file ?: key) }
                     stack = emptyList()
                 }
             },
             openPage = { file ->
-                val target = config.subPages[file]
+                val target = config.entries[file]
                 if (target != null && stack.lastOrNull() != file) {
                     if (target.dialog) {
                         val ids = variableIds(target.items)
@@ -301,7 +301,7 @@ fun MainScreen(
 
     // Đóng trang trên cùng. Dialog: Xác nhận thì chạy lệnh của link với các biến đã chọn, Hủy thì khôi phục biến.
     val closeTop: (Boolean) -> Unit = { confirmed ->
-        val top = stack.lastOrNull()?.let { config.subPages[it] }
+        val top = stack.lastOrNull()?.let { config.entries[it] }
         if (top != null && top.dialog) {
             val action = top.action
             if (confirmed) {
@@ -310,7 +310,7 @@ fun MainScreen(
                 dialogSnapshot.forEach { (name, value) -> result.store[name] = value }
             }
         }
-        stack.lastOrNull()?.let { scrollStates.forget(it) }
+        stack.lastOrNull()?.let { key -> scrollStates.forget(config.entries[key]?.file ?: key) }
         stack = stack.dropLast(1)
     }
 
@@ -350,11 +350,11 @@ fun MainScreen(
 
     // Dialog luôn nằm trên cùng ngăn xếp và là lớp phủ riêng (xem FullDialogLayer / CompactDialog): trang bên dưới giữ nguyên, không chạy chuyển trang.
     // Chế độ (nhỏ gọn hay full màn hình) chốt một lần lúc mở theo số mục hiển thị, giữ nguyên tới khi đóng xong.
-    val dialogFile = stack.lastOrNull()?.takeIf { config.subPages[it]?.dialog == true }
+    val dialogFile = stack.lastOrNull()?.takeIf { config.entries[it]?.dialog == true }
     val lastDialog = remember { LastDialog() }
     if (dialogFile != null) {
         if (!lastDialog.open || lastDialog.file != dialogFile) {
-            lastDialog.compact = config.subPages[dialogFile]?.let { dialogItemCount(it.items, env) < DIALOG_FULL_MIN_ITEMS } == true
+            lastDialog.compact = config.entries[dialogFile]?.let { dialogItemCount(it.items, env) < DIALOG_FULL_MIN_ITEMS } == true
         }
         lastDialog.file = dialogFile
         lastDialog.open = true
@@ -424,7 +424,7 @@ fun MainScreen(
                             },
                             label = "subPage",
                         ) { file ->
-                            val subPage = file?.let { config.subPages[it] }
+                            val subPage = file?.let { config.entries[it] }
                             if (subPage != null) {
                                 SubPageScreen(subPage, env, feedback, onBack = { closeIfTop(file.orEmpty(), false) }, onConfirm = { closeIfTop(file.orEmpty(), true) }, blur = blurEnabled)
                             } else {
@@ -615,7 +615,7 @@ fun MainScreen(
                         }
                         // Dialog full màn hình: nền mờ + màn hình trượt từ dưới lên (giữ trang cuối trong lúc chạy hiệu ứng đóng).
                         AnimatedVisibility(visible = dialogFile != null && !lastDialog.compact, enter = EnterTransition.None, exit = ExitTransition.None) {
-                            val sheetPage = lastDialog.file?.let { config.subPages[it] }
+                            val sheetPage = lastDialog.file?.let { config.entries[it] }
                             if (sheetPage != null) {
                                 val sheetFile = lastDialog.file.orEmpty()
                                 FullDialogLayer(sheetPage, env, feedback, onBack = { closeIfTop(sheetFile, false) }, onConfirm = { closeIfTop(sheetFile, true) }, backdrop = pageBackdrop)
@@ -630,7 +630,7 @@ fun MainScreen(
                 SelectFullScreenHost(selectHost)
                 FilePickerFullScreenHost(filePickerHost)
                 // Dialog nhỏ gọn giữa màn hình: vẽ ở lớp popup của Scaffold gốc, nằm trên nền mờ.
-                lastDialog.file?.let { config.subPages[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
+                lastDialog.file?.let { config.entries[it] }?.takeIf { lastDialog.compact }?.let { compactPage ->
                     val compactFile = lastDialog.file.orEmpty()
                     CompactDialog(
                         show = dialogFile != null,
@@ -1058,7 +1058,7 @@ private fun SubPageScreen(
     }
 }
 
-/** Nhớ file dialog cuối cùng đã mở, để còn nội dung hiển thị trong lúc chạy hiệu ứng đóng (lúc đó stack đã bỏ dialog). */
+/** Nhớ khóa dialog cuối cùng đã mở, để còn nội dung hiển thị trong lúc chạy hiệu ứng đóng (lúc đó stack đã bỏ dialog). */
 private class LastDialog {
     var file: String? = null
     var open = false

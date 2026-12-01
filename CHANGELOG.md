@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Sửa link dialog: nhiều link cùng trỏ một file dialog nhưng khác `script` / `shell` (ví dụ một link `live`, một link `banner`) không còn bị link đầu tiên đè; nút Xác nhận chạy đúng lệnh và kiểu hiển thị của link đã bấm.
 - Dialog full màn hình: thanh trên (tiêu đề + nút X) chỉ ẩn khi xoay ngang và đang hiện bàn phím; xoay dọc thì không ẩn nữa.
 - Dialog nhỏ giữa màn hình: khi xoay ngang và hiện bàn phím thì ẩn tiêu đề (cùng lúc với hai nút Hủy / Xác nhận); xoay dọc giữ nguyên tiêu đề.
 - Trình chọn (select / applist toàn màn hình): khi bật bàn phím để tìm, hàng tiêu đề + mô tả chỉ còn ẩn ở màn hình ngang; màn hình dọc vẫn hiện tiêu đề và mô tả. Hai nút Hủy / Xác nhận và dải mờ đáy vẫn ẩn khi có bàn phím như cũ.

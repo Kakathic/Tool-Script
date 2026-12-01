@@ -190,10 +190,23 @@ data class SubPage(
     val menu: Fab? = null,
 )
 
+/**
+ * Khóa trang con của link `page` (null nếu không có `page`). Trang thường: khóa là đường dẫn file.
+ * Dialog: thêm dấu vân tay của `script` / `shell` / `timeout` / `confirm`, để hai link cùng trỏ một file dialog nhưng khác lệnh
+ * không đè nhau. Không dùng `title` vì `title-sh` có thể đổi tiêu đề lúc vẽ. Chỉ gồm chuỗi và ổn định giữa các lần chạy (không dùng hashCode của enum) nên lưu được trong `rememberSaveable`.
+ */
+fun Item.pageKey(): String? {
+    val file = page ?: return null
+    if (!dialog) return file
+    return file + "\u0001" + listOf(script, shell.name, timeoutSec, confirm).hashCode().toString(16)
+}
+
 data class LoadedConfig(
     val app: AppInfo,
     val pages: List<LoadedPage>,
     val subPages: Map<String, SubPage>,
+    /** Trang con theo khóa của link mở nó ([pageKey]): dialog có khóa riêng cho từng link nên mỗi link chạy đúng `script` / `shell` của mình. */
+    val entries: Map<String, SubPage>,
     /** Cảnh báo của `main.toml` (không thuộc trang nào). Cảnh báo của từng trang nằm trong [LoadedPage.warnings] / [SubPage.warnings]. */
     val appWarnings: List<String>,
 )
@@ -865,11 +878,13 @@ object ConfigRepository {
                 LoadedPage(ref, emptyList(), error = AppText.get(R.string.cfg_file_read_failed, ref.file, e.message.orEmpty()))
             }
         }
-        val subPages = loadSubPages(context, pages, byFile)
+        val entries = LinkedHashMap<String, SubPage>()
+        val subPages = loadSubPages(context, pages, byFile, entries)
         return LoadedConfig(
             app = app,
             pages = pages.map { it.copy(warnings = byFile[it.ref.file].orEmpty().toList()) },
             subPages = subPages.mapValues { (file, sub) -> sub.copy(warnings = byFile[file].orEmpty().toList()) },
+            entries = entries.mapValues { (_, sub) -> sub.copy(warnings = byFile[sub.file].orEmpty().toList()) },
             appWarnings = appWarnings,
         )
     }
@@ -882,6 +897,7 @@ object ConfigRepository {
         context: Context,
         tabs: List<LoadedPage>,
         byFile: MutableMap<String, MutableList<String>>,
+        entries: MutableMap<String, SubPage>,
     ): Map<String, SubPage> {
         val tabIds = tabs.map { it.ref.id }.toSet()
         val result = LinkedHashMap<String, SubPage>()
@@ -895,10 +911,16 @@ object ConfigRepository {
                 if (tab != null) {
                     if (tab !in tabIds) byFile.warningsOf(owner).add(AppText.get(R.string.cfg_link_tab_missing, owner, link.title, tab))
                 } else if (page != null) {
+                    val key = link.pageKey() ?: continue
+                    if (key in entries) continue
                     val existing = result[page]
                     if (existing != null) {
+                        // File đã nạp: link này dùng chung nội dung nhưng giữ link riêng làm `action` (và tiêu đề nếu cùng style).
                         if (existing.dialog != link.dialog) {
                             byFile.warningsOf(owner).add(AppText.get(R.string.cfg_link_style_mismatch, owner, link.title, page))
+                            entries[key] = existing.copy(action = link)
+                        } else {
+                            entries[key] = existing.copy(title = link.title, action = link)
                         }
                         continue
                     }
@@ -918,6 +940,7 @@ object ConfigRepository {
                         SubPage(page, link.title, emptyList(), error = AppText.get(R.string.cfg_file_read_failed, page, e.message.orEmpty()), dialog = link.dialog, action = link)
                     }
                     result[page] = sub
+                    entries[key] = sub
                     queue += page to sub.items
                 }
             }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.tool.script.config.Item
 import com.tool.script.config.SelectOption
+import com.tool.script.config.pageKey
 import coil3.compose.AsyncImage
 import com.tool.script.util.InstalledApps
 import com.tool.script.config.ItemType
@@ -1390,7 +1391,7 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
             },
             onClick = withTapHaptic {
                 val tab = item.tab
-                val page = item.page
+                val page = item.pageKey()
                 if (tab != null) env.openTab(tab) else if (page != null) env.openPage(page)
             },
         )
