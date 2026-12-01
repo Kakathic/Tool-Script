@@ -13,7 +13,7 @@ import java.io.IOException
  * - `assets/bin/...`, `assets/lib/<abi>/...` -> `$HOME/bin/...`, `$HOME/lib/<abi>/...` (`$HOME` = `no_backup/home`, xem [Util.homeDir]).
  * Chạy lúc khởi động, trước `init.sh` (xem Boot). Không chép các mục trong [EXCLUDED] và các thư mục ABI khác [Util.abi].
  *
- * - Tệp trong thư mục `bin` được `chmod 755` (script / lệnh dùng chung, `$HOME/bin` = `$BIN_DIR` nằm trong `PATH`, xem env.sh).
+ * - Tệp trong Assets được `chmod 700`; riêng tệp dưới `bin` và `lib` được `chmod 777`.
  * - `lib/<abi>/libbusybox.so`... chỉ chép ABI đang chạy của app ([Util.abi]); việc cài thành lệnh do `init.sh` làm.
  * - Không ghi tệp đánh dấu: tệp đã chép mang `lastModified` = thời điểm cập nhật app; trùng thì bỏ qua, lệch hoặc mất thì chép lại.
  * - Ghi ra tệp tạm rồi đổi tên để không dính lỗi "text file busy" khi tệp cũ đang chạy.
@@ -28,7 +28,8 @@ object AssetInstaller {
         "scripts/env.sh", // có key @KEY@: EnvFile thay key rồi tự ghi ra no_backup/scripts/env.sh
     )
 
-    private const val MODE_755 = 493 // 0755 (hệ bát phân)
+    private const val MODE_700 = 448 // 0700 (hệ bát phân)
+    private const val MODE_777 = 511 // 0777 (hệ bát phân)
 
     /** [copied] = số tệp vừa chép, [total] = số tệp cần có, [failed] = lỗi kèm lý do. */
     class Result(val copied: Int, val total: Int, val failed: List<String>)
@@ -43,13 +44,16 @@ object AssetInstaller {
         val failed = mutableListOf<String>()
         for (path in sources) {
             val dest = destination(context, path)
-            if (stamp != 0L && dest.isFile && dest.lastModified() / 1000 == stamp / 1000) continue
+            if (stamp != 0L && dest.isFile && dest.lastModified() / 1000 == stamp / 1000) {
+                chmod(path, dest)
+                continue
+            }
             try {
                 val dir = dest.parentFile ?: continue
                 dir.mkdirs()
                 val tmp = File(dir, ".${dest.name}.tmp")
                 assets.open(path).use { input -> tmp.outputStream().use { input.copyTo(it) } }
-                if (path.startsWith("bin/")) Os.chmod(tmp.absolutePath, MODE_755)
+                chmod(path, tmp)
                 if (stamp != 0L) tmp.setLastModified(stamp)
                 if (!tmp.renameTo(dest)) {
                     tmp.delete()
@@ -63,7 +67,10 @@ object AssetInstaller {
         return Result(copied, sources.size, failed)
     }
 
-    /** `scripts/...` nằm ở `no_backup/scripts` (cạnh home), các đường dẫn khác nằm trong `$HOME`. */
+    private fun chmod(path: String, file: File) {
+        Os.chmod(file.absolutePath, if (path.startsWith("bin/") || path.startsWith("lib/")) MODE_777 else MODE_700)
+    }
+
     private fun destination(context: Context, path: String): File =
         if (path.startsWith("scripts/")) File(Util.scriptsDir(context), path.removePrefix("scripts/"))
         else File(Util.homeDir(context), path)
