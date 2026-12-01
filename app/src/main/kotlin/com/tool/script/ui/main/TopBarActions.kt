@@ -483,12 +483,13 @@ fun MenuDialog(
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
     onDeleteLog: (LogEntry) -> Unit,
+    edge: DrawerEdgeState? = null,
 ) {
     // Log đang chờ xác nhận xóa; giữ bản cuối để chữ trong popup không đổi trong lúc nó mờ dần.
     var pendingDelete by remember { mutableStateOf<LogEntry?>(null) }
     var lastDelete by remember { mutableStateOf<LogEntry?>(null) }
     pendingDelete?.let { lastDelete = it }
-    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION) {
+    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
             ScriptLogGroup(
@@ -593,7 +594,7 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
 }
 
 /** Chiều rộng ngăn menu so với chiều rộng màn hình (80%). */
-private const val MENU_WINDOW_FRACTION = 0.8f
+internal const val MENU_WINDOW_FRACTION = 0.8f
 
 private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
 

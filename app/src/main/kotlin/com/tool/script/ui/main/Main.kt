@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -369,6 +371,14 @@ fun MainScreen(
     val selectHost = remember { SelectHost() }
     // Trình chọn tệp / thư mục (type file, folder) cũng vẽ ở gốc để có nền mờ của trang.
     val filePickerHost = remember { FilePickerHost() }
+    // Vuốt từ mép trái mở menu theo ngón tay (chỉ ở màn hình chính, mọi tab). Dải bắt đầu sau vùng cử chỉ Quay lại của hệ thống để Quay lại luôn được ưu tiên.
+    val drawerEdge = remember { DrawerEdgeState() }
+    val openMenu = remember { { showMenu = true } }
+    val edgeDensity = LocalDensity.current
+    val gestureLeftPx = WindowInsets.systemGestures.getLeft(edgeDensity, LocalLayoutDirection.current).toFloat()
+    val menuWidthPx = with(edgeDensity) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * MENU_WINDOW_FRACTION
+    val edgeZoneWidthPx = with(edgeDensity) { 40.dp.toPx() }
+    val edgeSwipeEnabled = stack.isEmpty() && !showMenu && !showSettings && !showRestartMenu && feedback.log == null
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -380,7 +390,11 @@ fun MainScreen(
     ) {
         // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
         Scaffold { _ ->
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawerEdgeSwipe(drawerEdge, edgeSwipeEnabled, gestureLeftPx, gestureLeftPx + edgeZoneWidthPx, menuWidthPx, openMenu),
+            ) {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
                         AnimatedContent(
@@ -613,6 +627,7 @@ fun MainScreen(
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onDeleteLog = { feedback.deleteLog(it) },
+                    edge = drawerEdge,
                 )
                 // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
                 PowerScreen(
