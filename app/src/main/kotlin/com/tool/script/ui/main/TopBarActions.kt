@@ -464,8 +464,9 @@ fun SettingsDialog(
 }
 
 /**
- * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): cửa sổ chiếm 90% màn hình ([FitDialog] với windowFraction), chạm ra ngoài hoặc Back để đóng.
- * Bên trong là nhóm Nhật ký chạy lệnh: [SETTINGS_LOG_SHOWN] log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách.
+ * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 90% màn hình, cao hết màn hình ([SideDrawer]).
+ * Chạm vào vùng bên phải ngoài ngăn, hoặc Back để đóng.
+ * Bên trong là nhóm Nhật ký chạy lệnh: [SETTINGS_LOG_SHOWN] log mới nhất của phiên này, bấm để mở lại (dạng dialog nhỏ) và đóng menu; "Xóa log đã xong" dọn danh sách.
  * Chưa có log thì hiện dòng trống.
  */
 @Composable
@@ -476,12 +477,7 @@ fun MenuDialog(
     onOpenLog: (LogEntry) -> Unit,
     onClearLogs: () -> Unit,
 ) {
-    FitDialog(
-        show = show,
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.menu_title),
-        windowFraction = MENU_WINDOW_FRACTION,
-    ) {
+    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
             SettingsGroup(stringResource(R.string.menu_section_log)) {
@@ -490,7 +486,10 @@ fun MenuDialog(
                 } else {
                     logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
                         if (index > 0) SettingsRowDivider()
-                        SettingsLogItem(entry) { onOpenLog(entry) }
+                        SettingsLogItem(entry) {
+                            onDismiss()
+                            onOpenLog(entry)
+                        }
                     }
                     if (logs.any { !it.running }) {
                         SettingsRowDivider()
@@ -502,7 +501,7 @@ fun MenuDialog(
     }
 }
 
-/** Tỉ lệ cửa sổ menu so với vùng khả dụng của màn hình (90%). */
+/** Chiều rộng ngăn menu so với chiều rộng màn hình (90%). */
 private const val MENU_WINDOW_FRACTION = 0.9f
 
 private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)

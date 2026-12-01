@@ -58,6 +58,8 @@ fun BlurDialog(
     summary: String? = null,
     centered: Boolean = false,
     fullScreen: Boolean = false,
+    // Làm mờ nền toàn màn hình phía sau; mặc định chỉ dialog giữa màn hình ([centered]). Dialog nhỏ kiểu trượt từ dưới có thể bật tay (bảng log).
+    blur: Boolean = centered,
     // Cho phép dùng GlassDialog khi bật Giao diện kính. Mặc định chỉ dialog nhỏ; CompactDialog đặt fullScreen = true (để vẽ ở Scaffold gốc) nhưng vẫn là dialog nhỏ nên bật tay.
     glassStyle: Boolean = !fullScreen,
     content: @Composable () -> Unit,
@@ -67,7 +69,7 @@ fun BlurDialog(
     val content: @Composable () -> Unit = { CompositionLocalProvider(LocalTranslucentCards provides true) { rawContent() } }
     val allRequests = LocalBlurRequests.current
     // Chỉ dialog giữa màn hình ([centered]) làm mờ nền toàn màn hình; dialog nhỏ kiểu trượt từ dưới chỉ dùng lớp tối (dim) của Miuix.
-    val requests = allRequests.takeIf { centered }
+    val requests = allRequests.takeIf { blur }
     // Giao diện kính: dialog nhỏ là GlassDialog của Miuix (nền kính tự làm mờ phần phía sau chính nó). Phần nền cả trang phía sau cũng đăng ký [DialogBlurScrim]
     // để được làm mờ thay cho lớp tối nhẹ mặc định của GlassDialog (tắt bằng enableWindowDim bên dưới khi có blur).
     // Dialog full màn hình giữ bản cũ (nội dung tự vẽ, xem SubPageScreen / SheetGlassAlpha).

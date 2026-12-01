@@ -401,13 +401,13 @@ class FeedbackHost(private val context: Context) {
      */
     val history = mutableStateListOf<LogEntry>()
 
-    /** Mở log [entry] toàn màn hình (từ danh sách trong Cài đặt): log đang ẩn chạy nền thì lấy lại, log đang xem khác còn chạy thì ẩn đi. */
+    /** Mở lại log [entry] từ danh sách Nhật ký trong menu, ưu tiên dạng dialog nhỏ (bảng log thường, không blur nền; bấm Toàn màn hình thì mới có blur): log đang ẩn chạy nền thì lấy lại, log đang xem khác còn chạy thì ẩn đi. */
     fun openLog(entry: LogEntry) {
         if (!showHiddenLog(entry.id)) {
             log?.takeIf { it !== entry && it.running }?.let { LogCenter.hide(it) }
             log = entry
         }
-        entry.full = true
+        entry.full = false
     }
 
     /** Bỏ các log đã xong khỏi danh sách (log đang chạy giữ lại). */
