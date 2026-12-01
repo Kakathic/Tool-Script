@@ -43,7 +43,7 @@ import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
@@ -87,7 +87,7 @@ internal fun fabTitle(entry: FabEntry, env: RenderEnv): String {
  * Điều kiện của `[fab]` áp cho cả nút: `readonly` thì nút mờ và không bấm được, `lock` thì bấm hiện snackbar lý do.
  * Điều kiện của từng `[[fab.item]]`: `readonly` thì dòng mờ và không chọn được, `lock` thì chọn hiện lý do. Với một mục duy nhất, điều kiện của mục áp lên nút.
  * Icon nút: `icon` của `[fab]`, không có thì icon theo loại (một mục) hoặc icon menu (nhiều mục).
- * Có 2 kiểu: thường (nền màu chính, có bóng) và kính (khi [LocalGlassEnabled]: viên tròn kính Miuix làm mờ nội dung phía sau qua [backdrop], icon màu chữ; không có backdrop thì nền kính phẳng).
+ * Có 2 kiểu: thường (nền màu chính, có bóng) và kính (khi [LocalGlassEnabled]: viên tròn kính Miuix làm mờ nội dung phía sau qua [backdrop], icon màu onPrimary; không có backdrop thì nền màu chính phẳng).
  * [visible] = false thì nút mờ dần, thu nhỏ và trượt xuống nhẹ rồi không nhận chạm (dùng khi danh sách cuộn chạm đáy); menu đang mở thì nút luôn hiện.
  */
 @Composable
@@ -139,8 +139,8 @@ fun PageFab(
 
     Box(modifier) {
         if (glass) {
-            // Kính: viên kính Miuix gắn điểm neo; nhiều mục thì menu kính ([PageFabHost]) phóng ra từ chính nút này rồi thu lại tại chỗ.
-            GlassIconButton(
+            // Kính: viên kính Miuix phủ màu chính (GlassFloatingActionButton, cùng màu xanh với nút thường) gắn điểm neo; nhiều mục thì menu kính ([PageFabHost]) phóng ra từ chính nút này rồi thu lại tại chỗ.
+            GlassFloatingActionButton(
                 onClick = onFabClick,
                 modifier = Modifier
                     .glassPopupAnchor(state.anchor, FabSize / 2, floating = true)
@@ -158,7 +158,7 @@ fun PageFab(
                     model = Util.iconModel(icon),
                     contentDescription = description,
                     modifier = Modifier.size(24.dp).glassPopupAnchorContent(state.anchor),
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
                 )
             }
         } else {
