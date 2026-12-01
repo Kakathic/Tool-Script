@@ -1,5 +1,6 @@
 package com.tool.script.ui.render
 
+import androidx.compose.ui.res.painterResource
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
@@ -103,9 +104,6 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import com.tool.script.ui.main.BlurDialog
 import com.tool.script.ui.main.LocalGlassBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -1385,7 +1383,7 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
             enabled = enabled,
             endActions = {
                 Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                    painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )

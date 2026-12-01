@@ -27,7 +27,6 @@ compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 
 # Miuix
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
-miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }  # thay cho miuix-icons cũ: MiuixIcons.Symbol.*
 miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }  # giao diện kính (Giao diện kính trong Cài đặt), chỉ hiệu ứng trên Android 13+
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }  # làm mờ nền thanh trên / thanh tab, chỉ chạy Android 13+
 
