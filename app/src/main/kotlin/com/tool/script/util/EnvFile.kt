@@ -16,6 +16,7 @@ class PreparedEnv(val file: File, val unknownKeys: List<String>)
  */
 object EnvFile {
 
+    const val ASSET = "scripts/env.sh"
     private const val MODE_700 = 448 // 0700 (hệ bát phân)
 
     private val KEY = Regex("@([A-Z][A-Z0-9_]*)@")
