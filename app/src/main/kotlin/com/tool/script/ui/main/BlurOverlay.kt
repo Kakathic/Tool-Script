@@ -30,6 +30,9 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 /** Bán kính bo góc chung cho mọi dialog (BlurDialog, FitDialog): cố định, không theo độ bo góc màn hình máy như mặc định của Miuix với dialog trượt từ đáy. */
 val AppDialogCornerRadius = 16.dp
 
+/** Lề ngoài của khung dialog (BlurDialog): rộng 16dp cách mép trái / phải, cao 12dp cách đáy (Miuix chỉ dùng chiều cao cho lề đáy). */
+val AppDialogOutsideMargin = DpSize(16.dp, 12.dp)
+
 /** Số lớp phủ đang yêu cầu làm mờ nền. */
 @Stable
 class BlurRequests {
@@ -91,7 +94,7 @@ fun BlurDialog(
             enableWindowDim = requests == null,
             backdrop = LocalGlassBackdrop.current,
             largeScreen = if (centered) true else null,
-            outsideMargin = DpSize(16.dp, 16.dp),
+            outsideMargin = AppDialogOutsideMargin,
             cornerRadius = AppDialogCornerRadius,
             content = content,
         )
@@ -105,7 +108,7 @@ fun BlurDialog(
         onDismissRequest = onDismissRequest,
         largeScreen = if (centered) true else null,
         renderInRootScaffold = fullScreen || allRequests != null,
-        outsideMargin = DpSize(16.dp, 16.dp),
+        outsideMargin = AppDialogOutsideMargin,
         cornerRadius = AppDialogCornerRadius,
         content = content,
     )

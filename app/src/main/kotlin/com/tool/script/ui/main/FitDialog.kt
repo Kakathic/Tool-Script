@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Dialog giữa màn hình tự vẽ cho dialog nhỏ gọn: bỏ giới hạn 2/3 chiều cao của OverlayDialog / GlassDialog (Miuix).
- * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (xoay dọc chừa lề 16dp quanh dialog; xoay ngang chỉ chừa lề 16dp hai bên, trên / dưới chỉ trừ thanh hệ thống) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
+ * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (xoay dọc chừa lề 16dp trên / trái / phải và 12dp đáy; xoay ngang chỉ chừa lề 16dp hai bên, trên / dưới chỉ trừ thanh hệ thống) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
  * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau ở cả hai kiểu (đăng ký qua [LocalBlurRequests] như [BlurDialog]); không có blur thì chỉ tự vẽ lớp tối.
  * Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  *
@@ -74,7 +74,10 @@ fun FitDialog(
     // Xoay ngang: không chừa lề trên / dưới, chỉ trừ thanh hệ thống (safeDrawing); xoay dọc giữ lề 16dp.
     val config = LocalConfiguration.current
     // Dạng cửa sổ: tỉ lệ đã tạo lề quanh khung nên không chừa thêm lề cố định.
-    val verticalMargin = if (windowFraction != null || config.screenWidthDp > config.screenHeightDp) 0.dp else 16.dp
+    val noVerticalMargin = windowFraction != null || config.screenWidthDp > config.screenHeightDp
+    val topMargin = if (noVerticalMargin) 0.dp else 16.dp
+    // Lề đáy khung dialog: 12dp (cùng [AppDialogOutsideMargin]).
+    val bottomMargin = if (noVerticalMargin) 0.dp else AppDialogOutsideMargin.height
     val horizontalMargin = if (windowFraction != null) 0.dp else 16.dp
 
     // Không có blur: tự vẽ lớp tối nhẹ như OverlayDialog.
@@ -94,7 +97,7 @@ fun FitDialog(
                 .fillMaxSize()
                 .pointerInput(Unit) { detectTapGestures(onTap = { onDismissRequest() }) }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = horizontalMargin, vertical = verticalMargin),
+                .padding(start = horizontalMargin, end = horizontalMargin, top = topMargin, bottom = bottomMargin),
             contentAlignment = Alignment.Center,
         ) {
             val backdrop = LocalGlassBackdrop.current

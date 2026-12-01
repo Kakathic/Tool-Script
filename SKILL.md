@@ -23,9 +23,11 @@ description: Quy tắc làm việc và quy ước giao diện cho dự án Andro
 - Hỗ trợ cả màn hình dọc và ngang
 
 ### Lề và khoảng cách
-- Lề ngang là 16dp tính từ mép ngăn. Tiêu đề, dòng log, vạch kẻ và tiêu đề nhóm đều dùng 16dp.
+
+- Lề ngang là 16dp tính từ mép ngăn, đáy là 12dp. Tiêu đề, dòng log, vạch kẻ và tiêu đề nhóm đều dùng 16dp.
 
 ### Hộp thoại (dialog)
+
 - Thẻ bên trong dialog trong suốt một phần, không đặc, ở cả dialog nhỏ và dialog toàn màn hình.
 - Vạch kẻ trong dialog dùng kiểu nhạt, khớp với thẻ trong suốt (`SettingsRowDivider`).
 - Dialog nhỏ giãn hết chiều cao khả dụng trước, rồi mới cuộn.
