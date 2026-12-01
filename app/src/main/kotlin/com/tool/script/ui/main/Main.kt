@@ -1142,9 +1142,9 @@ private fun DialogButtons(onCancel: () -> Unit, onConfirm: () -> Unit) {
             // imePadding đặt trước navigationBarsPadding: khi bàn phím hiện, imePadding đã tính cả phần thanh điều hướng nên không bị cộng đôi.
             .imePadding()
             .navigationBarsPadding()
-            // Lề đáy tự động: thanh hệ thống (ở trên) + AutoBottomGap, thẳng hàng với viên thuốc kính. Chiều cao thanh nút đổi theo nên Scaffold dồn danh sách,
+            // Lề đáy tự động theo kiểu Miuix (autoBottomGap, thẳng hàng với viên thuốc kính). Chiều cao thanh nút đổi theo nên Scaffold dồn danh sách,
             // dải mờ và nút nổi lên theo (inner.calculateBottomPadding()), không cần chỉnh thêm ở chỗ khác.
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = AutoBottomGap),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = autoBottomGap(rememberSystemBottomInset())),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DialogButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))

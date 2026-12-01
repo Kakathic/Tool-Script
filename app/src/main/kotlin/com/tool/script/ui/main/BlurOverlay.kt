@@ -3,8 +3,11 @@ package com.tool.script.ui.main
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +20,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.tool.script.ui.theme.LocalGlassEnabled
@@ -34,15 +39,30 @@ val AppDialogCornerRadius = 16.dp
 val AppDialogOutsideMargin = DpSize(16.dp, 12.dp)
 
 /**
- * Lề đáy tự động: khoảng cách cố định phía TRÊN thanh hệ thống ở đáy (thanh điều hướng / vùng cử chỉ / caption bar).
- * Phần thanh hệ thống do insets tự cộng (Miuix với dialog, windowInsets với [FitDialog] và thanh nút Hủy / Xác nhận, tính trực tiếp với viên thuốc kính),
- * nên tổng khoảng cách tới mép dưới màn hình = chiều cao thanh hệ thống + [AutoBottomGap], đổi theo máy (3 nút, vuốt cử chỉ, ẩn thanh) mà không bao giờ dính sát thanh.
+ * Lề đáy tự động theo kiểu Miuix (quy tắc của GlassNavigationBar): TỔNG khoảng cách từ mép dưới màn hình tới đáy phần tử nổi, theo chiều cao thanh hệ thống [systemBottom]
+ * (thanh điều hướng / vùng cử chỉ / caption bar): <= 16dp thì 20dp, >= 28dp thì bằng đúng thanh hệ thống, ở giữa thì 12dp + thanh.
  * Dùng chung cho viên thuốc kính ([FloatingGlassTabBar]), dialog nhỏ bật `autoBottomMargin` và thanh nút đáy của dialog toàn màn hình, để các đáy thẳng hàng nhau.
  */
-val AutoBottomGap = 16.dp
+fun autoBottomOffset(systemBottom: Dp): Dp = when {
+    systemBottom <= 16.dp -> 20.dp
+    systemBottom >= 28.dp -> systemBottom
+    else -> 12.dp + systemBottom
+}
 
-/** Như [AppDialogOutsideMargin] nhưng lề đáy là [AutoBottomGap] (dialog bật `autoBottomMargin`). */
-val AutoDialogOutsideMargin = DpSize(AppDialogOutsideMargin.width, AutoBottomGap)
+/**
+ * Phần lề cộng THÊM phía trên thanh hệ thống = [autoBottomOffset] trừ chính thanh hệ thống. Dùng cho chỗ mà insets đã tự cộng thanh hệ thống
+ * (Miuix với dialog, windowInsets với [FitDialog] và thanh nút Hủy / Xác nhận), nên chỉ cần thêm phần còn lại.
+ */
+fun autoBottomGap(systemBottom: Dp): Dp = autoBottomOffset(systemBottom) - systemBottom
+
+/** Chiều cao thanh hệ thống ở đáy (thanh điều hướng hoặc caption bar, lấy lớn hơn); không tính bàn phím. */
+@Composable
+fun rememberSystemBottomInset(): Dp {
+    val density = LocalDensity.current
+    val navBottom = WindowInsets.navigationBars.getBottom(density)
+    val captionBottom = WindowInsets.captionBar.getBottom(density)
+    return with(density) { maxOf(navBottom, captionBottom).toDp() }
+}
 
 /** Số lớp phủ đang yêu cầu làm mờ nền. */
 @Stable
@@ -76,11 +96,12 @@ fun BlurDialog(
     blur: Boolean = centered,
     // Cho phép dùng GlassDialog khi bật Giao diện kính. Mặc định chỉ dialog nhỏ; CompactDialog đặt fullScreen = true (để vẽ ở Scaffold gốc) nhưng vẫn là dialog nhỏ nên bật tay.
     glassStyle: Boolean = !fullScreen,
-    // true = lề đáy tự động ([AutoDialogOutsideMargin]: thanh hệ thống + 16dp, thẳng hàng với viên thuốc kính); mặc định giữ 12dp như cũ.
+    // true = lề đáy tự động theo kiểu Miuix ([autoBottomGap], thẳng hàng với viên thuốc kính); mặc định giữ 12dp như cũ.
     autoBottomMargin: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val outsideMargin = if (autoBottomMargin) AutoDialogOutsideMargin else AppDialogOutsideMargin
+    val systemBottom = rememberSystemBottomInset()
+    val outsideMargin = if (autoBottomMargin) DpSize(AppDialogOutsideMargin.width, autoBottomGap(systemBottom)) else AppDialogOutsideMargin
     val rawContent = content
     // Mọi thẻ item bên trong dialog dùng nền trong suốt (xem LocalTranslucentCards).
     val content: @Composable () -> Unit = { CompositionLocalProvider(LocalTranslucentCards provides true) { rawContent() } }

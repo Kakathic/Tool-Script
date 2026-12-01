@@ -221,8 +221,8 @@ fun FloatingGlassTabBar(
         remember(navigationBarBottom, animatedCaptionBarHeight) {
             {
                 val systemBottom = maxOf(navigationBarBottom, animatedCaptionBarHeight.value)
-                // Lề đáy tự động: thanh hệ thống + AutoBottomGap (bản gốc Miuix: <= 16dp thì 20dp, >= 28dp thì dính sát thanh hệ thống, giữa thì 12dp + thanh).
-                systemBottom + AutoBottomGap
+                // Lề đáy tự động theo kiểu Miuix (dùng chung với dialog, xem autoBottomOffset): <= 16dp thì 20dp, >= 28dp thì bằng thanh hệ thống, giữa thì 12dp + thanh.
+                autoBottomOffset(systemBottom)
             }
         }
     } else {
