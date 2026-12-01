@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -663,7 +664,7 @@ private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
 @Composable
 private fun MultiSelectItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     var draft by remember { mutableStateOf(emptySet<String>()) }
     val haptic = LocalHapticFeedback.current
     val current = env.store[id]
@@ -820,8 +821,8 @@ private fun AppListItem(item: Item, env: RenderEnv, modifier: Modifier, enabled:
     val id = item.id ?: return
     val context = LocalContext.current
     // showPicker: đã bấm hàng (đang chạy `options-sh` hoặc màn hình đang mở); opened: màn hình chọn đang hiện. Hàng bên ngoài không hiện chữ đang tải, chỉ trong màn hình chọn.
-    var showPicker by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
     val live = remember { LiveOptions() }
     val current = env.store[id]
     val currentSet = current.split(item.separator).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -920,7 +921,7 @@ private fun AppListItem(item: Item, env: RenderEnv, modifier: Modifier, enabled:
 @Composable
 private fun PathItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val current = env.store[id]
     ItemSurface(modifier, inGroup) {
         Column(Modifier.padding(CardInsideMargin)) {
@@ -983,7 +984,7 @@ private fun PathItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
 @Composable
 private fun SingleSelectItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
     val current = env.store[id]

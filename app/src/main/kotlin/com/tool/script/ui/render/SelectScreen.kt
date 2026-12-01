@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -181,9 +182,28 @@ internal fun SelectFullScreenSlot(
         val latestConfirm by rememberUpdatedState(onConfirm)
         DisposableEffect(show) {
             if (!show) return@DisposableEffect onDispose {}
-            val request = SelectRequest(title, options, multi, selected, { latestDismiss() }, { latestConfirm(it) }, desc, instant, live)
+            lateinit var request: SelectRequest
+            request = SelectRequest(
+                title,
+                options,
+                multi,
+                selected,
+                {
+                    if (host.request === request) host.request = null
+                    latestDismiss()
+                },
+                { chosen ->
+                    if (host.request === request) host.request = null
+                    latestConfirm(chosen)
+                },
+                desc,
+                instant,
+                live,
+            )
             host.request = request
-            onDispose { if (host.request === request) host.request = null }
+            // Không xóa request trong onDispose: khi xoay màn hình, HorizontalPager có thể tạm tháo item
+            // khỏi composition. Xóa ở callback đóng để màn hình chọn không bị rơi về trang thẻ.
+            onDispose { }
         }
     }
 }
@@ -241,8 +261,8 @@ internal fun SelectFullScreen(
     val allOptions = live?.options ?: options
     val loading = live?.loading == true
     val shimmer = if (loading) rememberShimmerBrush() else null
-    var draft by remember { mutableStateOf(selected) }
-    var query by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf(selected) }
+    var query by rememberSaveable { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
 
     val visible = remember(allOptions, query) {
