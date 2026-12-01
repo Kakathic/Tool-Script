@@ -38,12 +38,15 @@ import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Lề ngoài của tấm: cách mép trái, phải và đáy (khớp lề 16dp của dialog). */
-private val SheetMargin = 16.dp
+/** Lề ngoài của tấm: cách mép trái và phải 16dp (khớp lề dialog). */
+private val SheetSideMargin = 16.dp
+
+/** Lề ngoài của tấm: cách đáy (cộng thanh điều hướng) 12dp. */
+private val SheetBottomMargin = 12.dp
 
 /**
  * Tấm trượt từ ĐÁY màn hình lên (bảng log live thu nhỏ ở màn hình DỌC; màn hình ngang dùng [FitDialog] giữa màn hình).
- * Nổi sát đáy: cách mép trái / phải / đáy 16dp (đáy cộng thêm thanh điều hướng), bo cả 4 góc, cao [heightFraction] chiều cao màn hình;
+ * Nổi sát đáy: cách mép trái / phải 16dp và cách đáy 12dp (đáy cộng thêm thanh điều hướng), bo cả 4 góc, cao [heightFraction] chiều cao màn hình;
  * nội dung có lề trong 16dp (khớp log toàn màn hình). Mở thì trượt từ dưới lên, đóng thì trượt xuống.
  * Nền phía sau chỉ phủ lớp tối (không làm mờ). Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  * Khung có chiều cao cố định nên [content] nên dùng weight(1f) cho vùng cuộn.
@@ -106,7 +109,7 @@ fun BottomSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(heightFraction)
                     .navigationBarsPadding()
-                    .padding(start = SheetMargin, end = SheetMargin, bottom = SheetMargin),
+                    .padding(start = SheetSideMargin, end = SheetSideMargin, bottom = SheetBottomMargin),
             ) {
                 Column(
                     modifier = Modifier

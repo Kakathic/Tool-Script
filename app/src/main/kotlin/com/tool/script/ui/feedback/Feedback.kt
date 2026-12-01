@@ -705,7 +705,7 @@ private val LogRed = Color(0xFFE5534B)
 
 // Bảng log thường (shell = "live", hoặc Thu nhỏ từ toàn màn hình). Bố cục y hệt toàn màn hình: hàng tiêu đề có icon Toàn màn hình và icon menu,
 // nhãn trạng thái + thanh tiến trình (chỉ khi đang chạy hoặc lỗi), khung log chọn / sao chép được, hàng nút Chia sẻ và Hủy / Thoát.
-// Xoay DỌC: tấm trượt từ ĐÁY màn hình lên (BottomSheet, nổi cách mép 16dp, cao 60% màn hình).
+// Xoay DỌC: tấm trượt từ ĐÁY màn hình lên (BottomSheet, nổi cách mép trái / phải 16dp, cách đáy 12dp, cao 60% màn hình).
 // Xoay NGANG: dialog giữa màn hình như dialog nhỏ gọn (FitDialog), khung log giãn hết chiều cao khả dụng.
 @Composable
 fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
