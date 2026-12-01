@@ -975,8 +975,8 @@ private fun LogSelectableCard(entry: LogEntry, output: String, modifier: Modifie
     } else if (glassSmall) {
         GlassCardDefaults.colors()
     } else {
-        // Bảng log nhỏ: thẻ trong suốt, không có khung đục riêng (chế độ màu động pha màu thẻ khác nền dialog nên hiện khung).
-        CardDefaults.defaultColors(color = Color.Transparent)
+        // Bảng log nhỏ (thường): nền mờ nhẹ từ màu chữ, nổi lên vừa phải trên nền dialog, không đục.
+        CardDefaults.defaultColors(color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f))
     }
     Card(
         modifier = modifier.fillMaxWidth(),
