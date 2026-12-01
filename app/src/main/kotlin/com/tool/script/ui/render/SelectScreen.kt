@@ -303,13 +303,13 @@ internal fun SelectFullScreen(
     val buttonBottomGap = autoBottomGap(rememberSystemBottomInset())
     val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN + buttonBottomGap + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    // Bàn phím đang mở (ô tìm được chạm): ẩn hai nút Hủy / Xác nhận và dải mờ đáy để danh sách có thêm chỗ; đóng bàn phím thì hiện lại.
+    // Bàn phím chỉ ẩn hai nút Hủy / Xác nhận khi màn hình đang xoay ngang; ở màn hình dọc, hai nút vẫn hiển thị.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // Hàng tiêu đề + mô tả chỉ ẩn khi xoay ngang (màn hình thấp); xoay dọc thì luôn hiện dù bàn phím đang mở.
     val config = LocalConfiguration.current
     val hideTitleRow = imeOpen && config.screenWidthDp > config.screenHeightDp
+    val hideBottomControls = hideTitleRow
     // Hai nút ẩn thì danh sách không cần đệm cuối cho nút.
-    val listBottomPad = if (imeOpen) 0.dp else buttonBandHeight
+    val listBottomPad = if (hideBottomControls) 0.dp else buttonBandHeight
 
     val listState = rememberLazyListState()
 
@@ -522,8 +522,8 @@ internal fun SelectFullScreen(
                         }
                     }
                 }
-                if (!imeOpen) BottomFadeBand(height = buttonBandHeight + SCREEN_MARGIN, modifier = Modifier.align(Alignment.BottomCenter))
-                if (!imeOpen) Row(
+                if (!hideBottomControls) BottomFadeBand(height = buttonBandHeight + SCREEN_MARGIN, modifier = Modifier.align(Alignment.BottomCenter))
+                if (!hideBottomControls) Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
