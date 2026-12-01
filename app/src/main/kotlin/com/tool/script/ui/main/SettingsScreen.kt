@@ -421,7 +421,11 @@ private fun SettingsGlassDropdownRow(label: String, options: List<String>, selec
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { rowCoords = it },
+            .onGloballyPositioned { coords ->
+                rowCoords = coords
+                // Menu đang mở: theo vị trí hàng liên tục như Miuix (trackBounds) nên xoay màn hình / đổi kích thước vẫn đúng neo, không cần đóng menu.
+                if (mounted.value && coords.isAttached) rowBounds = coords.boundsInWindow()
+            },
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         title = label,
         endActions = {

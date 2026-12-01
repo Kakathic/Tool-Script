@@ -1164,7 +1164,11 @@ private fun GlassDropdownRow(item: Item, current: String, enabled: Boolean, back
     BasicComponent(
         modifier = Modifier
             .glassPopupAnchorRow(anchor)
-            .onGloballyPositioned { rowCoords = it },
+            .onGloballyPositioned { coords ->
+                rowCoords = coords
+                // Menu đang mở: theo vị trí hàng liên tục như Miuix (trackBounds) nên xoay màn hình / đổi kích thước vẫn đúng neo, không cần đóng menu.
+                if (mounted.value && coords.isAttached) rowBounds = coords.boundsInWindow()
+            },
         insideMargin = CardInsideMargin,
         title = item.title,
         summary = item.desc,
