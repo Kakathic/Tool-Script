@@ -87,6 +87,8 @@ import coil3.compose.AsyncImage
 import com.tool.script.R
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.autoBottomGap
+import com.tool.script.ui.main.rememberSystemBottomInset
 import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.BottomFadeBand
 import com.tool.script.ui.theme.DialogButton
@@ -323,7 +325,9 @@ internal fun FilePicker(
     val canConfirm = selected.isNotEmpty() || folder
 
     // Chiều cao vùng hai nút ở đáy (nút + lề trên dưới + thanh điều hướng): dải mờ phủ bằng đúng vùng này, danh sách chừa đệm cuối bằng nó để dòng cuối cuộn lên được trên nút.
-    val buttonBandHeight = PICKER_CONTROL_HEIGHT + PICKER_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Lề đáy hai nút theo lề đáy tự động (autoBottomGap, thẳng hàng với viên thuốc kính và dialog), lề trên vẫn là PICKER_MARGIN.
+    val buttonBottomGap = autoBottomGap(rememberSystemBottomInset())
+    val buttonBandHeight = PICKER_CONTROL_HEIGHT + PICKER_MARGIN + buttonBottomGap + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listBottomPadding = buttonBandHeight
     // Dialog là cửa sổ riêng nên phím Back vào thẳng cửa sổ này (gọi onDismissRequest), BackHandler của Activity không nhận được.
     // Back lùi từng cấp lên thư mục cha; tới thư mục `start` (hoặc "/") thì Back đóng màn hình chọn.
@@ -559,7 +563,7 @@ internal fun FilePicker(
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(PICKER_MARGIN),
+                .padding(start = PICKER_MARGIN, end = PICKER_MARGIN, top = PICKER_MARGIN, bottom = buttonBottomGap),
             horizontalArrangement = Arrangement.spacedBy(PICKER_MARGIN),
         ) {
             DialogButton(text = stringResource(R.string.action_cancel), onClick = { close(onDismiss) }, modifier = Modifier.weight(1f).height(PICKER_CONTROL_HEIGHT))

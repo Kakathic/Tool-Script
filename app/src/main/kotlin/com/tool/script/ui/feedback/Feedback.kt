@@ -118,7 +118,9 @@ import top.yukonga.miuix.kmp.glass.glassSurface
 import com.tool.script.ui.main.BottomSheet
 import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.autoBottomGap
 import com.tool.script.ui.main.cardBlur
+import com.tool.script.ui.main.rememberSystemBottomInset
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import com.tool.script.executor.ExecResult
 import com.tool.script.util.AnsiTerminal
@@ -720,7 +722,7 @@ fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onH
     BottomSheet(show = visible && !landscape, onDismissRequest = dismissRequest) {
         last?.let { shown -> LogBody(shown, LogFullMargin, onCancel, onDismiss, onHide) }
     }
-    FitDialog(show = visible && landscape, onDismissRequest = dismissRequest, blur = false) {
+    FitDialog(show = visible && landscape, onDismissRequest = dismissRequest, blur = false, autoBottomMargin = true) {
         last?.let { shown -> LogBody(shown, LogDialogMargin, onCancel, onDismiss, onHide) }
     }
 }
@@ -777,7 +779,8 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(LogFullMargin),
+                    // Lề đáy tự động (autoBottomGap, thẳng hàng với viên thuốc kính và dialog); trái / phải / trên vẫn là LogFullMargin.
+                    .padding(start = LogFullMargin, end = LogFullMargin, top = LogFullMargin, bottom = autoBottomGap(rememberSystemBottomInset())),
             ) {
                 LogHeader(shown, onHide)
                 // Ô giữ chỗ cao đúng [LogFullMargin]: thanh tiến trình nằm giữa, ẩn đi thì khoảng cách tiêu đề - khung log vẫn là 16dp.

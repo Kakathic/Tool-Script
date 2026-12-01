@@ -72,6 +72,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tool.script.config.SelectOption
 import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.autoBottomGap
+import com.tool.script.ui.main.rememberSystemBottomInset
 import com.tool.script.util.InstalledApps
 import java.text.Normalizer
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -294,7 +296,9 @@ internal fun SelectFullScreen(
     }
 
     // Chiều cao vùng hai nút ở đáy (nút + lề trên dưới + thanh điều hướng): dải mờ phủ đúng vùng này, danh sách chừa đệm cuối bằng nó để dòng cuối cuộn lên được trên nút.
-    val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN * 2 + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Lề đáy hai nút theo lề đáy tự động (autoBottomGap, thẳng hàng với viên thuốc kính và dialog), lề trên vẫn là SCREEN_MARGIN.
+    val buttonBottomGap = autoBottomGap(rememberSystemBottomInset())
+    val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN + buttonBottomGap + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val listState = rememberLazyListState()
 
@@ -510,7 +514,7 @@ internal fun SelectFullScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(SCREEN_MARGIN),
+                        .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = SCREEN_MARGIN, bottom = buttonBottomGap),
                     horizontalArrangement = Arrangement.spacedBy(SCREEN_MARGIN),
                 ) {
                     if (instant) {
