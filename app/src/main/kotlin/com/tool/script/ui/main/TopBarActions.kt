@@ -540,7 +540,7 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
                 .clickable { expanded = !expanded }
-                .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

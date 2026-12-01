@@ -138,11 +138,12 @@ fun SideDrawer(
                     .background(container)
                     // Nền kéo dài dưới thanh hệ thống, nội dung thì chừa thanh trạng thái / điều hướng.
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    // Chỉ đệm dọc: lề ngang 16dp do tiêu đề và từng dòng trong content tự giữ (tránh cộng dồn thành 32dp).
+                    .padding(vertical = 16.dp),
             ) {
                 title?.let {
                     Text(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         text = it,
                         fontSize = MiuixTheme.textStyles.title4.fontSize,
                         fontWeight = FontWeight.Medium,
