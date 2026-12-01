@@ -481,7 +481,7 @@ fun MainScreen(
                                             modifier = Modifier
                                                 .padding(start = SnackbarHostSideInset, end = SnackbarHostSideInset, bottom = snackbarBottom)
                                                 // Hạ Snackbar xuống gần sát NavigationBar của màn hình chính.
-                                                .offset(y = if (pages.size >= 2 && !floatingBar) 8.dp else 0.dp),
+                                                .offset(y = if (floatingBar) 8.dp else 0.dp),
                                         )
                                     },
                                     bottomBar = {
