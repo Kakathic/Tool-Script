@@ -459,7 +459,11 @@ fun MainScreen(
                                                 // Nút nguồn (cạnh nút cài đặt): mở màn hình Nguồn toàn màn hình (vẽ ở gốc, bên dưới).
                                                 PowerMenu(onOpen = { showRestartMenu = true })
                                                 // Nút cài đặt: sát lề phải, mở màn hình Cài đặt toàn màn hình (giao diện, tùy chọn, liên kết).
-                                                SettingsButton(onClick = { showSettings = true })
+                                                // Chấm đỏ khi có bản cập nhật (có bản mới, đang tải hoặc đã tải xong chờ cài).
+                                                SettingsButton(
+                                                    onClick = { showSettings = true },
+                                                    badge = update.state.let { it is UpdateState.Available || it is UpdateState.Downloading || it is UpdateState.Downloaded },
+                                                )
                                             },
                                         )
                                     },
@@ -665,7 +669,7 @@ fun MainScreen(
                     onGlassChange = onGlassChange,
                     update = update,
                 )
-                // Bảng log thường vẽ ở gốc như dialog nhỏ gọn (FitDialog), để xoay ngang giãn hết chiều cao.
+                // Bảng log thường vẽ ở gốc dạng tấm trượt từ đáy lên (BottomSheet): dọc dính đáy, ngang lấp đầy chiều cao.
                 LogDialog(
                     entry = feedback.log,
                     onDismiss = { feedback.log = null },

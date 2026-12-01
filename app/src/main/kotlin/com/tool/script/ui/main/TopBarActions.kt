@@ -137,16 +137,19 @@ private const val PressedIconAlpha = 0.4f
  * [pressAlpha] = true thì bỏ gợn sóng, icon mờ đi trong lúc nhấn.
  */
 @Composable
-fun TopBarIcon(icon: String, description: String, onClick: () -> Unit, circle: Boolean = false, pressAlpha: Boolean = false) {
+fun TopBarIcon(icon: String, description: String, onClick: () -> Unit, circle: Boolean = false, pressAlpha: Boolean = false, badge: Boolean = false) {
     // Trong GlassTopAppBar (giao diện kính): nút là viên kính GlassIconButton của Miuix thay cho icon trần.
     if (LocalInGlassBar.current) {
-        GlassIconButton(onClick = onClick) {
-            AsyncImage(
-                model = Util.iconModel(icon),
-                contentDescription = description,
-                modifier = Modifier.size(22.dp),
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-            )
+        Box {
+            GlassIconButton(onClick = onClick) {
+                AsyncImage(
+                    model = Util.iconModel(icon),
+                    contentDescription = description,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+                )
+            }
+            if (badge) BadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp))
         }
         return
     }
@@ -192,7 +195,14 @@ fun TopBarIcon(icon: String, description: String, onClick: () -> Unit, circle: B
                 colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
             )
         }
+        if (badge) BadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 9.dp))
     }
+}
+
+/** Chấm đỏ báo có thông tin mới (đặt ở góc trên phải icon). */
+@Composable
+private fun BadgeDot(modifier: Modifier = Modifier) {
+    Box(modifier.size(9.dp).clip(CircleShape).background(Color(0xFFE5484D)))
 }
 
 /** Độ đậm nền ô đang chọn / đang bật trong hộp thoại cài đặt (0.16, bằng ô chọn nhiều mục). */
@@ -249,14 +259,15 @@ internal fun SettingsToggleRow(toggle: SettingToggle) {
     }
 }
 
-/** Nút Cài đặt ở thanh trên (icon bánh răng, đặt sát lề phải): bấm để mở [SettingsDialog]. */
+/** Nút Cài đặt ở thanh trên (icon bánh răng, đặt sát lề phải): bấm để mở [SettingsDialog]. [badge] = true thì có chấm đỏ (đang có bản cập nhật). */
 @Composable
-fun SettingsButton(onClick: () -> Unit) {
+fun SettingsButton(onClick: () -> Unit, badge: Boolean = false) {
     TopBarIcon(
         icon = AppIcons.BarSettings,
         description = stringResource(R.string.settings_title),
         onClick = onClick,
         pressAlpha = true,
+        badge = badge,
     )
 }
 
