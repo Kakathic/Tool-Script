@@ -149,7 +149,8 @@ fun TopBarIcon(icon: String, description: String, onClick: () -> Unit, circle: B
                     colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
                 )
             }
-            if (badge) BadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp))
+            // Nút kính 44dp, icon 22dp ở giữa (cách mép 11dp): chấm đặt sát góc trên phải của icon (cách mép 8dp, cùng tỉ lệ với nhánh không kính: 12dp -> 9dp), không còn nằm ở vòng ngoài.
+            if (badge) BadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
         }
         return
     }
