@@ -27,6 +27,39 @@ title  = "Chọn thư mục"
 script = 'echo "Đã chọn: $t_menu_folder"'
 shell  = "banner"
 
+[fab]
+# icon = "icons/fab_menu.svg"
+
+[[fab.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[fab.item]]
+type  = "top"
+title = "Lên đầu trang"
+# Thử điều kiện: bỏ dấu # ở dòng dưới để mục này mờ và không chọn được.
+# readonly = "1"
+
+[[fab.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "Đã chạy từ nút nổi"'
+shell  = "banner"
+
+[[fab.item]]
+type   = "file"
+id     = "t_fab_file"
+title  = "Chọn tệp"
+script = 'echo "Đã chọn: $t_fab_file"'
+shell  = "banner"
+
+[[fab.item]]
+type   = "folder"
+id     = "t_fab_folder"
+title  = "Chọn thư mục"
+script = 'echo "Đã chọn: $t_fab_folder"'
+shell  = "banner"
+
 [[item]]
 type  = "text"
 title = "menu"
