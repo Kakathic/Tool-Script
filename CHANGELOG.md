@@ -6,6 +6,7 @@ Workflow ghép file này vào mô tả của release; app đọc 3 mục đầu 
 ## 0.1.0 · 2026-11-27
 
 - Menu màn hình chính (icon 3 gạch): đổi thành ngăn kéo trượt từ trái sang phải, rộng 90% màn hình, cao hết màn hình (SideDrawer); nhật ký chạy lệnh chuyển từ Cài đặt sang ngăn này.
+- Nhóm nhật ký trong menu đổi tên thành "Nhật ký chạy script" và thu gọn / mở rộng được (bấm tiêu đề; thu gọn thì không hiện gì). Bỏ nút "Xóa log đã xong": nhấn giữ một log đã xong để hiện popup xác nhận xóa log đó.
 - Mở lại log từ Nhật ký: ưu tiên dạng dialog nhỏ (không còn toàn màn hình); dialog nhỏ không blur nền, chỉ chế độ toàn màn hình mới blur.
 - Cài đặt: khi có bản cập nhật, nhật ký thay đổi hiện phía trên các mục Tùy chọn / Liên kết, các mục này không còn bị ẩn.
 - Cài đặt: dòng dưới tên app chỉ còn phiên bản; tên tác giả chuyển xuống dòng liên kết ("GitHub • Kakathic").

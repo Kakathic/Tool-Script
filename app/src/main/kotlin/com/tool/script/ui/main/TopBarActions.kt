@@ -39,6 +39,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import com.tool.script.ui.theme.DialogButton
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -466,8 +469,8 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 90% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, hoặc Back để đóng.
- * Bên trong là nhóm Nhật ký chạy lệnh: [SETTINGS_LOG_SHOWN] log mới nhất của phiên này, bấm để mở lại (dạng dialog nhỏ) và đóng menu; "Xóa log đã xong" dọn danh sách.
- * Chưa có log thì hiện dòng trống.
+ * Bên trong là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log đã xong để hiện popup xác nhận xóa log đó ([onDeleteLog]).
  */
 @Composable
 fun MenuDialog(
@@ -475,25 +478,96 @@ fun MenuDialog(
     onDismiss: () -> Unit,
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
-    onClearLogs: () -> Unit,
+    onDeleteLog: (LogEntry) -> Unit,
 ) {
+    // Log đang chờ xác nhận xóa; giữ bản cuối để chữ trong popup không đổi trong lúc nó mờ dần.
+    var pendingDelete by remember { mutableStateOf<LogEntry?>(null) }
+    var lastDelete by remember { mutableStateOf<LogEntry?>(null) }
+    pendingDelete?.let { lastDelete = it }
     SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
-            SettingsGroup(stringResource(R.string.menu_section_log)) {
-                if (logs.isEmpty()) {
-                    SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
-                } else {
-                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                        if (index > 0) SettingsRowDivider()
-                        SettingsLogItem(entry) {
-                            onDismiss()
-                            onOpenLog(entry)
+            ScriptLogGroup(
+                logs = logs,
+                onOpenLog = { entry ->
+                    onDismiss()
+                    onOpenLog(entry)
+                },
+                onRequestDelete = { pendingDelete = it },
+            )
+        }
+    }
+    // Popup xác nhận xóa: vẽ ở lớp popup của Scaffold gốc (fullScreen = true) nên nằm trên ngăn menu.
+    BlurDialog(
+        show = show && pendingDelete != null,
+        onDismissRequest = { pendingDelete = null },
+        title = stringResource(R.string.action_confirm),
+        summary = lastDelete?.let { stringResource(R.string.confirm_delete_log, it.title) },
+        centered = true,
+        fullScreen = true,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = { pendingDelete = null }, modifier = Modifier.weight(1f))
+            DialogButton(
+                text = stringResource(R.string.action_delete),
+                onClick = {
+                    pendingDelete?.let(onDeleteLog)
+                    pendingDelete = null
+                },
+                modifier = Modifier.weight(1f),
+                primary = true,
+            )
+        }
+    }
+}
+
+/**
+ * Nhóm "Nhật ký chạy script": hàng tiêu đề (nhãn nhỏ + mũi tên) bấm để thu gọn / mở rộng, thu gọn thì không hiện gì bên dưới.
+ * Mặc định mở rộng, nhớ trạng thái khi xoay màn hình. Chưa có log thì hiện dòng trống.
+ */
+@Composable
+private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, onRequestDelete: (LogEntry) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "logArrow")
+    val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { expanded = !expanded }
+                .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.menu_section_log),
+                color = summaryColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarChevron),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp).rotate(arrow),
+                colorFilter = ColorFilter.tint(summaryColor),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        ) {
+            Column(Modifier.padding(top = 2.dp)) {
+                SettingsCard {
+                    if (logs.isEmpty()) {
+                        SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
+                    } else {
+                        logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
+                            if (index > 0) SettingsRowDivider()
+                            // Log đang chạy không xóa được nên không có nhấn giữ.
+                            SettingsLogItem(entry, onLongClick = if (entry.running) null else ({ onRequestDelete(entry) })) { onOpenLog(entry) }
                         }
-                    }
-                    if (logs.any { !it.running }) {
-                        SettingsRowDivider()
-                        SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
                     }
                 }
             }

@@ -78,9 +78,10 @@
     <string name="option_blur">Làm mờ nền</string>
     <string name="option_glass">Giao diện kính</string>
     <string name="menu_section_links">Liên kết</string>
-    <string name="menu_section_log">Nhật ký</string>
+    <string name="menu_section_log">Nhật ký chạy script</string>
     <string name="log_history_empty">Chưa có log nào</string>
-    <string name="log_history_clear">Xóa log đã xong</string>
+    <string name="action_delete">Xóa</string>
+    <string name="confirm_delete_log">Xóa log \"%1$s\"?</string>
     <string name="log_state_running">Đang chạy</string>
     <string name="log_state_done">Xong</string>
     <string name="log_state_failed">Lỗi %1$s</string>

@@ -410,10 +410,11 @@ class FeedbackHost(private val context: Context) {
         entry.full = false
     }
 
-    /** Bỏ các log đã xong khỏi danh sách (log đang chạy giữ lại). */
-    fun clearFinishedLogs() {
-        history.removeAll { !it.running }
+    /** Xóa một log đã xong khỏi danh sách Nhật ký (log đang chạy không xóa được). */
+    fun deleteLog(entry: LogEntry) {
+        if (!entry.running) history.remove(entry)
     }
+
     /** Danh sách banner đang hiện, xếp chồng từ trên xuống (mỗi lượt chạy `banner` là một banner riêng). */
     val banners = mutableStateListOf<BannerEntry>()
     private var lastRun = 0

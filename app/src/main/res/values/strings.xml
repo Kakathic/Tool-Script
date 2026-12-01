@@ -83,9 +83,10 @@
     <string name="option_blur">Background blur</string>
     <string name="option_glass">Glass style</string>
     <string name="menu_section_links">Links</string>
-    <string name="menu_section_log">Logs</string>
+    <string name="menu_section_log">Script run logs</string>
     <string name="log_history_empty">No logs yet</string>
-    <string name="log_history_clear">Clear finished logs</string>
+    <string name="action_delete">Delete</string>
+    <string name="confirm_delete_log">Delete log \"%1$s\"?</string>
     <string name="log_state_running">Running</string>
     <string name="log_state_done">Done</string>
     <string name="log_state_failed">Error %1$s</string>

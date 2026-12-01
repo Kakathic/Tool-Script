@@ -594,7 +594,7 @@ fun MainScreen(
                     onDismiss = { showMenu = false },
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
-                    onClearLogs = { feedback.clearFinishedLogs() },
+                    onDeleteLog = { feedback.deleteLog(it) },
                 )
                 // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
                 PowerScreen(

@@ -14,7 +14,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -588,9 +590,11 @@ internal fun SettingsLinkItem(icon: String, label: String, url: String) {
     }
 }
 
-/** Dòng log trong nhóm Nhật ký: chấm màu theo trạng thái, tên tính năng, trạng thái bên phải. Bấm để mở log toàn màn hình. */
+/** Dòng log trong nhóm Nhật ký chạy script: chấm màu theo trạng thái, tên tính năng, trạng thái bên phải. Bấm để mở lại log; nhấn giữ ([onLongClick], null thì bỏ qua) để xóa. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SettingsLogItem(entry: LogEntry, onClick: () -> Unit) {
+internal fun SettingsLogItem(entry: LogEntry, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val status = entry.status
     val dot = when (status) {
         LogStatus.Running -> MiuixTheme.colorScheme.primary
@@ -608,7 +612,15 @@ internal fun SettingsLogItem(entry: LogEntry, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick?.let { action ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action()
+                    }
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

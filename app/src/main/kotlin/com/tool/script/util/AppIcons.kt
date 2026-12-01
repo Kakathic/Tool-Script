@@ -5,6 +5,7 @@ object AppIcons {
     const val BannerInfo = "icons/banner_info.svg"
     const val BannerWarning = "icons/banner_warning.svg"
     const val BarBack = "icons/bar_back.svg"
+    const val BarChevron = "icons/bar_chevron.svg"
     const val BarCheck = "icons/bar_check.svg"
     const val BarExternal = "icons/bar_external.svg"
     const val BarGithub = "icons/bar_github.svg"
