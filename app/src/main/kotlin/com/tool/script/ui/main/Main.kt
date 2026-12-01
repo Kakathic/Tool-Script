@@ -906,6 +906,8 @@ private fun SubPageScreen(
     }
     // Dialog full màn hình: vùng danh sách kết thúc ngay trên bàn phím (không đẩy thanh nút), danh sách cuộn xuyên qua phía sau thanh nút và dải mờ.
     val imeBottom = if (fullSheet) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
+    // Xoay ngang và bàn phím đang mở: ẩn Hủy / Xác nhận để ô nhập có chỗ (đóng bàn phím thì nút hiện lại).
+    val hideDialogButtons = rememberLandscapeImeOpen()
     // Trang con thường: tiêu đề lớn thu nhỏ khi cuộn (mỗi trang một trạng thái riêng).
     val titleScroll = MiuixScrollBehavior()
     // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
@@ -935,7 +937,7 @@ private fun SubPageScreen(
             }
         },
         snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
-        bottomBar = { if (page.dialog && sheetFull) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
+        bottomBar = { if (page.dialog && sheetFull && !hideDialogButtons) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
         containerColor = MiuixTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
     ) { inner ->
         // Dialog full màn hình: phần đệm cuối danh sách = chiều cao thanh nút (không tính phần bàn phím đã trừ ở imeBottom).
@@ -1078,6 +1080,7 @@ private fun dialogItemCount(items: List<Item>, env: RenderEnv): Int =
 @Composable
 private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: () -> Unit, onConfirm: () -> Unit) {
     val pageEnv = remember(env) { env.asVarsOnly() }
+    val hideButtons = rememberLandscapeImeOpen()
     // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
     FitDialog(show = show, onDismissRequest = onBack, title = page.title) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
@@ -1094,19 +1097,29 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
                 page.error?.let { PageErrorCard(it) }
                 page.items.filter { isShown(it, pageEnv) }.forEach { ItemRenderer(it, pageEnv) }
             }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogButton(text = stringResource(R.string.action_cancel), onClick = onBack, modifier = Modifier.weight(1f))
-                DialogButton(
-                    text = stringResource(R.string.action_confirm),
-                    onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
-                    primary = true,
-                )
+            if (!hideButtons) {
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogButton(text = stringResource(R.string.action_cancel), onClick = onBack, modifier = Modifier.weight(1f))
+                    DialogButton(
+                        text = stringResource(R.string.action_confirm),
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                        primary = true,
+                    )
+                }
             }
         }
         }
     }
+}
+
+/** Đang xoay ngang và bàn phím đang mở (dùng để ẩn thanh nút của dialog cho ô nhập có chỗ). */
+@Composable
+private fun rememberLandscapeImeOpen(): Boolean {
+    val config = LocalConfiguration.current
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    return config.screenWidthDp > config.screenHeightDp && imeBottom > 0
 }
 
 /** Thanh nút cuối dialog: Hủy (khôi phục biến) và Xác nhận (chạy lệnh). Không tự vẽ nền: dùng nền của Scaffold để blur phía sau lộ ra đồng đều. */
