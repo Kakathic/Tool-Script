@@ -5,6 +5,9 @@ Workflow ghép file này vào mô tả của release; app đọc 3 mục đầu 
 
 ## 0.1.0 · 2026-11-27
 
+- Menu màn hình chính (icon 3 gạch): đổi thành cửa sổ chiếm 90% màn hình (FitDialog có tham số windowFraction); nhật ký chạy lệnh chuyển từ Cài đặt sang cửa sổ này.
+- Cài đặt: khi có bản cập nhật, nhật ký thay đổi hiện phía trên các mục Tùy chọn / Liên kết, các mục này không còn bị ẩn.
+- Cài đặt: dòng dưới tên app chỉ còn phiên bản; tên tác giả chuyển xuống dòng liên kết ("GitHub • Kakathic").
 - Sửa dropdown / menu / popup nổi bị lệch vị trí neo sau khi xoay màn hình (kích thước cửa sổ còn của hướng cũ); menu đang mở giữ đúng neo khi xoay, không còn tự đóng.
 - Bỏ lựa chọn "Kiểu thanh tab" trong Cài đặt: khi bật giao diện kính, thanh tab luôn là kiểu Kính (gỡ kiểu Gốc và iOS).
 - Sửa thanh tab kiểu iOS: viên thuốc ở tab đang chọn không còn bị lệch khi lề 16dp và có nội dung phía sau (giới hạn độ khúc xạ thấu kính ở 16dp).

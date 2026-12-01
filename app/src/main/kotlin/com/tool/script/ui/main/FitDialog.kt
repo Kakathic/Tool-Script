@@ -12,7 +12,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -46,13 +48,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Nội dung ít thì ôm vừa nội dung; nhiều thì mở rộng tới hết vùng khả dụng (xoay dọc chừa lề 16dp quanh dialog; xoay ngang chỉ chừa lề 16dp hai bên, trên / dưới chỉ trừ thanh hệ thống) rồi mới cuộn (cuộn do [content] đảm nhiệm, hãy dùng weight(1f, fill = false)).
  * Có 2 kiểu: thường (squircle đặc) và glass (khi [LocalGlassEnabled]); nền mờ phía sau ở cả hai kiểu (đăng ký qua [LocalBlurRequests] như [BlurDialog]); không có blur thì chỉ tự vẽ lớp tối.
  * Chạm ra ngoài hoặc Back gọi [onDismissRequest].
+ *
+ * [windowFraction] khác null thì là dạng cửa sổ: khung luôn chiếm đúng tỉ lệ đó của vùng khả dụng (trừ thanh hệ thống) theo cả chiều rộng lẫn chiều cao
+ * (0.9f = 90%), không còn ôm nội dung và không giới hạn bề rộng tối đa của dialog. Khung có chiều cao cố định nên [content] nên dùng weight(1f) cho vùng cuộn.
  */
 @Composable
 fun FitDialog(
     show: Boolean,
     onDismissRequest: () -> Unit,
     title: String? = null,
-    content: @Composable () -> Unit,
+    windowFraction: Float? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassEnabled.current
     val requests = LocalBlurRequests.current
@@ -65,7 +71,9 @@ fun FitDialog(
     BackHandler(enabled = show) { onDismissRequest() }
     // Xoay ngang: không chừa lề trên / dưới, chỉ trừ thanh hệ thống (safeDrawing); xoay dọc giữ lề 16dp.
     val config = LocalConfiguration.current
-    val verticalMargin = if (config.screenWidthDp > config.screenHeightDp) 0.dp else 16.dp
+    // Dạng cửa sổ: tỉ lệ đã tạo lề quanh khung nên không chừa thêm lề cố định.
+    val verticalMargin = if (windowFraction != null || config.screenWidthDp > config.screenHeightDp) 0.dp else 16.dp
+    val horizontalMargin = if (windowFraction != null) 0.dp else 16.dp
 
     // Không có blur: tự vẽ lớp tối nhẹ như OverlayDialog.
     if (requests == null) {
@@ -84,7 +92,7 @@ fun FitDialog(
                 .fillMaxSize()
                 .pointerInput(Unit) { detectTapGestures(onTap = { onDismissRequest() }) }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = verticalMargin),
+                .padding(horizontal = horizontalMargin, vertical = verticalMargin),
             contentAlignment = Alignment.Center,
         ) {
             val backdrop = LocalGlassBackdrop.current
@@ -104,11 +112,13 @@ fun FitDialog(
             } else {
                 Modifier.squircleSurface(color = DialogDefaults.backgroundColor(), cornerRadius = AppDialogCornerRadius)
             }
+            val frameSize = if (windowFraction != null) {
+                Modifier.fillMaxWidth(windowFraction).fillMaxHeight(windowFraction)
+            } else {
+                Modifier.widthIn(max = DialogDefaults.MaxWidth).fillMaxWidth().heightIn(max = maxHeight)
+            }
             Column(
-                modifier = Modifier
-                    .widthIn(max = DialogDefaults.MaxWidth)
-                    .fillMaxWidth()
-                    .heightIn(max = maxHeight)
+                modifier = frameSize
                     // Nuốt chạm bên trong khung để không bị tính là chạm ra ngoài.
                     .pointerInput(Unit) { detectTapGestures { } }
                     .then(surface)

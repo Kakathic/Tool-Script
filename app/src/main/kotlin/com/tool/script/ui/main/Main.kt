@@ -503,7 +503,6 @@ fun MainScreen(
                                                 )
                                             }
                                             FeedbackDialogs(feedback, env)
-                                            MenuDialog(show = showMenu, onDismiss = { showMenu = false })
                                         }
                                         // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên).
                                         if (glassBar) {
@@ -589,6 +588,14 @@ fun MainScreen(
                         onConfirm = { closeIfTop(compactFile, true) },
                     )
                 }
+                // Cửa sổ menu 90% (icon 3 gạch): vẽ ở gốc như dialog nhỏ gọn, nằm trên nền mờ; chứa nhật ký chạy lệnh.
+                MenuDialog(
+                    show = showMenu,
+                    onDismiss = { showMenu = false },
+                    logs = feedback.history,
+                    onOpenLog = { feedback.openLog(it) },
+                    onClearLogs = { feedback.clearFinishedLogs() },
+                )
                 // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
                 PowerScreen(
                     show = showRestartMenu,
@@ -623,9 +630,6 @@ fun MainScreen(
                     onBlurChange = onBlurChange,
                     glass = glassEnabled,
                     onGlassChange = onGlassChange,
-                    logs = feedback.history,
-                    onOpenLog = { feedback.openLog(it) },
-                    onClearLogs = { feedback.clearFinishedLogs() },
                 )
                 // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
                 LogFullScreen(

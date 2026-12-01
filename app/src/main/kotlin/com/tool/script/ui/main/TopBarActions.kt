@@ -408,8 +408,9 @@ fun ToolbarFullScreen(
  * - Tùy chọn: một thẻ chung. Dòng đầu là Giao diện dạng dropdown (Hệ thống / Sáng / Tối), tiếp theo mỗi tùy chọn một dòng có ô tích:
  *   Màu động (áp lên mục đang chọn), Làm mờ nền và Giao diện kính (chỉ hiện khi máy hỗ trợ), Rung khi chạm.
  * - Liên kết: GitHub và liên kết khác.
- *   Khi có bản cập nhật, hai nhóm Tùy chọn và Liên kết bị ẩn và thay bằng nhóm Thay đổi (nhật ký của bản mới).
- * - Nhật ký (đáy): 6 log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách. Luôn hiện, kể cả khi có bản mới.
+ *   Dòng GitHub ghi kèm tên tác giả ("GitHub • Kakathic").
+ *   Khi có bản cập nhật, nhóm Thay đổi (nhật ký của bản mới) hiện ngay trên nhóm Tùy chọn; các nhóm cài đặt vẫn hiện bình thường.
+ * Nhật ký chạy lệnh không còn ở đây: nằm trong cửa sổ menu của màn hình chính ([MenuDialog]).
  * Ngôn ngữ không còn ở đây: đổi bằng item `app_language` trong TOML.
  */
 @Composable
@@ -424,9 +425,6 @@ fun SettingsDialog(
     onBlurChange: (Boolean) -> Unit,
     glass: Boolean,
     onGlassChange: (Boolean) -> Unit,
-    logs: List<LogEntry>,
-    onOpenLog: (LogEntry) -> Unit,
-    onClearLogs: () -> Unit,
 ) {
     val update = rememberUpdateController()
     LaunchedEffect(show) { if (show) update.checkOnce() }
@@ -436,21 +434,6 @@ fun SettingsDialog(
         update = update,
         blur = blur,
         onDismiss = onDismiss,
-        footer = {
-            // Chưa có nhật ký thì ẩn cả nhóm (không hiện thẻ trống).
-            if (logs.isNotEmpty()) {
-                SettingsGroup(stringResource(R.string.menu_section_log)) {
-                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                        if (index > 0) SettingsRowDivider()
-                        SettingsLogItem(entry) { onOpenLog(entry) }
-                    }
-                    if (logs.any { !it.running }) {
-                        SettingsRowDivider()
-                        SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
-                    }
-                }
-            }
-        },
     ) {
         SettingsGroup(stringResource(R.string.menu_section_options)) {
             SettingsDropdownRow(
@@ -471,7 +454,7 @@ fun SettingsDialog(
             SettingsToggleRow(SettingToggle(stringResource(R.string.option_haptic), haptic, onHapticChange))
         }
         SettingsGroup(stringResource(R.string.menu_section_links)) {
-            SettingsLinkItem(AppIcons.BarGithub, stringResource(R.string.link_github), AppAbout.GithubUrl)
+            SettingsLinkItem(AppIcons.BarGithub, "${stringResource(R.string.link_github)} \u2022 ${AppAbout.Author}", AppAbout.GithubUrl)
             if (AppAbout.OtherUrl.isNotBlank()) {
                 SettingsRowDivider()
                 SettingsLinkItem(AppIcons.BarLink, stringResource(R.string.link_other), AppAbout.OtherUrl)
@@ -480,23 +463,51 @@ fun SettingsDialog(
     }
 }
 
-/** Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính). Tạm thời chưa có nội dung; chạm ra ngoài hoặc Back để đóng. */
+/**
+ * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): cửa sổ chiếm 90% màn hình ([FitDialog] với windowFraction), chạm ra ngoài hoặc Back để đóng.
+ * Bên trong là nhóm Nhật ký chạy lệnh: [SETTINGS_LOG_SHOWN] log mới nhất của phiên này, bấm để mở lại toàn màn hình; "Xóa log đã xong" dọn danh sách.
+ * Chưa có log thì hiện dòng trống.
+ */
 @Composable
-fun MenuDialog(show: Boolean, onDismiss: () -> Unit) {
-    BlurDialog(
+fun MenuDialog(
+    show: Boolean,
+    onDismiss: () -> Unit,
+    logs: List<LogEntry>,
+    onOpenLog: (LogEntry) -> Unit,
+    onClearLogs: () -> Unit,
+) {
+    FitDialog(
         show = show,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.menu_title),
-        centered = true,
-        fullScreen = true,
+        windowFraction = MENU_WINDOW_FRACTION,
     ) {
-        Spacer(Modifier.height(8.dp))
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
+            SettingsGroup(stringResource(R.string.menu_section_log)) {
+                if (logs.isEmpty()) {
+                    SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
+                } else {
+                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
+                        if (index > 0) SettingsRowDivider()
+                        SettingsLogItem(entry) { onOpenLog(entry) }
+                    }
+                    if (logs.any { !it.running }) {
+                        SettingsRowDivider()
+                        SettingsCenterRow(stringResource(R.string.log_history_clear), accent = true, onClick = onClearLogs)
+                    }
+                }
+            }
+        }
     }
 }
 
+/** Tỉ lệ cửa sổ menu so với vùng khả dụng của màn hình (90%). */
+private const val MENU_WINDOW_FRACTION = 0.9f
+
 private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
 
-/** Số log mới nhất hiện trong nhóm Nhật ký của Cài đặt. */
+/** Số log mới nhất hiện trong nhóm Nhật ký của cửa sổ menu. */
 private const val SETTINGS_LOG_SHOWN = 6
 
 /**

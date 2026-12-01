@@ -1,17 +1,17 @@
 package com.tool.script.ui.main
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,7 +71,6 @@ import com.tool.script.ui.feedback.LogStatus
 import com.tool.script.ui.theme.isDarkSurface
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.GlassTopVeil
-import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
 import com.tool.script.util.ChangelogEntry
 import com.tool.script.util.UpdateController
@@ -101,8 +100,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // Cài đặt là một trang (không phải dialog full màn hình): vào bằng cách trượt từ phải như trang con, thanh trên giống trang con ([LargeTitleTopBar]:
 // nút quay lại, tiêu đề lớn thu nhỏ khi cuộn, kính / blur theo cài đặt), không có nền động. Chỉ còn MỘT trang, cuộn dọc, từ trên xuống:
 // - Thẻ giới thiệu: logo, tên, tác giả | phiên bản, giới thiệu; bên phải là nút cập nhật (kiểm tra / tải / cài, đổi nhãn theo trạng thái).
-// - Phần thân: bình thường là các nhóm cài đặt (Tùy chọn, Liên kết); khi có bản cập nhật thì ẩn chúng và thay bằng nhóm Thay đổi (nhật ký của bản mới).
-// - Phần chân (Nhật ký chạy): luôn hiện, không bị ẩn khi có bản cập nhật.
+// - Phần thân: các nhóm cài đặt (Tùy chọn, Liên kết) luôn hiện; khi có bản cập nhật thì nhóm Thay đổi (nhật ký của bản mới) hiện thêm NGAY TRÊN chúng, không ẩn chúng đi.
+// Nhật ký chạy lệnh không còn ở trang này (nằm trong cửa sổ menu của màn hình chính).
 
 private val ScreenEdge = 12.dp
 private val UpdateButtonHeight = 34.dp
@@ -119,8 +118,8 @@ private val GlassDropdownCorner = 16.dp
 private const val GlassDropdownExitMillis = 450L
 
 /**
- * Khung Cài đặt. [content] là các nhóm ([SettingsGroup]) hiện dưới thẻ giới thiệu khi KHÔNG có bản cập nhật; có bản cập nhật thì [content]
- * bị ẩn và thay bằng nhóm Thay đổi (nhật ký của bản mới). [footer] luôn hiện dưới cùng. Các nhóm cách nhau 12dp.
+ * Khung Cài đặt. [content] là các nhóm ([SettingsGroup]) hiện dưới thẻ giới thiệu, luôn hiện. Có bản cập nhật thì nhóm Thay đổi (nhật ký của bản mới)
+ * hiện thêm giữa thẻ giới thiệu và [content]. Các nhóm cách nhau 12dp.
  * Back hoặc nút quay lại đóng Cài đặt.
  */
 @Composable
@@ -130,7 +129,6 @@ internal fun SettingsScreen(
     update: UpdateController,
     blur: Boolean,
     onDismiss: () -> Unit,
-    footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(enabled = show) { onDismiss() }
@@ -146,7 +144,7 @@ internal fun SettingsScreen(
                     .fillMaxSize()
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             ) {
-                SettingsMainPage(title = title, update = update, blur = blur, onBack = onDismiss, footer = footer, content = content)
+                SettingsMainPage(title = title, update = update, blur = blur, onBack = onDismiss, content = content)
             }
         }
     }
@@ -158,7 +156,6 @@ private fun SettingsMainPage(
     update: UpdateController,
     blur: Boolean,
     onBack: () -> Unit,
-    footer: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Thanh trên giống trang con (SubPageScreen): tiêu đề lớn thu nhỏ khi cuộn (MiuixScrollBehavior), có blur thì thanh làm mờ nội dung cuộn phía dưới,
@@ -189,18 +186,21 @@ private fun SettingsMainPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingsAboutCard(update = update)
-            // Có bản mới: ẩn các nhóm cài đặt, thay bằng nhật ký thay đổi. Chuyển bằng mờ dần; dùng AnimatedContent (không dùng hai AnimatedVisibility)
-            // để khoảng cách 12dp của Column không bị cộng thêm cho mục đang ẩn.
-            AnimatedContent(
-                targetState = update.state.pending != null,
-                transitionSpec = { fadeIn(tween(SETTINGS_BODY_MILLIS)) togetherWith fadeOut(tween(SETTINGS_BODY_MILLIS)) },
-                label = "settingsBody",
-            ) { hasUpdate ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (hasUpdate) SettingsChangelogGroup(update.state.pending) else content()
+            // Khối thân tự quản khoảng cách (không dùng spacedBy chung): nhóm Thay đổi nằm trong AnimatedVisibility và tự kèm 12dp phía dưới,
+            // nên lúc ẩn (không có bản mới) AnimatedVisibility cao 0 và không cộng thêm khoảng cách thừa cho Column ngoài.
+            Column {
+                AnimatedVisibility(
+                    visible = update.state.pending != null,
+                    enter = fadeIn(tween(SETTINGS_BODY_MILLIS)) + expandVertically(tween(SETTINGS_BODY_MILLIS)),
+                    exit = fadeOut(tween(SETTINGS_BODY_MILLIS)) + shrinkVertically(tween(SETTINGS_BODY_MILLIS)),
+                ) {
+                    Column {
+                        SettingsChangelogGroup(update.state.pending)
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
             }
-            footer()
         }
         // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ, NGOÀI lớp backdrop để thanh kính không lấy mẫu chính dải này.
         if (glassBar) {
@@ -239,7 +239,7 @@ private fun SettingsAboutCard(update: UpdateController) {
                     maxLines = 1,
                 )
                 Text(
-                    text = "${AppAbout.Author} | ${update.version.display}",
+                    text = update.version.display,
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
