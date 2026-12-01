@@ -83,6 +83,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,8 +146,12 @@ import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemeMode
+import com.tool.script.util.UpdatePrefs
+import com.tool.script.util.UpdateState
 import com.tool.script.util.Util
+import com.tool.script.util.rememberUpdateController
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -219,6 +224,19 @@ fun MainScreen(
     var showRestartMenu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+
+    // Cập nhật: kiểm tra một lần khi vào app; có bản mới thì tự mở Cài đặt, mỗi bản mới chỉ tự mở một lần (nhớ trong UpdatePrefs).
+    // Đang mở lại log từ thông báo thì không chen vào, để lần vào sau.
+    val update = rememberUpdateController()
+    LaunchedEffect(Unit) {
+        update.check()
+        val done = snapshotFlow { update.state }.first { it != UpdateState.Idle && it != UpdateState.Checking }
+        val code = (done as? UpdateState.Available)?.code ?: return@LaunchedEffect
+        if (openLogId == null && !UpdatePrefs.autoOpened(context, code)) {
+            UpdatePrefs.markAutoOpened(context, code)
+            showSettings = true
+        }
+    }
 
     // Ngăn xếp trang con (khóa = đường dẫn file); rỗng thì đang ở màn hình chính.
     var stack by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
@@ -630,6 +648,7 @@ fun MainScreen(
                     onBlurChange = onBlurChange,
                     glass = glassEnabled,
                     onGlassChange = onGlassChange,
+                    update = update,
                 )
                 // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
                 LogFullScreen(

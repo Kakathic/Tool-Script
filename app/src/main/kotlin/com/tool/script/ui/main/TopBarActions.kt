@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppAbout
 import com.tool.script.util.AppIcons
 import com.tool.script.util.AppVersion
-import com.tool.script.util.rememberUpdateController
+import com.tool.script.util.UpdateController
 import com.tool.script.util.UpdateChecker
 import com.tool.script.util.UpdateState
 import com.tool.script.util.openUrl
@@ -431,9 +431,10 @@ fun SettingsDialog(
     onBlurChange: (Boolean) -> Unit,
     glass: Boolean,
     onGlassChange: (Boolean) -> Unit,
+    update: UpdateController,
 ) {
-    val update = rememberUpdateController()
-    LaunchedEffect(show) { if (show) update.checkOnce() }
+    // Mỗi lần mở Cài đặt đều kiểm tra lại phiên bản mới.
+    LaunchedEffect(show) { if (show) update.checkOnOpen() }
     SettingsScreen(
         show = show,
         title = stringResource(R.string.settings_title),

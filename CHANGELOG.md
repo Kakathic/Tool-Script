@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Cài đặt: mỗi lần mở đều kiểm tra phiên bản mới. Vào app mà có bản mới thì tự mở Cài đặt, mỗi bản mới chỉ tự mở một lần.
 - Menu màn hình chính (icon 3 gạch): đổi thành ngăn kéo trượt từ trái sang phải, rộng 80% màn hình, cao hết màn hình (SideDrawer), vuốt ngược sang trái để đóng; nhật ký chạy lệnh chuyển từ Cài đặt sang ngăn này.
 - Nhóm nhật ký trong menu đổi tên thành "Nhật ký chạy script" và thu gọn / mở rộng được (bấm tiêu đề; thu gọn thì không hiện gì). Danh sách log không còn khung bao quanh. Bỏ nút "Xóa log đã xong": nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, Xóa với log đã xong); chọn Xóa thì hỏi xác nhận trước khi xóa log đó.
 - Mở lại log từ Nhật ký: ưu tiên dạng dialog nhỏ (không còn toàn màn hình); dialog nhỏ không blur nền, chỉ chế độ toàn màn hình mới blur.
