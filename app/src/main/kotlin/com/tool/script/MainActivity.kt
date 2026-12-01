@@ -36,6 +36,7 @@ import com.tool.script.crash.CrashActivity
 import com.tool.script.ui.feedback.LogCenter
 import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.MainScreen
+import com.tool.script.ui.main.ProvideCorrectWindowSize
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.ui.theme.ThemePrefs
 import com.tool.script.ui.theme.ToolScriptTheme
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
             // chính là NavigationEventDispatcherOwner; cung cấp rõ ràng để không phụ thuộc việc tìm qua view tree.
             CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides this@MainActivity, LocalBackdropEpoch provides backdropEpoch) {
                 ToolScriptTheme(themeMode, hapticEnabled) {
-                  androidx.compose.foundation.layout.Box {
+                  ProvideCorrectWindowSize {
                     AppRoot(
                         themeMode = themeMode,
                         hapticEnabled = hapticEnabled,
@@ -170,7 +171,6 @@ class MainActivity : ComponentActivity() {
                         openLogId = openLogId,
                         onLogOpened = { openLogId = null },
                     )
-                    com.tool.script.ui.debug.DebugOverlay()
                   }
                 }
             }
