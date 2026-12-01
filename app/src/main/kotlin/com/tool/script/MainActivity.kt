@@ -2,6 +2,7 @@ package com.tool.script
 
 import com.tool.script.R
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -49,8 +50,27 @@ class MainActivity : ComponentActivity() {
     /** Mã log đã ẩn cần mở lại (do chạm vào thông báo); MainScreen mở xong thì xóa. */
     private var openLogId by mutableStateOf<Int?>(null)
 
-    /** Tăng mỗi lần app quay lại từ nền (không còn tăng khi xoay màn hình) để các lớp backdrop được dựng lại (xem LocalBackdropEpoch). */
+    /** Tăng mỗi lần app quay lại từ nền để các lớp backdrop được dựng lại (xem LocalBackdropEpoch). */
     private var backdropEpoch by mutableIntStateOf(0)
+
+    /** Khóa bố cục của cấu hình hiện tại: đổi khi xoay màn hình, đổi kích thước cửa sổ (đa cửa sổ, gập mở) hoặc đổi mật độ điểm ảnh. */
+    private fun layoutKey(c: Configuration): String = "${c.orientation}-${c.screenWidthDp}x${c.screenHeightDp}-${c.densityDpi}"
+
+    private var lastLayoutKey = ""
+
+    /**
+     * Activity không dựng lại khi xoay màn hình (xem configChanges trong AndroidManifest, để lệnh shell đang chạy không bị hủy), nên mọi thứ
+     * Compose nhớ lại vẫn còn nguyên: các lớp backdrop vẫn giữ nội dung ghi ở kích thước cũ (chế độ dọc), làm thanh tab, thanh mờ... lệch khi
+     * sang chế độ ngang. Đổi khóa bố cục thì tăng backdropEpoch để dựng lại toàn bộ lớp backdrop theo kích thước mới (xem LocalBackdropEpoch).
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val key = layoutKey(newConfig)
+        if (key != lastLayoutKey) {
+            lastLayoutKey = key
+            backdropEpoch++
+        }
+    }
 
     private fun readLogId(intent: Intent?): Int? =
         intent?.getIntExtra(LogCenter.EXTRA_LOG_ID, -1)?.takeIf { it >= 0 }
@@ -64,6 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        lastLayoutKey = layoutKey(resources.configuration)
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             private var stopped = false
             override fun onStop(owner: LifecycleOwner) {
@@ -115,6 +136,7 @@ class MainActivity : ComponentActivity() {
             // chính là NavigationEventDispatcherOwner; cung cấp rõ ràng để không phụ thuộc việc tìm qua view tree.
             CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides this@MainActivity, LocalBackdropEpoch provides backdropEpoch) {
                 ToolScriptTheme(themeMode, hapticEnabled) {
+                  androidx.compose.foundation.layout.Box {
                     AppRoot(
                         themeMode = themeMode,
                         hapticEnabled = hapticEnabled,
@@ -148,6 +170,8 @@ class MainActivity : ComponentActivity() {
                         openLogId = openLogId,
                         onLogOpened = { openLogId = null },
                     )
+                    com.tool.script.ui.debug.DebugOverlay()
+                  }
                 }
             }
         }
