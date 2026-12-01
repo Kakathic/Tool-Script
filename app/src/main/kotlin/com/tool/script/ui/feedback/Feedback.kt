@@ -43,6 +43,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +90,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -114,6 +116,7 @@ import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.glassSurface
 import com.tool.script.ui.main.BottomSheet
+import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.main.LocalBlurRequests
 import com.tool.script.ui.main.cardBlur
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -685,6 +688,9 @@ private suspend fun requestLegacyNotificationPermission(host: FeedbackHost, life
     return host.notificationsAllowed()
 }
 
+/** Khoảng cách giữa các khối của bảng log thường ở dialog giữa màn hình (xoay ngang). */
+private val LogDialogMargin = 12.dp
+
 /** Mọi lề và khoảng cách giữa các khối của log toàn màn hình (trên, dưới, trái, phải, giữa các khối); cũng là khoảng cách giữa hai nút ở hàng dưới cùng. */
 private val LogFullMargin = 16.dp
 
@@ -697,32 +703,39 @@ private val LogYellow = Color(0xFFFFC107)
 /** Màu dòng stderr trong log. */
 private val LogRed = Color(0xFFE5534B)
 
-// Bảng log thường (shell = "live", hoặc Thu nhỏ từ toàn màn hình): tấm trượt từ ĐÁY màn hình lên (BottomSheet), không còn là dialog giữa màn hình.
-// Xoay dọc: dính đáy, rộng hết chiều ngang, cao 60% màn hình; xoay ngang: cao hết màn hình, rộng 60%, căn giữa. Bố cục bên trong y hệt toàn màn hình (cùng lề 16dp):
-// hàng tiêu đề có icon Toàn màn hình và icon menu, nhãn trạng thái + thanh tiến trình (chỉ khi đang chạy hoặc lỗi), khung log chọn / sao chép được, hàng nút Chia sẻ và Hủy / Thoát.
+// Bảng log thường (shell = "live", hoặc Thu nhỏ từ toàn màn hình). Bố cục y hệt toàn màn hình: hàng tiêu đề có icon Toàn màn hình và icon menu,
+// nhãn trạng thái + thanh tiến trình (chỉ khi đang chạy hoặc lỗi), khung log chọn / sao chép được, hàng nút Chia sẻ và Hủy / Thoát.
+// Xoay DỌC: tấm trượt từ ĐÁY màn hình lên (BottomSheet, nổi cách mép 16dp, cao 60% màn hình).
+// Xoay NGANG: dialog giữa màn hình như dialog nhỏ gọn (FitDialog), khung log giãn hết chiều cao khả dụng.
 @Composable
 fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
-    BottomSheet(
-        show = entry != null && !entry.full,
-        // Đang chạy: chạm ra ngoài và Back đều không đóng log (BottomSheet dùng chung một callback cho cả hai);
-        // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
-        onDismissRequest = { if (last?.running != true) onDismiss() },
-    ) {
-        last?.let { shown ->
-            val output = shown.output
-            LogHeader(shown, onHide)
-            // Ô giữ chỗ cao đúng [LogFullMargin]: thanh tiến trình nằm giữa, ẩn đi thì khoảng cách tiêu đề - khung log vẫn là 16dp.
-            Box(Modifier.fillMaxWidth().height(LogFullMargin), contentAlignment = Alignment.Center) {
-                LogProgress(shown)
-            }
-            // Khung log giãn hết phần còn lại của tấm (dọc lẫn ngang), thêm dòng thì cuộn chứ không nở ra.
-            LogSelectableCard(shown, output, Modifier.weight(1f), full = false)
-            Spacer(Modifier.height(LogFullMargin))
-            LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
-        }
+    val config = LocalConfiguration.current
+    val landscape = config.screenWidthDp > config.screenHeightDp
+    val visible = entry != null && !entry.full
+    // Đang chạy: chạm ra ngoài và Back đều không đóng log (một callback dùng chung cho cả hai);
+    // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
+    val dismissRequest: () -> Unit = { if (last?.running != true) onDismiss() }
+    BottomSheet(show = visible && !landscape, onDismissRequest = dismissRequest) {
+        last?.let { shown -> LogBody(shown, LogFullMargin, onCancel, onDismiss, onHide) }
     }
+    FitDialog(show = visible && landscape, onDismissRequest = dismissRequest, blur = false) {
+        last?.let { shown -> LogBody(shown, LogDialogMargin, onCancel, onDismiss, onHide) }
+    }
+}
+
+/** Nội dung bảng log thường (dùng chung cho tấm đáy và dialog giữa màn hình); [margin] là khoảng cách giữa các khối. Khung log giãn hết phần còn lại, thêm dòng thì cuộn. */
+@Composable
+private fun ColumnScope.LogBody(shown: LogEntry, margin: Dp, onCancel: () -> Unit, onDismiss: () -> Unit, onHide: () -> Unit) {
+    LogHeader(shown, onHide)
+    // Ô giữ chỗ cao đúng [margin]: thanh tiến trình nằm giữa, ẩn đi thì khoảng cách tiêu đề - khung log vẫn là [margin].
+    Box(Modifier.fillMaxWidth().height(margin), contentAlignment = Alignment.Center) {
+        LogProgress(shown)
+    }
+    LogSelectableCard(shown, shown.output, Modifier.weight(1f), full = false)
+    Spacer(Modifier.height(margin))
+    LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
 }
 
 // Log live toàn màn hình: mở khi shell = "full" hoặc bấm "Toàn màn hình". Vẽ thẳng trong cây giao diện chính (không phải cửa sổ riêng)

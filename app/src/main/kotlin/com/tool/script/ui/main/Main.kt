@@ -669,7 +669,7 @@ fun MainScreen(
                     onGlassChange = onGlassChange,
                     update = update,
                 )
-                // Bảng log thường vẽ ở gốc dạng tấm trượt từ đáy lên (BottomSheet): dọc dính đáy, ngang lấp đầy chiều cao.
+                // Bảng log thường vẽ ở gốc: dọc là tấm trượt từ đáy lên (BottomSheet), ngang là dialog giữa màn hình (FitDialog), xem LogDialog.
                 LogDialog(
                     entry = feedback.log,
                     onDismiss = { feedback.log = null },
