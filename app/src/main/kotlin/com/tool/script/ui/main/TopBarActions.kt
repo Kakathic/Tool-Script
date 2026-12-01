@@ -104,6 +104,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.basic.Checkbox
+import com.tool.script.ui.theme.appCheckboxColors
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -236,6 +237,7 @@ internal fun SettingsToggleRow(toggle: SettingToggle) {
         Spacer(Modifier.width(12.dp))
         Checkbox(
             state = if (on) ToggleableState.On else ToggleableState.Off,
+            colors = appCheckboxColors(),
             onClick = { toggle.onChange(!on) },
         )
     }

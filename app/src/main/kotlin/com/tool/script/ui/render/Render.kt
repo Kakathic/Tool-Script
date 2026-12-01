@@ -93,6 +93,7 @@ import com.tool.script.ui.main.LocalTranslucentCards
 import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.settingsCardColor
 import top.yukonga.miuix.kmp.basic.Checkbox
+import com.tool.script.ui.theme.appCheckboxColors
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -460,6 +461,7 @@ private fun CheckboxItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
         Checkbox(
             state = if (checked) ToggleableState.On else ToggleableState.Off,
             enabled = isEnabled,
+            colors = appCheckboxColors(),
             onClick = { onChange(!checked) },
         )
     }
@@ -803,6 +805,7 @@ private fun ChoiceCard(
         } else {
             Checkbox(
                 state = if (checked) ToggleableState.On else ToggleableState.Off,
+                colors = appCheckboxColors(),
                 onClick = onClick,
             )
         }

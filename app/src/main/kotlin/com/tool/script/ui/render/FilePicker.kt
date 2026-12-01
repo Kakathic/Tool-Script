@@ -96,6 +96,7 @@ import com.tool.script.util.Util
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
+import com.tool.script.ui.theme.appCheckboxColors
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -467,7 +468,7 @@ internal fun FilePicker(
                                         style = MiuixTheme.textStyles.body2,
                                         modifier = Modifier.padding(end = 8.dp),
                                     )
-                                    Checkbox(state = allState, enabled = canSelectAll, onClick = { toggleAll() })
+                                    Checkbox(state = allState, enabled = canSelectAll, colors = appCheckboxColors(), onClick = { toggleAll() })
                                 }
                             }
                         },
@@ -534,7 +535,7 @@ internal fun FilePicker(
                                 endActions = {
                                     if (selectable) {
                                         if (multi) {
-                                            Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, onClick = { toggle(path) })
+                                            Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, colors = appCheckboxColors(), onClick = { toggle(path) })
                                         } else {
                                             // Chọn một: chấm tròn cũng phải bấm được (trước đây chỉ hiển thị nên chạm vào bị hàng hiểu là "mở thư mục"). Vùng chạm nới 8dp, offset giữ chấm đúng chỗ cũ.
                                             Box(

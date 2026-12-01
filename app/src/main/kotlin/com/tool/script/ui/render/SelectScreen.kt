@@ -77,6 +77,7 @@ import java.text.Normalizer
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
+import com.tool.script.ui.theme.appCheckboxColors
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import com.tool.script.ui.theme.DialogButton
@@ -426,6 +427,7 @@ internal fun SelectFullScreen(
                                     Checkbox(
                                         state = allState,
                                         enabled = visible.isNotEmpty() && !loading,
+                                        colors = appCheckboxColors(),
                                         onClick = { toggleAll() },
                                     )
                                 },
@@ -490,6 +492,7 @@ internal fun SelectFullScreen(
                                             if (multi) {
                                                 Checkbox(
                                                     state = if (checked) ToggleableState.On else ToggleableState.Off,
+                                                    colors = appCheckboxColors(),
                                                     onClick = { click() },
                                                 )
                                             } else {
