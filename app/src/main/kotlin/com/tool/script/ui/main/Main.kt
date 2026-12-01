@@ -467,7 +467,17 @@ fun MainScreen(
                                             },
                                         )
                                     },
-                                    snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
+                                    snackbarHost = {
+                                        // Scaffold đã nâng snackbar lên trên thanh hệ thống; thêm phần còn lại để nổi TRÊN viên thuốc kính (đáy viên thuốc + khoảng hở FabBottomGap),
+                                        // không có viên thuốc thì dùng lề đáy tự động (thẳng hàng với dialog); thanh tab thường (bottomBar) thì Scaffold tự đặt trên thanh.
+                                        val systemBottom = rememberSystemBottomInset()
+                                        val snackbarBottom = when {
+                                            floatingBar -> (floatingBarHeight + FabBottomGap - systemBottom).coerceAtLeast(0.dp)
+                                            pages.size >= 2 -> 0.dp
+                                            else -> autoBottomGap(systemBottom)
+                                        }
+                                        SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(start = SnackbarHostSideInset, end = SnackbarHostSideInset, bottom = snackbarBottom))
+                                    },
                                     bottomBar = {
                                         if (pages.size >= 2 && !floatingBar) {
                                             NavigationBar(
@@ -947,7 +957,12 @@ private fun SubPageScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(horizontal = SnackbarHostSideInset)) },
+        snackbarHost = {
+            // Không có thanh nút đáy thì dùng lề đáy tự động (thẳng hàng với dialog và viên thuốc kính); có thanh nút thì Scaffold tự đặt snackbar trên thanh.
+            val hasBottomBar = page.dialog && sheetFull && !hideDialogButtons
+            val snackbarBottom = if (hasBottomBar) 0.dp else autoBottomGap(rememberSystemBottomInset())
+            SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(start = SnackbarHostSideInset, end = SnackbarHostSideInset, bottom = snackbarBottom))
+        },
         bottomBar = { if (page.dialog && sheetFull && !hideDialogButtons) DialogButtons(onCancel = onBack, onConfirm = onConfirm) },
         containerColor = MiuixTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
     ) { inner ->
