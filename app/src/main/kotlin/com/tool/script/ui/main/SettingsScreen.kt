@@ -171,7 +171,7 @@ private fun SettingsMainPage(
     val scroll = rememberScrollState()
     val activatePx = with(LocalDensity.current) { GlassBarBandOverhang.roundToPx() }
     val scrolled by remember(scroll, activatePx) { derivedStateOf { scroll.value > activatePx } }
-    Scaffold(topBar = { LargeTitleTopBar(title = title, scrollBehavior = titleScroll, onBack = onBack, backdrop = backdrop) }) { inner ->
+    Scaffold(topBar = { LargeTitleTopBar(title = title, scrollBehavior = titleScroll, scrolled = scrolled, onBack = onBack, backdrop = backdrop) }) { inner ->
         Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier

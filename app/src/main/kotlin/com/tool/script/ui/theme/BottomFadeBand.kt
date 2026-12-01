@@ -5,6 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -69,20 +72,44 @@ fun TopFadeBand(height: Dp, modifier: Modifier = Modifier, fade: Dp = 12.dp, col
 /** Độ đục của dải phủ nhẹ dưới thanh trên kính ở mép trên (mờ dần về trong suốt ở đáy dải). */
 private const val GLASS_TOP_VEIL_ALPHA = 0.4f
 
+/** Độ đục của đoạn đệm đậm đúng phần thanh trạng thái (che blur / nội dung cuộn qua phía sau thanh trạng thái). */
+private const val GLASS_STATUS_VEIL_ALPHA = 0.7f
+
+/** Đoạn chuyển mượt từ đệm đậm của thanh trạng thái sang dải phủ nhẹ bên dưới. */
+private val GlassStatusVeilBlend = 12.dp
+
 /**
  * Dải phủ nhẹ che phần nội dung bị thanh trên kính làm mờ (màn hình chính, trang con ở giao diện kính). Đặt ở đỉnh (`Modifier.align(Alignment.TopCenter)`),
  * NGOÀI lớp backdrop để thanh kính không lấy mẫu chính dải này; nằm dưới thanh, không nhận chạm. [height] gồm thanh trạng thái, thanh trên và đoạn dải mờ thêm.
  * [visible] = false thì mờ đi (dùng khi danh sách chưa cuộn khỏi đầu: lúc đó thanh chưa có chất liệu kính).
+ * [statusHeight] là chiều cao thanh trạng thái (mặc định theo inset hệ thống): đoạn này đệm đậm hơn ([GLASS_STATUS_VEIL_ALPHA]) rồi chuyển mượt sang dải nhẹ ở dưới.
  */
 @Composable
-fun GlassTopVeil(height: Dp, visible: Boolean, modifier: Modifier = Modifier, color: Color = MiuixTheme.colorScheme.surface) {
+fun GlassTopVeil(
+    height: Dp,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    color: Color = MiuixTheme.colorScheme.surface,
+    statusHeight: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+) {
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "glassTopVeil")
     if (shown <= 0f) return
+    val total = height.value.coerceAtLeast(1f)
+    val statusEnd = (statusHeight.value / total).coerceIn(0f, 1f)
+    val blendEnd = ((statusHeight + GlassStatusVeilBlend).value / total).coerceIn(statusEnd, 1f)
+    // Dải nhẹ gốc: GLASS_TOP_VEIL_ALPHA ở đỉnh, giảm tuyến tính về trong suốt ở đáy; đoạn chuyển nối vào đúng giá trị của nó.
+    val lightAtBlend = GLASS_TOP_VEIL_ALPHA * (1f - blendEnd)
+    val brush = Brush.verticalGradient(
+        0f to color.copy(alpha = GLASS_STATUS_VEIL_ALPHA),
+        statusEnd to color.copy(alpha = GLASS_STATUS_VEIL_ALPHA),
+        blendEnd to color.copy(alpha = lightAtBlend),
+        1f to Color.Transparent,
+    )
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
             .alpha(shown)
-            .background(Brush.verticalGradient(listOf(color.copy(alpha = GLASS_TOP_VEIL_ALPHA), Color.Transparent))),
+            .background(brush),
     )
 }

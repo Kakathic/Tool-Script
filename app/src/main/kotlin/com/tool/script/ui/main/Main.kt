@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -727,19 +728,26 @@ internal fun AppTopBar(
  * (thường: TopAppBar của Miuix; kính: GlassTopAppBar).
  * Trạng thái nằm trong [scrollBehavior]; gắn `Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)` vào vùng nội dung cuộn.
  * [backdrop] khác null: nền thanh trong suốt và làm mờ phần nội dung cuộn phía dưới (xem BarBlur.kt).
+ * [scrolled] (giao diện kính): danh sách đã cuộn quá [GlassBarBandOverhang] chưa; chỉ khi đó nút chuyển sang viên kính và dải mờ mới hiện (cùng quy tắc với màn hình chính).
+ * Miuix tự bật ngay khi cuộn 1px (theo độ thu gọn của tiêu đề lớn) nên phải truyền ngưỡng này vào.
  */
 @Composable
 internal fun LargeTitleTopBar(
     title: String,
     scrollBehavior: ScrollBehavior,
+    scrolled: Boolean,
     onBack: (() -> Unit)? = null,
     backdrop: LayerBackdrop? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (LocalGlassEnabled.current) {
         // Giao diện kính: GlassTopAppBar có tiêu đề lớn thu gọn theo scrollBehavior, y hệt trang mẫu của Miuix.
+        // Dải mờ của Miuix chạy theo độ thu gọn tiêu đề (bắt đầu từ 0px), nên nhân thêm độ đục 0 / 1 theo [scrolled] (chuyển 100ms như màn hình chính) để chỉ hiện sau ngưỡng.
+        val bandAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(100, easing = LinearEasing), label = "subPageBand")
         GlassTopAppBar(
             title = title,
+            isContentScrolled = scrolled,
+            backgroundAlpha = { bandAlpha },
             expandable = true,
             largeTitle = title,
             scrollBehavior = scrollBehavior,
@@ -875,6 +883,7 @@ private fun SubPageScreen(
                     LargeTitleTopBar(
                         title = page.title,
                         scrollBehavior = titleScroll,
+                        scrolled = sheetScrolled,
                         onBack = onBack,
                         backdrop = backdrop,
                         actions = {
