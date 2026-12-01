@@ -929,6 +929,8 @@ private fun SubPageScreen(
     val imeBottom = if (fullSheet) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
     // Xoay ngang và bàn phím đang mở: ẩn Hủy / Xác nhận để ô nhập có chỗ (đóng bàn phím thì nút hiện lại).
     val hideDialogButtons = rememberLandscapeImeOpen()
+    // Dialog full màn hình và bàn phím đang mở (cả dọc lẫn ngang): ẩn thanh trên có nút X để ô nhập có chỗ (đóng bàn phím thì hiện lại).
+    val hideDialogTop = fullSheet && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Trang con thường: tiêu đề lớn thu nhỏ khi cuộn (mỗi trang một trạng thái riêng).
     val titleScroll = MiuixScrollBehavior()
     // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
@@ -939,7 +941,7 @@ private fun SubPageScreen(
         topBar = {
             Box(topBarModifier) {
                 if (page.dialog) {
-                    SheetTopBar(page.title, onCancel = onBack)
+                    if (!hideDialogTop) SheetTopBar(page.title, onCancel = onBack)
                 } else {
                     LargeTitleTopBar(
                         title = page.title,
