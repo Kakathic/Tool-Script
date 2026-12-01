@@ -94,7 +94,7 @@ desc  = "Ô đường dẫn và trình quản lý tệp: chọn tệp, thư mụ
 page  = "pages/types/file.toml"
 
 [[group]]
-title = ""
+title = "Menu và fab"
 
 [[group.item]]
 type  = "link"

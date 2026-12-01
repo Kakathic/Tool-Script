@@ -2,6 +2,7 @@ package com.tool.script.util
 
 import android.content.Context
 import android.os.Environment
+import android.system.Os
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -15,7 +16,7 @@ class PreparedEnv(val file: File, val unknownKeys: List<String>)
  */
 object EnvFile {
 
-    const val ASSET = "scripts/env.sh"
+    private const val MODE_700 = 448 // 0700 (hệ bát phân)
 
     private val KEY = Regex("@([A-Z][A-Z0-9_]*)@")
 
@@ -78,6 +79,7 @@ object EnvFile {
             dest.writeText(rendered, Charsets.UTF_8)
             tmp.delete()
         }
+        Os.chmod(dest.absolutePath, MODE_700)
         File(context.filesDir, "state").mkdirs()
         return PreparedEnv(dest, unknown)
     }
