@@ -105,7 +105,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // - Phần thân: các nhóm cài đặt (Tùy chọn, Liên kết) luôn hiện; khi có bản cập nhật thì nhóm Thay đổi (nhật ký của bản mới) hiện thêm NGAY TRÊN chúng, không ẩn chúng đi.
 // Nhật ký chạy lệnh không còn ở trang này (nằm trong cửa sổ menu của màn hình chính).
 
-private val ScreenEdge = 12.dp
+private val ScreenEdge = 16.dp
 private val UpdateButtonHeight = 34.dp
 
 /** Chiều rộng CỐ ĐỊNH của nút cập nhật ở mọi trạng thái: nhãn đổi (Kiểm tra, Đang kiểm tra…, phần trăm khi tải) thì nút không co giãn làm thẻ giới thiệu xếp lại. */

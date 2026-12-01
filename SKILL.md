@@ -24,7 +24,7 @@ description: Quy tắc làm việc và quy ước giao diện cho dự án Andro
 
 ### Lề và khoảng cách
 
-- Lề ngang là 16dp tính từ mép ngăn, đáy là 12dp. Tiêu đề, dòng log, vạch kẻ và tiêu đề nhóm đều dùng 16dp.
+- Ưu tiên dùng lề của tính năng tương tự
 
 ### Hộp thoại (dialog)
 
