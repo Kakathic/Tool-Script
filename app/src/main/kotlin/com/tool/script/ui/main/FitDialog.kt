@@ -124,7 +124,8 @@ fun FitDialog(
                     // Nuốt chạm bên trong khung để không bị tính là chạm ra ngoài.
                     .pointerInput(Unit) { detectTapGestures { } }
                     .then(surface)
-                    .padding(24.dp),
+                    // Có tiêu đề thì đệm trên 16dp (sát mép trên hơn), không có tiêu đề giữ 24dp như cũ; trái / phải / dưới vẫn 24dp.
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = if (title != null) 16.dp else 24.dp),
             ) {
                 title?.let {
                     Text(
