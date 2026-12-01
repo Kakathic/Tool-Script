@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -41,12 +40,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** Lề ngoài của tấm: cách mép trái và phải 16dp (khớp lề dialog). */
 private val SheetSideMargin = 16.dp
 
-/** Lề ngoài của tấm: cách đáy (cộng thanh điều hướng) 12dp. */
-private val SheetBottomMargin = 12.dp
-
 /**
  * Tấm trượt từ ĐÁY màn hình lên (bảng log live thu nhỏ ở màn hình DỌC; màn hình ngang dùng [FitDialog] giữa màn hình).
- * Nổi sát đáy: cách mép trái / phải 16dp và cách đáy 12dp (đáy cộng thêm thanh điều hướng), bo cả 4 góc, cao [heightFraction] chiều cao màn hình;
+ * Nổi sát đáy: cách mép trái / phải 16dp và cách đáy theo lề đáy tự động ([autoBottomOffset], thẳng hàng với viên thuốc kính), bo cả 4 góc, cao [heightFraction] chiều cao màn hình;
  * nội dung có lề trong 16dp (khớp log toàn màn hình). Mở thì trượt từ dưới lên, đóng thì trượt xuống.
  * Nền phía sau chỉ phủ lớp tối (không làm mờ). Chạm ra ngoài hoặc Back gọi [onDismissRequest].
  * Khung có chiều cao cố định nên [content] nên dùng weight(1f) cho vùng cuộn.
@@ -61,6 +57,8 @@ fun BottomSheet(
     val glass = LocalGlassEnabled.current
     val currentDismiss by rememberUpdatedState(onDismissRequest)
     BackHandler(enabled = show) { currentDismiss() }
+    // Lề đáy tự động (cùng quy tắc viên thuốc kính): tổng khoảng cách từ mép dưới màn hình tới đáy tấm.
+    val bottomOffset = autoBottomOffset(rememberSystemBottomInset())
 
     // Chỉ vẽ khi đang hiện hoặc đang chạy hiệu ứng đóng; ẩn hẳn thì không chiếm chỗ.
     val state = remember { MutableTransitionState(false) }
@@ -108,8 +106,7 @@ fun BottomSheet(
                 Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(heightFraction)
-                    .navigationBarsPadding()
-                    .padding(start = SheetSideMargin, end = SheetSideMargin, bottom = SheetBottomMargin),
+                    .padding(start = SheetSideMargin, end = SheetSideMargin, bottom = bottomOffset),
             ) {
                 Column(
                     modifier = Modifier
