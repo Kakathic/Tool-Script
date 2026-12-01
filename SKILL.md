@@ -19,7 +19,7 @@ description: Quy tắc làm việc và quy ước giao diện cho dự án Andro
 ## Quy ước giao diện
 
 - Ưu tiên dùng miuix đã có
-- Icon ưu tiên dùng Material Symbols dạng bo tròn (Rounded): SVG đặt trong `assets/configs/icons/` hoặc Vector Drawable trong `res/drawable`, không dùng icon của Miuix
+- Icon ưu tiên dùng bộ Material Icons dạng bo tròn (Rounded) trên fonts.google.com/icons (icon.set=Material+Icons); chỉ khi bộ này không có thì tham khảo Material Symbols Rounded: SVG đặt trong `assets/configs/icons/` hoặc Vector Drawable trong `res/drawable`, không dùng icon của Miuix
 - Hỗ trợ cả màn hình dọc và ngang
 
 ### Lề và khoảng cách
