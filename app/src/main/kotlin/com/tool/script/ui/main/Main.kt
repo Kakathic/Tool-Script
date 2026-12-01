@@ -476,7 +476,13 @@ fun MainScreen(
                                             pages.size >= 2 -> 0.dp
                                             else -> autoBottomGap(systemBottom)
                                         }
-                                        SnackbarHost(feedback.snackbarState, modifier = Modifier.padding(start = SnackbarHostSideInset, end = SnackbarHostSideInset, bottom = snackbarBottom))
+                                        SnackbarHost(
+                                            feedback.snackbarState,
+                                            modifier = Modifier
+                                                .padding(start = SnackbarHostSideInset, end = SnackbarHostSideInset, bottom = snackbarBottom)
+                                                // Hạ Snackbar xuống gần sát NavigationBar của màn hình chính.
+                                                .offset(y = if (pages.size >= 2 && !floatingBar) 8.dp else 0.dp),
+                                        )
                                     },
                                     bottomBar = {
                                         if (pages.size >= 2 && !floatingBar) {
