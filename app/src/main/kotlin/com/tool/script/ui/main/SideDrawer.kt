@@ -3,12 +3,15 @@ package com.tool.script.ui.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,16 +27,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.layout.DialogDefaults
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -46,7 +60,7 @@ fun SideDrawer(
     show: Boolean,
     onDismissRequest: () -> Unit,
     title: String? = null,
-    widthFraction: Float = 0.9f,
+    widthFraction: Float = 0.8f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassEnabled.current
@@ -58,6 +72,23 @@ fun SideDrawer(
         }
     }
     BackHandler(enabled = show) { onDismissRequest() }
+
+    // Vuốt ngược: [dragX] (<= 0) là độ kéo ngăn sang trái. Đang kéo thì theo ngón tay ngay (snap), thả mà chưa đủ ngưỡng thì bật lại có hiệu ứng.
+    // Thả quá ngưỡng thì gọi onDismissRequest và giữ nguyên [dragX]: hiệu ứng đóng chạy tiếp từ vị trí đang kéo (không giật về 0 rồi mới trượt).
+    // pointerInput(Unit) chạy suốt vòng đời nên đọc callback mới nhất qua rememberUpdatedState.
+    val currentDismiss by rememberUpdatedState(onDismissRequest)
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var panelWidth by remember { mutableIntStateOf(0) }
+    val shownX by animateFloatAsState(dragX, if (dragging) snap() else tween(200), label = "drawerDrag")
+    // Đã đóng xong (hoặc mở lại khi còn dư độ kéo): đặt độ kéo về 0 không hiệu ứng để lần mở sau trượt vào đúng vị trí.
+    LaunchedEffect(show) {
+        if (!show) delay(300)
+        if (dragX != 0f) {
+            dragging = true
+            dragX = 0f
+        }
+    }
 
     // Không có blur: tự vẽ lớp tối nhẹ.
     if (requests == null) {
@@ -74,12 +105,31 @@ fun SideDrawer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onTap = { onDismissRequest() }) },
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismissRequest() }) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = {
+                            dragging = false
+                            if (dragX < -(if (panelWidth > 0) panelWidth / 4f else 200f)) currentDismiss() else dragX = 0f
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            dragX = 0f
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragX = (dragX + amount).coerceAtMost(0f)
+                        },
+                    )
+                },
         ) {
             val container = if (glass) GlassDialogDefaults.containerColor() else DialogDefaults.backgroundColor()
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
+                    .graphicsLayer { translationX = shownX }
+                    .onSizeChanged { panelWidth = it.width }
                     .fillMaxHeight()
                     .fillMaxWidth(widthFraction)
                     // Nuốt chạm bên trong ngăn để không bị tính là chạm ra ngoài.

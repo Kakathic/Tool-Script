@@ -590,11 +590,18 @@ internal fun SettingsLinkItem(icon: String, label: String, url: String) {
     }
 }
 
-/** Dòng log trong nhóm Nhật ký chạy script: chấm màu theo trạng thái, tên tính năng, trạng thái bên phải. Bấm để mở lại log; nhấn giữ ([onLongClick], null thì bỏ qua) để xóa. */
+/** Một mục của menu thả xuống khi nhấn giữ dòng log ([SettingsLogItem]). */
+internal class LogMenuItem(val label: String, val onClick: () -> Unit)
+
+/**
+ * Dòng log trong nhóm Nhật ký chạy script: chấm màu theo trạng thái, tên tính năng, trạng thái bên phải (không có khung nền riêng).
+ * Bấm để mở lại log; nhấn giữ thì hiện menu thả xuống gồm các mục [menu] (rỗng thì không nhấn giữ được).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SettingsLogItem(entry: LogEntry, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun SettingsLogItem(entry: LogEntry, menu: List<LogMenuItem> = emptyList(), onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
     val status = entry.status
     val dot = when (status) {
         LogStatus.Running -> MiuixTheme.colorScheme.primary
@@ -609,26 +616,49 @@ internal fun SettingsLogItem(entry: LogEntry, onLongClick: (() -> Unit)? = null,
         LogStatus.TimedOut -> stringResource(R.string.log_state_timeout)
         LogStatus.Cancelled -> stringResource(R.string.log_state_cancelled)
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick?.let { action ->
-                    {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        action()
-                    }
-                },
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.width(12.dp))
-        Text(text = entry.title, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text(text = state, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantActions, maxLines = 1)
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = if (menu.isEmpty()) null else {
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menuOpen = true
+                        }
+                    },
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(12.dp))
+            Text(text = entry.title, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Text(text = state, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantActions, maxLines = 1)
+        }
+        // Menu thả xuống (OverlayListPopup + DropdownImpl của Miuix, như menu ba chấm của log): neo theo dòng, căn mép phải.
+        OverlayListPopup(
+            show = menuOpen,
+            alignment = PopupPositionProvider.Align.End,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            ListPopupColumn {
+                menu.forEachIndexed { index, item ->
+                    DropdownImpl(
+                        text = item.label,
+                        optionSize = menu.size,
+                        isSelected = false,
+                        index = index,
+                        onSelectedIndexChange = {
+                            menuOpen = false
+                            item.onClick()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 

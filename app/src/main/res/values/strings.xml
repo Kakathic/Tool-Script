@@ -86,6 +86,7 @@
     <string name="menu_section_log">Script run logs</string>
     <string name="log_history_empty">No logs yet</string>
     <string name="action_delete">Delete</string>
+    <string name="action_open">Open</string>
     <string name="confirm_delete_log">Delete log \"%1$s\"?</string>
     <string name="log_state_running">Running</string>
     <string name="log_state_done">Done</string>

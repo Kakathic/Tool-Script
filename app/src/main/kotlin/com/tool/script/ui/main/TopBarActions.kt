@@ -39,6 +39,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import android.widget.Toast
+import com.tool.script.util.CopyResult
+import com.tool.script.util.copyToClipboard
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
 import com.tool.script.ui.theme.DialogButton
@@ -467,10 +470,10 @@ fun SettingsDialog(
 }
 
 /**
- * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 90% màn hình, cao hết màn hình ([SideDrawer]).
- * Chạm vào vùng bên phải ngoài ngăn, hoặc Back để đóng.
+ * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
+ * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
  * Bên trong là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
- * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log đã xong để hiện popup xác nhận xóa log đó ([onDeleteLog]).
+ * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
 fun MenuDialog(
@@ -527,6 +530,7 @@ fun MenuDialog(
  */
 @Composable
 private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, onRequestDelete: (LogEntry) -> Unit) {
+    val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(true) }
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "logArrow")
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -558,16 +562,29 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
             enter = fadeIn(tween(180)) + expandVertically(tween(200)),
             exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
         ) {
-            Column(Modifier.padding(top = 2.dp)) {
-                SettingsCard {
-                    if (logs.isEmpty()) {
-                        SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
-                    } else {
-                        logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                            if (index > 0) SettingsRowDivider()
-                            // Log đang chạy không xóa được nên không có nhấn giữ.
-                            SettingsLogItem(entry, onLongClick = if (entry.running) null else ({ onRequestDelete(entry) })) { onOpenLog(entry) }
+            // Không có khung bao quanh: các dòng log nằm thẳng trên nền ngăn menu, giữ vạch kẻ mảnh giữa các dòng.
+            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                if (logs.isEmpty()) {
+                    SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
+                } else {
+                    logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
+                        if (index > 0) SettingsRowDivider()
+                        // Nhấn giữ: menu thả xuống Mở / Sao chép log / Xóa. Log đang chạy không xóa được nên không có mục Xóa.
+                        val menu = buildList {
+                            add(LogMenuItem(stringResource(R.string.action_open)) { onOpenLog(entry) })
+                            add(
+                                LogMenuItem(stringResource(R.string.log_copy)) {
+                                    val message = when (copyToClipboard(context, entry.title, entry.output)) {
+                                        CopyResult.Full -> R.string.log_copied
+                                        CopyResult.Truncated -> R.string.log_copied_truncated
+                                        CopyResult.Failed -> R.string.log_copy_failed
+                                    }
+                                    Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                            if (!entry.running) add(LogMenuItem(stringResource(R.string.action_delete)) { onRequestDelete(entry) })
                         }
+                        SettingsLogItem(entry, menu) { onOpenLog(entry) }
                     }
                 }
             }
@@ -575,8 +592,8 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
     }
 }
 
-/** Chiều rộng ngăn menu so với chiều rộng màn hình (90%). */
-private const val MENU_WINDOW_FRACTION = 0.9f
+/** Chiều rộng ngăn menu so với chiều rộng màn hình (80%). */
+private const val MENU_WINDOW_FRACTION = 0.8f
 
 private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
 

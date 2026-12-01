@@ -81,6 +81,7 @@
     <string name="menu_section_log">Nhật ký chạy script</string>
     <string name="log_history_empty">Chưa có log nào</string>
     <string name="action_delete">Xóa</string>
+    <string name="action_open">Mở</string>
     <string name="confirm_delete_log">Xóa log \"%1$s\"?</string>
     <string name="log_state_running">Đang chạy</string>
     <string name="log_state_done">Xong</string>
