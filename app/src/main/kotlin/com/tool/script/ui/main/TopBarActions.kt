@@ -539,7 +539,6 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -547,14 +546,14 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
             Text(
                 text = stringResource(R.string.menu_section_log),
                 color = summaryColor,
-                fontSize = 13.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
             AsyncImage(
                 model = Util.iconModel(AppIcons.BarChevron),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp).rotate(arrow),
+                modifier = Modifier.size(20.dp).rotate(arrow),
                 colorFilter = ColorFilter.tint(summaryColor),
             )
         }

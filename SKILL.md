@@ -35,5 +35,5 @@ description: Quy tắc làm việc và quy ước giao diện cho dự án Andro
 
 1. Đọc đoạn code liên quan và tìm nguyên nhân gốc trước khi sửa.
 2. Sửa đúng phần liên quan, giữ phong cách và chú thích tiếng Việt sẵn có trong code.
-3. Kiểm tra các nơi dùng chung component để không làm hỏng màn hình khác.
-4. Đóng gói file đã sửa vào zip, liệt kê thay đổi.
+3. Kiểm tra các nơi dùng chung component để không làm hỏng màn hình khác, ưu tiên dùng chung tính năng nếu có và phải hỏi để xác nhận.
+4. Đóng gói file đã sửa vào zip, mỗi lần gửi zip là tên khác nhau hoặc thêm số sau tên.
