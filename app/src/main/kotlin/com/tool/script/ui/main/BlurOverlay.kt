@@ -33,6 +33,17 @@ val AppDialogCornerRadius = 16.dp
 /** Lề ngoài của khung dialog (BlurDialog): rộng 16dp cách mép trái / phải, cao 12dp cách đáy (Miuix chỉ dùng chiều cao cho lề đáy). */
 val AppDialogOutsideMargin = DpSize(16.dp, 12.dp)
 
+/**
+ * Lề đáy tự động: khoảng cách cố định phía TRÊN thanh hệ thống ở đáy (thanh điều hướng / vùng cử chỉ / caption bar).
+ * Phần thanh hệ thống do insets tự cộng (Miuix với dialog, windowInsets với [FitDialog] và thanh nút Hủy / Xác nhận, tính trực tiếp với viên thuốc kính),
+ * nên tổng khoảng cách tới mép dưới màn hình = chiều cao thanh hệ thống + [AutoBottomGap], đổi theo máy (3 nút, vuốt cử chỉ, ẩn thanh) mà không bao giờ dính sát thanh.
+ * Dùng chung cho viên thuốc kính ([FloatingGlassTabBar]), dialog nhỏ bật `autoBottomMargin` và thanh nút đáy của dialog toàn màn hình, để các đáy thẳng hàng nhau.
+ */
+val AutoBottomGap = 16.dp
+
+/** Như [AppDialogOutsideMargin] nhưng lề đáy là [AutoBottomGap] (dialog bật `autoBottomMargin`). */
+val AutoDialogOutsideMargin = DpSize(AppDialogOutsideMargin.width, AutoBottomGap)
+
 /** Số lớp phủ đang yêu cầu làm mờ nền. */
 @Stable
 class BlurRequests {
@@ -65,8 +76,11 @@ fun BlurDialog(
     blur: Boolean = centered,
     // Cho phép dùng GlassDialog khi bật Giao diện kính. Mặc định chỉ dialog nhỏ; CompactDialog đặt fullScreen = true (để vẽ ở Scaffold gốc) nhưng vẫn là dialog nhỏ nên bật tay.
     glassStyle: Boolean = !fullScreen,
+    // true = lề đáy tự động ([AutoDialogOutsideMargin]: thanh hệ thống + 16dp, thẳng hàng với viên thuốc kính); mặc định giữ 12dp như cũ.
+    autoBottomMargin: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val outsideMargin = if (autoBottomMargin) AutoDialogOutsideMargin else AppDialogOutsideMargin
     val rawContent = content
     // Mọi thẻ item bên trong dialog dùng nền trong suốt (xem LocalTranslucentCards).
     val content: @Composable () -> Unit = { CompositionLocalProvider(LocalTranslucentCards provides true) { rawContent() } }
@@ -94,7 +108,7 @@ fun BlurDialog(
             enableWindowDim = requests == null,
             backdrop = LocalGlassBackdrop.current,
             largeScreen = if (centered) true else null,
-            outsideMargin = AppDialogOutsideMargin,
+            outsideMargin = outsideMargin,
             cornerRadius = AppDialogCornerRadius,
             content = content,
         )
@@ -108,7 +122,7 @@ fun BlurDialog(
         onDismissRequest = onDismissRequest,
         largeScreen = if (centered) true else null,
         renderInRootScaffold = fullScreen || allRequests != null,
-        outsideMargin = AppDialogOutsideMargin,
+        outsideMargin = outsideMargin,
         cornerRadius = AppDialogCornerRadius,
         content = content,
     )

@@ -1078,6 +1078,7 @@ fun ConfirmDialog(message: String?, onConfirm: () -> Unit, onDismiss: () -> Unit
         title = stringResource(R.string.action_confirm),
         summary = last,
         onDismissRequest = onDismiss,
+        autoBottomMargin = true,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))

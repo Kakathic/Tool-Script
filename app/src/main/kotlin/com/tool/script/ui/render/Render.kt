@@ -718,7 +718,7 @@ private fun MultiSelectItem(item: Item, env: RenderEnv, modifier: Modifier, enab
             }
         },
     )
-    BlurDialog(show = showDialog && !fullScreen, title = item.title, onDismissRequest = { showDialog = false }) {
+    BlurDialog(show = showDialog && !fullScreen, title = item.title, onDismissRequest = { showDialog = false }, autoBottomMargin = true) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item.options.chunked(item.columns).forEach { rowOptions ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1036,7 +1036,7 @@ private fun SingleSelectItem(item: Item, env: RenderEnv, modifier: Modifier, ena
             }
         },
     )
-    BlurDialog(show = showDialog && !fullScreen, title = item.title, onDismissRequest = { showDialog = false }) {
+    BlurDialog(show = showDialog && !fullScreen, title = item.title, onDismissRequest = { showDialog = false }, autoBottomMargin = true) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item.options.chunked(item.columns).forEach { rowOptions ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1093,7 +1093,7 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
     val pageEnv = remember(env) { env.asVarsOnly() }
     val hideButtons = rememberLandscapeImeOpen()
     // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
-    FitDialog(show = show, onDismissRequest = onBack, title = page.title) {
+    FitDialog(show = show, onDismissRequest = onBack, title = page.title, autoBottomMargin = true) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
         CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
         val contentScroll = rememberScrollState()
@@ -1142,7 +1142,9 @@ private fun DialogButtons(onCancel: () -> Unit, onConfirm: () -> Unit) {
             // imePadding đặt trước navigationBarsPadding: khi bàn phím hiện, imePadding đã tính cả phần thanh điều hướng nên không bị cộng đôi.
             .imePadding()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            // Lề đáy tự động: thanh hệ thống (ở trên) + AutoBottomGap, thẳng hàng với viên thuốc kính. Chiều cao thanh nút đổi theo nên Scaffold dồn danh sách,
+            // dải mờ và nút nổi lên theo (inner.calculateBottomPadding()), không cần chỉnh thêm ở chỗ khác.
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = AutoBottomGap),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         DialogButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))

@@ -59,6 +59,8 @@ fun FitDialog(
     title: String? = null,
     windowFraction: Float? = null,
     blur: Boolean = true,
+    // true = lề đáy tự động ([AutoBottomGap] phía trên thanh hệ thống, safeDrawing đã cộng thanh hệ thống và bàn phím); mặc định giữ 12dp như cũ.
+    autoBottomMargin: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassEnabled.current
@@ -76,8 +78,8 @@ fun FitDialog(
     // Dạng cửa sổ: tỉ lệ đã tạo lề quanh khung nên không chừa thêm lề cố định.
     val noVerticalMargin = windowFraction != null || config.screenWidthDp > config.screenHeightDp
     val topMargin = if (noVerticalMargin) 0.dp else 16.dp
-    // Lề đáy khung dialog: 12dp (cùng [AppDialogOutsideMargin]).
-    val bottomMargin = if (noVerticalMargin) 0.dp else AppDialogOutsideMargin.height
+    // Lề đáy khung dialog: 12dp (cùng [AppDialogOutsideMargin]); autoBottomMargin thì [AutoBottomGap] (16dp) phía trên thanh hệ thống.
+    val bottomMargin = if (noVerticalMargin) 0.dp else if (autoBottomMargin) AutoBottomGap else AppDialogOutsideMargin.height
     val horizontalMargin = if (windowFraction != null) 0.dp else 16.dp
 
     // Không có blur: tự vẽ lớp tối nhẹ như OverlayDialog.
