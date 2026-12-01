@@ -58,10 +58,12 @@ fun FitDialog(
     onDismissRequest: () -> Unit,
     title: String? = null,
     windowFraction: Float? = null,
+    blur: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassEnabled.current
-    val requests = LocalBlurRequests.current
+    // blur = false: không làm mờ nền, chỉ tự vẽ lớp tối (bảng log thường).
+    val requests = LocalBlurRequests.current.takeIf { blur }
     if (requests != null) {
         DisposableEffect(show) {
             if (show) requests.dialogs++

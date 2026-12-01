@@ -665,6 +665,13 @@ fun MainScreen(
                     onGlassChange = onGlassChange,
                     update = update,
                 )
+                // Bảng log thường vẽ ở gốc như dialog nhỏ gọn (FitDialog), để xoay ngang giãn hết chiều cao.
+                LogDialog(
+                    entry = feedback.log,
+                    onDismiss = { feedback.log = null },
+                    onCancel = { feedback.log?.cancel() },
+                    onHide = { feedback.log?.let { feedback.hideLog(it) } },
+                )
                 // Log toàn màn hình nằm ngoài lớp bị menu làm mờ, để menu ba chấm của chính log không làm mờ log.
                 LogFullScreen(
                     entry = feedback.log,
@@ -1155,12 +1162,6 @@ private fun variableIds(items: List<Item>): Set<String> = buildSet {
 /** BlurDialog / OverlayDialog của Miuix cần nằm trong Scaffold (nội dung), đặt ngoài thì không hiện. */
 @Composable
 private fun FeedbackDialogs(feedback: FeedbackHost, env: RenderEnv) {
-    LogDialog(
-        entry = feedback.log,
-        onDismiss = { feedback.log = null },
-        onCancel = { feedback.log?.cancel() },
-        onHide = { feedback.log?.let { feedback.hideLog(it) } },
-    )
     val confirm = env.confirm
     ConfirmDialog(
         message = confirm?.message,

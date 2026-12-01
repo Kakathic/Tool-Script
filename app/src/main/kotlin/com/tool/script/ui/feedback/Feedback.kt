@@ -114,6 +114,7 @@ import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.glassSurface
+import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.main.LocalBlurRequests
 import com.tool.script.ui.main.cardBlur
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -719,12 +720,15 @@ private val LogRed = Color(0xFFE5534B)
 fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onHide: () -> Unit) {
     var last by remember { mutableStateOf(entry) }
     if (entry != null) last = entry
-    BlurDialog(
+    // Xoay ngang: khung log giãn hết chiều cao khả dụng (FitDialog không bị giới hạn 2/3 chiều cao như dialog Miuix); xoay dọc giữ khung log cố định.
+    val config = LocalConfiguration.current
+    val landscape = config.screenWidthDp > config.screenHeightDp
+    FitDialog(
         show = entry != null && !entry.full,
-        title = null,
-        // Đang chạy: chạm ra ngoài không đóng log (Miuix dùng chung một callback cho chạm ngoài và Back, nên Back cũng tạm không đóng);
+        // Đang chạy: chạm ra ngoài và Back đều không đóng log (FitDialog dùng chung một callback cho cả hai);
         // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
-        onDismissRequest = if (last?.running == true) null else onDismiss,
+        onDismissRequest = { if (last?.running != true) onDismiss() },
+        blur = false,
     ) {
         last?.let { shown ->
             val output = shown.output
@@ -734,7 +738,7 @@ fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onH
                 Box(Modifier.fillMaxWidth().height(LogMargin), contentAlignment = Alignment.Center) {
                     LogProgress(shown)
                 }
-                LogSelectableCard(shown, output, Modifier.height(logCardHeight()), full = false)
+                LogSelectableCard(shown, output, if (landscape) Modifier.weight(1f) else Modifier.height(logCardHeight()), full = false)
                 Spacer(Modifier.height(LogMargin))
                 LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
             }
