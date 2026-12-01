@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -302,8 +303,11 @@ internal fun SelectFullScreen(
     val buttonBottomGap = autoBottomGap(rememberSystemBottomInset())
     val buttonBandHeight = SELECT_CONTROL_HEIGHT + SCREEN_MARGIN + buttonBottomGap + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    // Bàn phím đang mở (ô tìm được chạm): ẩn hàng tiêu đề trên cùng, hai nút Hủy / Xác nhận và dải mờ đáy để danh sách có thêm chỗ; đóng bàn phím thì hiện lại.
+    // Bàn phím đang mở (ô tìm được chạm): ẩn hai nút Hủy / Xác nhận và dải mờ đáy để danh sách có thêm chỗ; đóng bàn phím thì hiện lại.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // Hàng tiêu đề + mô tả chỉ ẩn khi xoay ngang (màn hình thấp); xoay dọc thì luôn hiện dù bàn phím đang mở.
+    val config = LocalConfiguration.current
+    val hideTitleRow = imeOpen && config.screenWidthDp > config.screenHeightDp
     // Hai nút ẩn thì danh sách không cần đệm cuối cho nút.
     val listBottomPad = if (imeOpen) 0.dp else buttonBandHeight
 
@@ -334,7 +338,7 @@ internal fun SelectFullScreen(
             ) {
                 // Danh sách kéo xuống tận đáy, cuộn xuyên qua phía sau hai nút; hai nút nổi ở đáy trên một dải mờ dần (BottomFadeBand).
                 Column(Modifier.fillMaxSize()) {
-                    if (!imeOpen) Row(
+                    if (!hideTitleRow) Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = SCREEN_MARGIN, bottom = SCREEN_MARGIN),
@@ -402,8 +406,8 @@ internal fun SelectFullScreen(
                             )
                         }
                     }
-                    // Hàng tiêu đề ẩn thì ô tìm vẫn cách mép trên SCREEN_MARGIN.
-                    if (imeOpen) Spacer(Modifier.height(SCREEN_MARGIN))
+                    // Hàng tiêu đề ẩn (xoay ngang + bàn phím) thì ô tìm vẫn cách mép trên SCREEN_MARGIN.
+                    if (hideTitleRow) Spacer(Modifier.height(SCREEN_MARGIN))
                     AppTextField(
                         value = query,
                         onValueChange = { query = it },

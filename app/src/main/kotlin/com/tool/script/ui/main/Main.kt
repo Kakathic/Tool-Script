@@ -929,8 +929,8 @@ private fun SubPageScreen(
     val imeBottom = if (fullSheet) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
     // Xoay ngang và bàn phím đang mở: ẩn Hủy / Xác nhận để ô nhập có chỗ (đóng bàn phím thì nút hiện lại).
     val hideDialogButtons = rememberLandscapeImeOpen()
-    // Dialog full màn hình và bàn phím đang mở (cả dọc lẫn ngang): ẩn thanh trên có nút X để ô nhập có chỗ (đóng bàn phím thì hiện lại).
-    val hideDialogTop = fullSheet && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // Dialog full màn hình, xoay ngang và bàn phím đang mở: ẩn thanh trên có nút X để ô nhập có chỗ; xoay dọc thì luôn hiện (đóng bàn phím thì hiện lại).
+    val hideDialogTop = fullSheet && hideDialogButtons
     // Trang con thường: tiêu đề lớn thu nhỏ khi cuộn (mỗi trang một trạng thái riêng).
     val titleScroll = MiuixScrollBehavior()
     // Menu ba chấm `[menu]`: trạng thái ở đây vì nút nằm ở thanh trên còn menu kính vẽ ở Box gốc bên dưới.
@@ -1110,7 +1110,8 @@ private fun CompactDialog(show: Boolean, page: SubPage, env: RenderEnv, onBack: 
     val pageEnv = remember(env) { env.asVarsOnly() }
     val hideButtons = rememberLandscapeImeOpen()
     // FitDialog ôm vừa nội dung, cao tối đa ~90% vùng khả dụng; vùng cuộn bên dưới chỉ cuộn khi nội dung vượt mức đó.
-    FitDialog(show = show, onDismissRequest = onBack, title = page.title, autoBottomMargin = true) {
+    // Xoay ngang và bàn phím đang mở: ẩn tiêu đề (cùng điều kiện với hai nút) để ô nhập có chỗ; xoay dọc thì giữ tiêu đề.
+    FitDialog(show = show, onDismissRequest = onBack, title = if (hideButtons) null else page.title, autoBottomMargin = true) {
         // Màn hình chọn của select: không dùng host ở gốc (bị popup này che), mở bằng cửa sổ riêng nằm trên dialog.
         CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
         val contentScroll = rememberScrollState()
