@@ -688,7 +688,7 @@ private suspend fun requestLegacyNotificationPermission(host: FeedbackHost, life
     return host.notificationsAllowed()
 }
 
-/** Khoảng cách giữa các khối và giữa các nút của bảng log thường (tấm đáy lẫn dialog giữa màn hình); 16dp ([LogFullMargin]) chỉ dành cho log toàn màn hình. */
+/** Khoảng cách giữa các khối của bảng log thường ở dialog giữa màn hình (xoay ngang). */
 private val LogDialogMargin = 12.dp
 
 /** Mọi lề và khoảng cách giữa các khối của log toàn màn hình (trên, dưới, trái, phải, giữa các khối); cũng là khoảng cách giữa hai nút ở hàng dưới cùng. */
@@ -718,7 +718,7 @@ fun LogDialog(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit, onH
     // chỉ đóng bằng nút Hủy rồi Thoát. Lệnh xong thì chạm ngoài / Back đóng như cũ.
     val dismissRequest: () -> Unit = { if (last?.running != true) onDismiss() }
     BottomSheet(show = visible && !landscape, onDismissRequest = dismissRequest) {
-        last?.let { shown -> LogBody(shown, LogDialogMargin, onCancel, onDismiss, onHide) }
+        last?.let { shown -> LogBody(shown, LogFullMargin, onCancel, onDismiss, onHide) }
     }
     FitDialog(show = visible && landscape, onDismissRequest = dismissRequest, blur = false) {
         last?.let { shown -> LogBody(shown, LogDialogMargin, onCancel, onDismiss, onHide) }
@@ -735,7 +735,7 @@ private fun ColumnScope.LogBody(shown: LogEntry, margin: Dp, onCancel: () -> Uni
     }
     LogSelectableCard(shown, shown.output, Modifier.weight(1f), full = false)
     Spacer(Modifier.height(margin))
-    LogActionRow(shown, gap = margin, onCancel = onCancel, onDismiss = onDismiss)
+    LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
 }
 
 // Log live toàn màn hình: mở khi shell = "full" hoặc bấm "Toàn màn hình". Vẽ thẳng trong cây giao diện chính (không phải cửa sổ riêng)
@@ -786,7 +786,7 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
                 }
                 LogSelectableCard(shown, output, Modifier.weight(1f), full = true)
                 Spacer(Modifier.height(LogFullMargin))
-                LogActionRow(shown, gap = LogFullMargin, onCancel = onCancel, onDismiss = onDismiss)
+                LogActionRow(shown, onCancel = onCancel, onDismiss = onDismiss)
             }
         }
     }
@@ -897,13 +897,13 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
     }
 }
 
-/** Hàng nút dưới cùng ([gap] là khoảng cách giữa hai nút: 16dp ở log toàn màn hình, 12dp ở bảng log thường): Chia sẻ, và nút Hủy (vàng) / Thoát (xanh dương) / Thoát: <mã> (đỏ nhạt) theo trạng thái. */
+/** Hàng nút dưới cùng: Chia sẻ, và nút Hủy (vàng) / Thoát (xanh dương) / Thoát: <mã> (đỏ nhạt) theo trạng thái. */
 @Composable
-private fun LogActionRow(entry: LogEntry, gap: Dp, onCancel: () -> Unit, onDismiss: () -> Unit) {
+private fun LogActionRow(entry: LogEntry, onCancel: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val glassButtons = LocalGlassEnabled.current
-    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(LogFullMargin)) {
         DialogButton(
             glass = glassButtons,
             text = stringResource(R.string.action_share),
