@@ -14,8 +14,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Hai job build chạy SONG SONG (mỗi job một máy ảo riêng) nên tổng thời gian chỉ bằng job lâu hơn, không cộng dồn.
-  # versionCode của hai bản giống nhau vì dùng chung GITHUB_RUN_NUMBER của lần chạy.
   build-release:
     name: Build release APK
     runs-on: ubuntu-latest
@@ -30,7 +28,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Job release là job duy nhất ghi cache Gradle (job debug chỉ đọc) để hai job chạy cùng lúc không tranh nhau lưu cache.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -42,6 +39,20 @@ jobs:
         run: |
           gradle :app:assembleRelease --stacktrace --warning-mode none -PversionCode="$GITHUB_RUN_NUMBER"
           cp app/build/outputs/apk/release/*.apk ToolScript-release.apk
+          {
+            echo "versionCode=$GITHUB_RUN_NUMBER"
+            echo
+            cat CHANGELOG.md
+          } > release-notes.md
+
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Tool Script (bản mới nhất)"
+          tag_name: "V1"
+          body_path: "release-notes.md"
+          files: |
+            ToolScript-release.apk
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
@@ -49,7 +60,7 @@ jobs:
           name: apk-release
           path: ToolScript-release.apk
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   build-debug:
     name: Build debug APK
@@ -82,41 +93,4 @@ jobs:
           name: apk-debug
           path: ToolScript-debug.apk
           if-no-files-found: error
-          retention-days: 1
-
-  # Đăng release chỉ khi CẢ HAI bản build xong (needs). Pull request chỉ build kiểm tra, không đăng.
-  publish:
-    name: Publish release
-    needs: [build-release, build-debug]
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Download APKs
-        uses: actions/download-artifact@v4
-        with:
-          pattern: apk-*
-          merge-multiple: true
-
-      # Mô tả release = dòng versionCode (app so phiên bản) + CHANGELOG.md (app hiện trong phần Nhật ký khi có bản mới).
-      # Phải chạy TRƯỚC bước đăng release, vì bước đó đọc release-notes.md.
-      - name: Release notes
-        run: |
-          {
-            echo "versionCode=$GITHUB_RUN_NUMBER"
-            echo
-            cat CHANGELOG.md
-          } > release-notes.md
-
-      - name: Release APK
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "Tool Script (bản mới nhất)"
-          tag_name: "V1"
-          body_path: "release-notes.md"
-          files: |
-            ToolScript-release.apk
-            ToolScript-debug.apk
+          retention-days: 7
