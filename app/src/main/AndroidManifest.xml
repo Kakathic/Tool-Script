@@ -71,7 +71,7 @@
              MANAGE_DOCUMENTS chỉ hệ thống giữ: app khác chỉ vào được khi người dùng tự chọn thư mục này trong trình chọn tệp. -->
         <provider
             android:name=".provider.HomeDocumentsProvider"
-            android:authorities="${applicationId}.documents"
+            android:authorities="${applicationId}.MTDataFilesProvider"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">
@@ -79,6 +79,15 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
+
+        <!-- Đi kèm provider theo chuẩn MT Manager (github.com/L-JINBIN/MTDataFilesProvider): MT mở Activity rỗng này để đánh thức app -->
+        <activity
+            android:name="bin.mt.file.content.MTDataFilesWakeUpActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="${applicationId}.MTDataFilesWakeUp"
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Trung tâm lỗi: chạy ở tiến trình riêng để vẫn hiện được khi app chính văng -->
         <activity

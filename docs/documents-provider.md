@@ -1,6 +1,6 @@
 # Truy cập thư mục home từ trình quản lý tệp
 
-App có `HomeDocumentsProvider` (`provider/HomeDocumentsProvider.kt`, authority `com.tool.script.documents`) lộ `$HOME` (`no_backup/home`) qua Storage Access Framework, giống Termux. MT Manager và mọi trình quản lý tệp hỗ trợ SAF đều thấy mục "Tool Script".
+App có `HomeDocumentsProvider` (`provider/HomeDocumentsProvider.kt`, authority `com.tool.script.MTDataFilesProvider` (đặt theo chuẩn của MT Manager, xem [L-JINBIN/MTDataFilesProvider](https://github.com/L-JINBIN/MTDataFilesProvider))) lộ `$HOME` (`no_backup/home`) qua Storage Access Framework, giống Termux. MT Manager và mọi trình quản lý tệp hỗ trợ SAF đều thấy mục "Tool Script".
 
 ## Dùng trong MT Manager
 

@@ -26,6 +26,8 @@ import java.util.Locale
  * Cho trình quản lý tệp (MT Manager, Files...) xem và sửa `$HOME` của app (`no_backup/home`) qua Storage Access Framework,
  * giống Termux. App khác không đọc được thư mục riêng của app, nên đây là cổng chính thức.
  *
+ * - Authority đặt theo chuẩn của MT Manager (`<package>.MTDataFilesProvider`, như thư viện chính thức L-JINBIN/MTDataFilesProvider) để MT nhận ra
+ *   và bật phần mở rộng (liên kết mềm, chmod...). Đổi authority thì phải thêm lại bộ nhớ cục bộ trong MT.
  * - documentId = đường dẫn thật của tệp (vd `/data/user/0/com.tool.script/no_backup/home/bin/glog`), chỉ nhận đường dẫn nằm trong `$HOME`.
  * - Provider chạy bằng quyền (uid) của app: tệp do script root tạo (chủ sở hữu root) có thể xem được nhưng không đọc / ghi được.
  * - Liên kết mềm: SAF chỉ có "thư mục" và "tệp" nên Java đi theo liên kết tới đích. Để MT Manager nhận ra liên kết, provider gửi thêm
@@ -381,7 +383,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
         }
     }
 
-    private fun authority() = context!!.packageName + ".documents"
+    private fun authority() = context!!.packageName + ".MTDataFilesProvider"
 
     /**
      * Cột của tài liệu: các cột được yêu cầu, rồi luôn thêm `mt_extras`, `mt_path` ở cuối nếu chưa có.
