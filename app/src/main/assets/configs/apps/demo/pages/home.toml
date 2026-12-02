@@ -57,14 +57,14 @@ divider = true
 type    = "text"
 title   = "Biến của app phụ"
 desc    = "Đang đọc..."
-desc-sh = 'echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
+desc-sh = 'echo "SUBAPP_ID=$SUBAPP_ID"; echo "SUBAPP_DIR=$SUBAPP_DIR"; echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
 divider = true
 
 [[group.item]]
 type   = "button"
 title  = "Xem môi trường riêng"
-desc   = "In STATE_DIR và biến DEMO_SUBAPP của env riêng"
-script = 'echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
+desc   = "In SUBAPP_ID, SUBAPP_DIR, STATE_DIR và biến DEMO_SUBAPP của env riêng"
+script = 'echo "SUBAPP_ID=$SUBAPP_ID"; echo "SUBAPP_DIR=$SUBAPP_DIR"; echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
 shell  = "live"
 
 [[group]]

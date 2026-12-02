@@ -352,7 +352,7 @@ object TomlParser {
     private val RESERVED_IDS = setOf(
         "PACKAGE", "APP_DIR", "FILES_DIR", "CACHE_DIR", "SCRIPTS_DIR", "STATE_DIR", "HOME", "BIN_DIR", "LIB_DIR",
         "ABI", "ARCH", "EXT_ROOT", "EXT_DIR", "SDK", "ROOT_MODE", "LANGUAGE", "LANGAPP", "COUNTRY",
-        "PATH", "LD_LIBRARY_PATH", "IFS", "PWD", "shell_progres",
+        "PATH", "LD_LIBRARY_PATH", "IFS", "PWD", "shell_progres", "SUBAPP_ID", "SUBAPP_DIR",
     )
 
     /** Dòng mở bảng `[[item]]` / `[[group]]` ở cấp trang (không khớp `[[group.item]]`). */

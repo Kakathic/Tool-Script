@@ -129,9 +129,16 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // 5. Dựng kho biến rồi vào màn hình chính
-        // App phụ: đặt lại $STATE_DIR về thư mục riêng của nó, rồi mới tới `[app] env` trong main.toml của app phụ (thêm biến khác ở đó nếu cần).
+        // App phụ: đặt lại $STATE_DIR về thư mục riêng của nó, thêm $SUBAPP_ID (mã app phụ) và $SUBAPP_DIR (no_backup/subapps/<id>, tạo sẵn),
+        // rồi mới tới `[app] env` trong main.toml của app phụ (thêm biến khác ở đó nếu cần). App chính không đặt hai biến SUBAPP_*.
         session.shell.prelude = buildList {
-            if (session.isSub) add("export STATE_DIR=" + ShellText.quote(session.stateDir(app).absolutePath))
+            if (session.isSub) {
+                add("export STATE_DIR=" + ShellText.quote(session.stateDir(app).absolutePath))
+                session.id?.let { id ->
+                    add("export SUBAPP_ID=" + ShellText.quote(id))
+                    add("export SUBAPP_DIR=" + ShellText.quote(Util.subAppWorkDir(app, id).apply { mkdirs() }.absolutePath))
+                }
+            }
             config.app.env?.let { add(it) }
         }.joinToString("\n").takeIf { it.isNotBlank() }
 

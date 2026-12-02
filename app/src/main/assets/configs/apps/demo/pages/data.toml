@@ -64,6 +64,23 @@ shell   = "banner"
 refresh = true
 
 [[group]]
+title = "SUBAPP_DIR (no_backup)"
+
+[[group.item]]
+type    = "button"
+title   = "Ghi tệp vào SUBAPP_DIR"
+desc    = "Thư mục riêng của app phụ, cạnh home, không bị Auto Backup sao lưu"
+script  = 'date +%H:%M:%S > "$SUBAPP_DIR/last.txt"; echo "Đã ghi $SUBAPP_DIR/last.txt"'
+shell   = "banner"
+divider = true
+
+[[group.item]]
+type   = "button"
+title  = "Liệt kê SUBAPP_DIR"
+script = 'echo "$SUBAPP_DIR"; ls -l "$SUBAPP_DIR"'
+shell  = "live"
+
+[[group]]
 title = "Chọn tệp và thư mục"
 
 [[group.item]]

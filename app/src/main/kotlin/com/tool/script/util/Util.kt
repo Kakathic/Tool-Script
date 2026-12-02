@@ -71,6 +71,12 @@ object Util {
     /** Nơi lưu giá trị item của app phụ (`$STATE_DIR` trong script của app phụ), tách khỏi `files/state` của app chính. */
     fun subAppStateDir(context: Context, appId: String): File = File(subAppDir(context, appId), "state")
 
+    /**
+     * `$SUBAPP_DIR` trong script của app phụ [appId]: `no_backup/subapps/<appId>`, cạnh `home` và `scripts` (không bị Auto Backup sao lưu).
+     * Khác [subAppDir] (`files/subapps/<id>`, chứa `state`). Không nằm trong `$HOME` nên trình quản lý tệp (DocumentsProvider) không thấy.
+     */
+    fun subAppWorkDir(context: Context, appId: String): File = File(context.noBackupFilesDir, "subapps/$appId")
+
     /** `no_backup/scripts`, cạnh `$HOME`: chứa `init.sh` (chép từ assets) và `env.sh` đã thay key. */
     fun scriptsDir(context: Context): File = File(context.noBackupFilesDir, "scripts").apply { mkdirs() }
 
