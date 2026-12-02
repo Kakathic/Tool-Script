@@ -1,11 +1,14 @@
 package com.tool.script.subapp
 
 import android.app.Activity
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Process
+import android.provider.Settings
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -115,6 +118,64 @@ object SubApp {
 /** Tạo lối tắt ra màn hình chính cho app phụ. */
 object AppShortcut {
     enum class Result { Requested, Unsupported, Failed }
+
+    /**
+     * Quyền "Lối tắt" của ROM Xiaomi (MIUI / HyperOS), mặc định tắt. Quyền này không phải runtime permission nên không có hộp thoại để xin:
+     * thiếu quyền thì [pin] vẫn trả Requested nhưng lối tắt không xuất hiện. [Unknown] = không phải ROM Xiaomi hoặc không đọc được: coi như không chặn.
+     */
+    enum class Permission { Granted, Denied, Unknown }
+
+    /** Mã app-op của quyền Lối tắt trên MIUI / HyperOS (API nội bộ, không có tài liệu chính thức). */
+    private const val OP_INSTALL_SHORTCUT = 10017
+
+    /** Kiểm tra quyền Lối tắt (xem [Permission]). Đọc qua reflection nên bọc runCatching: lỗi bất kỳ thì trả [Permission.Unknown]. */
+    fun permission(context: Context): Permission {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isMiui()) return Permission.Unknown
+        return runCatching {
+            val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val check = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            )
+            val mode = check.invoke(ops, OP_INSTALL_SHORTCUT, Process.myUid(), context.packageName) as Int
+            if (mode == AppOpsManager.MODE_ALLOWED) Permission.Granted else Permission.Denied
+        }.getOrDefault(Permission.Unknown)
+    }
+
+    /**
+     * Mở màn hình quyền của app để người dùng bật "Lối tắt": trên Xiaomi là trình sửa quyền của Bảo mật (thử hai tên Activity theo bản ROM),
+     * không được thì màn hình Thông tin ứng dụng của Android. Trả false khi không mở được màn hình nào.
+     */
+    fun openPermissionSettings(context: Context): Boolean {
+        val pkg = context.packageName
+        fun miui(activity: String) = Intent("miui.intent.action.APP_PERM_EDITOR")
+            .setClassName("com.miui.securitycenter", activity)
+            .putExtra("extra_pkgname", pkg)
+        val candidates = buildList<Intent> {
+            if (isMiui()) {
+                add(miui("com.miui.permcenter.permissions.PermissionsEditorActivity"))
+                add(miui("com.miui.permcenter.permissions.AppPermissionsEditorActivity"))
+            }
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+        }
+        val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
+        for (intent in candidates) {
+            val launched = runCatching {
+                if (activity != null) activity.startActivity(intent) else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (launched) return true
+        }
+        return false
+    }
+
+    private fun isMiui(): Boolean =
+        listOf("ro.miui.ui.version.name", "ro.mi.os.version.name").any { !systemProperty(it).isNullOrBlank() }
+
+    private fun systemProperty(key: String): String? = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as? String
+    }.getOrNull()
 
     /**
      * Gửi yêu cầu ghim lối tắt tới launcher (người dùng xác nhận ở hộp thoại của hệ thống). Chỉ từ Android 8: máy thấp hơn tạo lối tắt qua

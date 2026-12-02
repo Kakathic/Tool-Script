@@ -69,6 +69,11 @@
     <string name="subapp_shortcut">Tạo lối tắt</string>
     <string name="subapp_shortcut_unsupported">Máy hoặc launcher không tạo được lối tắt (cần Android 8 trở lên)</string>
     <string name="subapp_shortcut_failed">Không tạo được lối tắt</string>
+    <string name="subapp_shortcut_perm_title">Cần quyền Lối tắt</string>
+    <string name="subapp_shortcut_perm_message">Máy chưa cho phép app tạo lối tắt ở màn hình chính. Bật quyền \"Lối tắt\" trong cài đặt của app rồi bấm Tạo lối tắt lại.</string>
+    <string name="subapp_shortcut_perm_open">Mở cài đặt</string>
+    <string name="subapp_shortcut_perm_anyway">Vẫn tạo</string>
+    <string name="subapp_shortcut_settings_failed">Không mở được cài đặt của app</string>
     <string name="confirm_close_app">Đóng ứng dụng? Các lệnh đang chạy sẽ bị dừng.</string>
     <string name="power_error_timeout">%1$s: hết thời gian chờ</string>
     <string name="power_error_failed">Không thực hiện được \"%1$s\" (cần root)</string>

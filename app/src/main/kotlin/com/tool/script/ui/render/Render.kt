@@ -1406,6 +1406,32 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
 }
 
 /**
+ * Hộp thoại báo thiếu quyền "Lối tắt" (ROM Xiaomi): "Mở cài đặt" dẫn tới màn hình quyền của app; "Vẫn tạo" vẫn gửi yêu cầu tạo lối tắt
+ * (phòng khi việc đọc quyền sai trên bản ROM lạ, vì mã app-op là API nội bộ).
+ */
+@Composable
+private fun ShortcutPermissionDialog(show: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit, onPinAnyway: () -> Unit) {
+    BlurDialog(
+        show = show,
+        title = stringResource(R.string.subapp_shortcut_perm_title),
+        summary = stringResource(R.string.subapp_shortcut_perm_message),
+        onDismissRequest = onDismiss,
+        autoBottomMargin = true,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+            DialogButton(text = stringResource(R.string.subapp_shortcut_perm_anyway), onClick = onPinAnyway, modifier = Modifier.weight(1f))
+            DialogButton(
+                text = stringResource(R.string.subapp_shortcut_perm_open),
+                onClick = onOpenSettings,
+                modifier = Modifier.weight(1f),
+                primary = true,
+            )
+        }
+    }
+}
+
+/**
  * Thẻ app phụ (`type = "subapp"`): bấm hiện menu thả xuống "Mở ứng dụng" / "Tạo lối tắt". Menu dựng giống [DropdownItem]
  * (bản kính [GlassSubAppRow] khi bật Giao diện kính). Mở ứng dụng chạy [com.tool.script.SubAppActivity] với `config` của item.
  */
@@ -1417,15 +1443,32 @@ private fun SubAppItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: 
     val title = item.title
     val openLabel = stringResource(R.string.subapp_open)
     val shortcutLabel = stringResource(R.string.subapp_shortcut)
+    // Thiếu quyền "Lối tắt" của ROM Xiaomi: hiện hộp thoại dẫn tới cài đặt (quyền này không xin được bằng hộp thoại hệ thống).
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    val pinShortcut: () -> Unit = {
+        // Launcher tự hiện hộp thoại xác nhận khi yêu cầu được nhận; chỉ báo khi không làm được.
+        when (AppShortcut.pin(context, id, config, title)) {
+            AppShortcut.Result.Requested -> Unit
+            AppShortcut.Result.Unsupported -> env.feedback.toast(R.string.subapp_shortcut_unsupported)
+            AppShortcut.Result.Failed -> env.feedback.toast(R.string.subapp_shortcut_failed)
+        }
+    }
     val actions = listOf<Pair<String, () -> Unit>>(
         openLabel to { SubApp.open(context, id, config, title) },
         shortcutLabel to {
-            // Launcher tự hiện hộp thoại xác nhận khi yêu cầu được nhận; chỉ báo khi không làm được.
-            when (AppShortcut.pin(context, id, config, title)) {
-                AppShortcut.Result.Requested -> Unit
-                AppShortcut.Result.Unsupported -> env.feedback.toast(R.string.subapp_shortcut_unsupported)
-                AppShortcut.Result.Failed -> env.feedback.toast(R.string.subapp_shortcut_failed)
-            }
+            if (AppShortcut.permission(context) == AppShortcut.Permission.Denied) showPermissionDialog = true else pinShortcut()
+        },
+    )
+    ShortcutPermissionDialog(
+        show = showPermissionDialog,
+        onDismiss = { showPermissionDialog = false },
+        onOpenSettings = {
+            showPermissionDialog = false
+            if (!AppShortcut.openPermissionSettings(context)) env.feedback.toast(R.string.subapp_shortcut_settings_failed)
+        },
+        onPinAnyway = {
+            showPermissionDialog = false
+            pinShortcut()
         },
     )
 

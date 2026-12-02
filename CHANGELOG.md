@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Tạo lối tắt app phụ trên Xiaomi (MIUI / HyperOS): kiểm tra quyền "Lối tắt"; thiếu quyền thì hiện hộp thoại dẫn tới màn hình quyền của app để bật (Hủy / Vẫn tạo / Mở cài đặt). Máy khác Xiaomi không đổi.
 - Type mới `subapp`: thẻ mở một app phụ cùng giao diện nhưng đọc `main.toml` riêng (tab, ngôn ngữ, `[app] env`, `$STATE_DIR` và giá trị lưu đều riêng; `init.sh` và `env.sh` dùng chung với app chính). Bấm thẻ hiện menu thả xuống "Mở ứng dụng" / "Tạo lối tắt" (lối tắt cần Android 8+). Mở từ thẻ: Back 2 lần ở trang chính của app phụ quay về trang thẻ; mở từ lối tắt: Back 2 lần thoát hẳn app phụ. App phụ không được chứa app phụ khác (item `subapp` trong app phụ bị bỏ và báo cảnh báo). Xem docs/schema.md mục 7.1 và demo ở tab Các type.
 - Khóa `init-sh` trong `[app]` (app chính hoặc app phụ): lệnh khởi động riêng chạy mỗi lần mở app, sau `init.sh` chung; lỗi thì vào app kèm banner cảnh báo.
 - App chính: ở trang chính nhấn Back lần đầu hiện toast "Nhấn Back lần nữa để thoát ứng dụng", lần hai trong 2 giây mới thoát.

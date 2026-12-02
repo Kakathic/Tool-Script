@@ -71,6 +71,11 @@
     <string name="subapp_shortcut">Create shortcut</string>
     <string name="subapp_shortcut_unsupported">This device or launcher can\'t create shortcuts (needs Android 8 or later)</string>
     <string name="subapp_shortcut_failed">Couldn\'t create the shortcut</string>
+    <string name="subapp_shortcut_perm_title">Shortcut permission needed</string>
+    <string name="subapp_shortcut_perm_message">This device hasn\'t allowed the app to add shortcuts to the home screen. Turn on the \"Shortcuts\" permission in the app settings, then tap Create shortcut again.</string>
+    <string name="subapp_shortcut_perm_open">Open settings</string>
+    <string name="subapp_shortcut_perm_anyway">Create anyway</string>
+    <string name="subapp_shortcut_settings_failed">Couldn\'t open the app settings</string>
     <string name="confirm_close_app">Close the app? Running commands will be stopped.</string>
     <string name="power_error_timeout">%1$s: timed out</string>
     <string name="power_error_failed">Couldn\'t run \"%1$s\" (root required)</string>
