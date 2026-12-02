@@ -113,6 +113,12 @@ page  = "pages/types/link.toml"
 
 [[group.item]]
 type  = "link"
+title = "url"
+desc  = "Thẻ mở liên kết web ngay trong app"
+page  = "pages/types/url.toml"
+
+[[group.item]]
+type  = "link"
 title = "subapp"
 desc  = "Thẻ mở app phụ có cấu hình TOML riêng, tạo lối tắt"
 page  = "pages/types/subapp.toml"

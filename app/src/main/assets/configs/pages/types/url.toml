@@ -1,0 +1,24 @@
+# type = "url": bấm thẻ mở liên kết ngay trong app (Custom Tabs). Trường riêng: url (bắt buộc, http:// hoặc https://).
+# Thiếu url hoặc url không phải http / https thì bỏ item và ghi cảnh báo.
+
+[[item]]
+type  = "text"
+title = "url"
+desc  = "Không lưu giá trị, không có script. Bấm thẻ mở trang web ngay trên app; đóng trang thì quay về app."
+
+[[group]]
+title = "Mở liên kết (url)"
+
+[[group.item]]
+type  = "url"
+title = "GitHub"
+desc  = 'url = "https://github.com"'
+icon  = "icons/bar_github.svg"
+url   = "https://github.com"
+
+[[group.item]]
+type  = "url"
+title = "Material Icons"
+desc  = 'url = "https://fonts.google.com/icons"'
+icon  = "icons/bar_link.svg"
+url   = "https://fonts.google.com/icons"

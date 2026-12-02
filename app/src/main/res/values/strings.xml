@@ -71,6 +71,7 @@
     <string name="subapp_shortcut">Create shortcut</string>
     <string name="subapp_shortcut_unsupported">This device or launcher can\'t create shortcuts (needs Android 8 or later)</string>
     <string name="subapp_shortcut_failed">Couldn\'t create the shortcut</string>
+    <string name="url_open_failed">No app can open this link</string>
     <string name="subapp_shortcut_perm_title">Shortcut permission needed</string>
     <string name="subapp_shortcut_perm_message">This device hasn\'t allowed the app to add shortcuts to the home screen. Turn on the \"Shortcuts\" permission in the app settings, then tap Create shortcut again.</string>
     <string name="subapp_shortcut_perm_open">Open settings</string>
@@ -201,6 +202,8 @@
     <string name="cfg_subapp_nested">%1$s: sub-app \"%2$s\" is inside another sub-app, ignored (a sub-app can\'t contain sub-apps)</string>
     <string name="cfg_subapp_invalid_id">%1$s: sub-app \"%2$s\" needs an id of letters, digits, _ . - (got \"%3$s\"), ignored</string>
     <string name="cfg_subapp_missing_config">%1$s: sub-app \"%2$s\" is missing config (path to its main.toml), ignored</string>
+    <string name="cfg_url_missing">%1$s: url \"%2$s\" is missing url, ignored</string>
+    <string name="cfg_url_invalid">%1$s: url \"%2$s\" has an invalid address \"%3$s\" (only http:// or https:// is allowed), ignored</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" is invalid, using page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" was removed, using live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" is invalid, using live</string>

@@ -289,6 +289,7 @@ Demo: `pages/types/menu.toml` (mở từ trang "Các type" > menu).
 | `input` | `hint`, `default`, `script`, `input_type` (`text`/`number`) |
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
+| `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
 | `radio` | `options`, `default`, `script` (hiện sẵn mọi lựa chọn, mỗi dòng một nút tròn) |
@@ -360,7 +361,7 @@ Mọi item có `id` và có giá trị (`switch`, `checkbox`, `input`, `radio`, 
 - Mỗi lần giá trị đổi (với `switch`, `checkbox`, `radio`, `dropdown`: sau khi lệnh chạy thành công) app ghi lại file.
 - File chỉ được tạo khi giá trị đổi. Lúc mở app: chưa có file thì dùng giá trị mặc định trong bộ nhớ (`default`, hoặc `0`, `min`, lựa chọn đầu), không tạo file; có file thì lấy giá trị trong đó.
   File có giá trị không hợp lệ (vd lựa chọn không còn trong `options`, không phải số) thì bị xóa, dùng mặc định.
-- Item không có `id`, và `text` / `button` / `link` / `subapp`, không lưu gì (`id` của `subapp` là mã app phụ, không phải biến).
+- Item không có `id`, và `text` / `button` / `link` / `url` / `subapp`, không lưu gì (`id` của `subapp` là mã app phụ, không phải biến).
 - `id` chỉ gồm chữ, số, `_`, `.`, `-` (tối đa 128 ký tự, không bắt đầu bằng `.` hoặc `-`); id khác không được lưu.
 - `get` (switch, checkbox, progress) vẫn dùng được nhưng là tùy chọn: có khai báo thì lúc item xuất hiện app chạy `get` và lấy kết quả thay cho
   giá trị đã lưu (rồi lưu lại). Dùng khi trạng thái thật nằm ở hệ thống (vd `cat /sys/xxx`).
@@ -416,12 +417,28 @@ script = 'echo "$ten"'            # chạy khi bấm Xác nhận
   - Item trong dialog chỉ để truyền biến: đổi giá trị chỉ cập nhật biến, không chạy lệnh (`script`, `confirm` của item bị bỏ qua, nút "Chạy" của `input` ẩn).
   - **Xác nhận**: đóng dialog rồi chạy `script` của item link đã mở dialog, với các biến vừa chọn. `shell`, `timeout`, `confirm` của link áp dụng như button. Link không có `script` thì chỉ lưu biến. Nhiều link có thể trỏ cùng một file dialog: mỗi link chạy `script` / `shell` / `timeout` / `confirm` của chính nó (các link giống hệt nhau về bốn khóa này được coi là một).
   - **Hủy**, nút X hoặc Back của máy: đóng dialog và khôi phục biến về giá trị lúc mở.
-- `button`, `link` và `subapp` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
+- `button`, `link`, `url` và `subapp` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
 - `select` trong dialog không có Xác nhận riêng (dialog ngoài đã có): `multi = false` chạm mục là chọn luôn và đóng; `multi = true` đổi là ghi vào biến ngay, đóng hộp bằng chạm ra ngoài, Back hoặc nút Đóng (màn hình chọn toàn màn hình). Hủy của dialog ngoài khôi phục lại các giá trị này.
 - Cùng một file trang con được nhiều link trỏ tới thì dùng `title` và `style` của link đầu tiên.
 - File trang con viết như file trang thường (mục 4); trong đó có thể có link tới trang con khác.
 - Có cả `tab` và `page` thì dùng `tab`. Thiếu cả hai: bỏ item. `tab` không tồn tại: ghi cảnh báo.
 - Biến (`id`) của trang con dùng chung kho biến với các tab.
+
+`url` – mở liên kết web ngay trong app:
+
+```toml
+[[item]]
+type  = "url"
+title = "Trang chủ"
+desc  = "Mở ngay trong app"
+icon  = "icons/bar_link.svg"
+url   = "https://example.com"
+```
+
+- Bấm thẻ mở `url` bằng Custom Tabs (thư viện `androidx.browser`): trang web hiện ngay trên app, đóng thì quay về app. Máy không có trình duyệt hỗ trợ Custom Tabs thì mở bằng trình duyệt mặc định; không có trình duyệt nào thì hiện toast báo lỗi.
+- `url` bắt buộc và chỉ nhận `http://` hoặc `https://` (phải có host). Thiếu hoặc sai thì bỏ item và ghi cảnh báo.
+- Không lưu giá trị, không có `script`; có `id` cũng không thành biến. Bên phải thẻ là icon mở liên kết ngoài thay cho mũi tên của `link`.
+- `visible` / `readonly` / `lock` áp dụng như các item khác. Không dùng được trong dialog (như `link`).
 
 `select` với `multi = true` (mặc định) – chọn nhiều mục:
 

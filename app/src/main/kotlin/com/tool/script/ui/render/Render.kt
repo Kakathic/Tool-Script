@@ -62,6 +62,10 @@ import com.tool.script.subapp.SubApp
 import com.tool.script.state.VariableStore
 import com.tool.script.ui.feedback.FeedbackHost
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.tool.script.util.Util
@@ -333,6 +337,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.Slider -> SliderItem(item, env, modifier, enabled, inGroup)
             ItemType.Link -> LinkItem(item, env, modifier, enabled, inGroup)
             ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
+            ItemType.Url -> UrlItem(item, env, modifier, enabled, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
@@ -1400,6 +1405,42 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
                 val tab = item.tab
                 val page = item.pageKey()
                 if (tab != null) env.openTab(tab) else if (page != null) env.openPage(page)
+            },
+        )
+    }
+}
+
+/**
+ * Thẻ `type = "url"`: bấm thì mở liên kết ngay trong app bằng Custom Tabs (thư viện androidx.browser).
+ * Máy không có trình duyệt hỗ trợ Custom Tabs thì Custom Tabs tự rơi về trình duyệt mặc định; không có trình duyệt nào thì báo toast.
+ */
+@Composable
+private fun UrlItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val url = item.url ?: return
+    val context = LocalContext.current
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_open_in_new),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            onClick = withTapHaptic {
+                val intent = CustomTabsIntent.Builder().setShowTitle(true).build()
+                // Context không phải Activity (hiếm) thì Custom Tabs cần cờ tác vụ mới mới mở được.
+                if (context !is Activity) intent.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    intent.launchUrl(context, Uri.parse(url))
+                } catch (_: ActivityNotFoundException) {
+                    env.feedback.toast(R.string.url_open_failed)
+                }
             },
         )
     }

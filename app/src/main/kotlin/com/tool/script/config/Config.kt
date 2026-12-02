@@ -27,7 +27,9 @@ enum class ItemType(val key: String) {
     Checkbox("checkbox"), Radio("radio"), Progress("progress"), Dropdown("dropdown"),
     Select("select"), AppList("applist"), File("file"), Folder("folder"),
     /** Thẻ mở một app phụ có cấu hình TOML riêng (xem docs/schema.md, mục app phụ). Không lưu giá trị. */
-    SubApp("subapp");
+    SubApp("subapp"),
+    /** Thẻ mở một liên kết web ngay trong app (Custom Tabs) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `url`). */
+    Url("url");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -117,6 +119,8 @@ data class Item(
     val ext: List<String> = emptyList(),
     // subapp: đường dẫn main.toml của app phụ (tương đối `assets/configs` hoặc tuyệt đối bắt đầu bằng /); `id` là mã app phụ (tên thư mục dữ liệu, mã lối tắt)
     val config: String? = null,
+    // url: địa chỉ http / https mở bằng Custom Tabs khi bấm thẻ
+    val url: String? = null,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -264,7 +268,7 @@ object TomlParser {
     private val RAW_KEYS = setOf(
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
-        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config",
+        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -282,8 +286,14 @@ object TomlParser {
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
-        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config",
+        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url",
     )
+
+    /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
+    private fun isWebUrl(raw: String): Boolean = runCatching {
+        val uri = java.net.URI(raw)
+        (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) && !uri.host.isNullOrBlank()
+    }.getOrDefault(false)
 
     /** Khóa không có trong code (thường là gõ sai) đều báo cáo. Bảng vẫn được đọc, chỉ riêng khóa lạ bị bỏ qua. */
     private fun warnUnknownKeys(table: TomlTable, known: Set<String>, label: String, warnings: MutableList<String>) {
@@ -626,6 +636,19 @@ object TomlParser {
             if (hasTab && hasPage) warnings += AppText.get(R.string.cfg_link_both, label, title)
         }
 
+        if (type == ItemType.Url) {
+            // url bắt buộc và phải là http / https; thiếu hoặc sai thì bỏ item và báo cảnh báo.
+            val raw = t.str("url")?.trim().orEmpty()
+            if (raw.isEmpty()) {
+                warnings += AppText.get(R.string.cfg_url_missing, label, title)
+                return null
+            }
+            if (!isWebUrl(raw)) {
+                warnings += AppText.get(R.string.cfg_url_invalid, label, title, raw)
+                return null
+            }
+        }
+
         if (type == ItemType.AppList) {
             // `get` của applist đã đổi tên thành `options-sh`: báo khóa cũ, và thiếu `options-sh` thì bỏ item.
             if (!t.str("get").isNullOrBlank()) warnings += AppText.get(R.string.cfg_applist_get_renamed, label, title)
@@ -798,6 +821,7 @@ object TomlParser {
             start = t.str("start")?.trim()?.takeIf { it.startsWith("/") },
             ext = t.str("ext")?.split(",", ";", " ")?.map { it.trim().removePrefix(".").lowercase() }?.filter { it.isNotEmpty() }.orEmpty(),
             config = if (type == ItemType.SubApp) t.str("config")?.trim() else null,
+            url = if (type == ItemType.Url) t.str("url")?.trim() else null,
         )
     }
 }
@@ -1031,7 +1055,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link, ItemType.SubApp -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }
