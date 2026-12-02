@@ -48,6 +48,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
     // ---------------------------------------------------------------- Gốc (root)
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
+        debug("queryRoots from=$callingPackage projection=${projection?.joinToString(",") ?: "null"}")
         val result = MatrixCursor(columns(projection, DEFAULT_ROOT_PROJECTION))
         result.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
@@ -65,6 +66,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
     // ---------------------------------------------------------------- Truy vấn
 
     override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
+        debug("queryDocument from=$callingPackage id=$documentId projection=${projection?.joinToString(",") ?: "null"}")
         val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
         include(result, fileFor(documentId))
         return result
@@ -73,6 +75,8 @@ class HomeDocumentsProvider : DocumentsProvider() {
     override fun queryChildDocuments(parentDocumentId: String?, projection: Array<out String>?, sortOrder: String?): Cursor {
         val parent = fileFor(parentDocumentId)
         if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
+        debug("queryChildDocuments from=$callingPackage parent=${parent.path} projection=${projection?.joinToString(",") ?: "null"} sort=$sortOrder")
+        debugLinksLeft = 3
         val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
         // Báo cho trình quản lý tệp tự tải lại khi có thay đổi (tạo, xóa, đổi tên...)
         result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(), parent.path))
@@ -183,6 +187,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
      */
     @Suppress("DEPRECATION")
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        debug("call from=$callingPackage method=$method arg=$arg keys=${extras?.keySet()?.joinToString(",")}")
         super.call(method, arg, extras)?.let { return it }
         if (!method.startsWith("mt:")) return null
         val out = Bundle()
@@ -264,6 +269,10 @@ class HomeDocumentsProvider : DocumentsProvider() {
     private fun include(result: MatrixCursor, file: File) {
         val isDir = file.isDirectory
         val link = isSymlink(file)
+        if (link && debugLinksLeft > 0) {
+            debugLinksLeft--
+            debug("  link ${file.name} extras=${mtExtras(file)}")
+        }
         var flags = 0
         // Liên kết mềm chỉ đọc: không cờ ghi / tạo bên trong, vì sẽ ghi thẳng vào tệp đích
         if (link) {
@@ -355,6 +364,22 @@ class HomeDocumentsProvider : DocumentsProvider() {
         context!!.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(authority(), parent.path), null)
     }
 
+    // TẠM (chẩn đoán MT Manager không hiện liên kết): ghi các lần MT hỏi vào `$HOME/mt_debug.log`. Xóa cùng DEBUG_LOG khi xong.
+    private var debugLinksLeft = 0
+
+    private fun debug(message: String) {
+        if (!DEBUG_LOG) return
+        synchronized(this) {
+            try {
+                val log = File(base, "mt_debug.log")
+                if (log.length() > 65536) log.delete()
+                val time = java.text.SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(java.util.Date())
+                log.appendText("$time $message\n")
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun authority() = context!!.packageName + ".documents"
 
     private fun columns(projection: Array<out String>?, default: Array<String>): Array<String> =
@@ -362,6 +387,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     private companion object {
         const val ROOT_ID = "home"
+        const val DEBUG_LOG = true // TẠM: đặt false hoặc xóa cùng hàm debug() khi xong chẩn đoán
         const val READ_ONLY_LINK = "Liên kết mềm chỉ đọc"
         const val PERMISSION_MASK = 4095 // 07777: chỉ lấy các bit quyền, bỏ bit loại tệp
         const val COLUMN_MT_PATH = "mt_path"
