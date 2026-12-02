@@ -293,4 +293,16 @@
     <string name="cfg_menu_tab">%1$s: [menu] chỉ dùng được ở trang con (trang mở từ link), bỏ qua</string>
     <string name="cfg_menu_dialog">%1$s: [menu] không hiện trong trang dialog, bỏ qua</string>
     <string name="menu_more">Thêm</string>
+
+    <!-- Trình quản lý tệp (DocumentsProvider): lỗi hay gặp; lỗi hiếm gặp để tiếng Anh trong code -->
+    <string name="fm_read_only_link">Liên kết mềm chỉ đọc</string>
+    <string name="fm_name_exists">Đã có tệp trùng tên: %1$s</string>
+    <string name="fm_not_a_dir">Không phải thư mục: %1$s</string>
+    <string name="fm_create_failed">Không tạo được %1$s: %2$s</string>
+    <string name="fm_delete_failed">Không xóa được %1$s</string>
+    <string name="fm_rename_failed">Không đổi tên được %1$s</string>
+    <string name="fm_move_failed">Không di chuyển được %1$s</string>
+    <string name="fm_copy_failed">Không chép được %1$s: %2$s</string>
+    <string name="fm_move_into_self">Không thể chuyển thư mục vào chính nó</string>
+    <string name="fm_copy_into_self">Không thể chép thư mục vào chính nó</string>
 </resources>

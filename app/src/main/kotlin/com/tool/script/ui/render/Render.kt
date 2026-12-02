@@ -1406,8 +1406,9 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
 }
 
 /**
- * Hộp thoại báo thiếu quyền "Lối tắt" (ROM Xiaomi): "Mở cài đặt" dẫn tới màn hình quyền của app; "Vẫn tạo" vẫn gửi yêu cầu tạo lối tắt
- * (phòng khi việc đọc quyền sai trên bản ROM lạ, vì mã app-op là API nội bộ).
+ * Hộp thoại báo thiếu quyền "Lối tắt" (ROM Xiaomi): hai nút "Vẫn tạo" / "Mở cài đặt". "Mở cài đặt" dẫn tới màn hình quyền của app;
+ * "Vẫn tạo" vẫn gửi yêu cầu tạo lối tắt (phòng khi việc đọc quyền sai trên bản ROM lạ, vì mã app-op là API nội bộ).
+ * Không có nút Hủy: chạm ra ngoài hoặc nhấn Back để đóng ([onDismiss]).
  */
 @Composable
 private fun ShortcutPermissionDialog(show: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit, onPinAnyway: () -> Unit) {
@@ -1419,7 +1420,6 @@ private fun ShortcutPermissionDialog(show: Boolean, onDismiss: () -> Unit, onOpe
         autoBottomMargin = true,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
             DialogButton(text = stringResource(R.string.subapp_shortcut_perm_anyway), onClick = onPinAnyway, modifier = Modifier.weight(1f))
             DialogButton(
                 text = stringResource(R.string.subapp_shortcut_perm_open),

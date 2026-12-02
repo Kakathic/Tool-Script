@@ -298,4 +298,16 @@
     <string name="cfg_menu_tab">%1$s: [menu] only works in a sub-page (a page opened by a link), ignored</string>
     <string name="cfg_menu_dialog">%1$s: [menu] is not shown in a dialog page, ignored</string>
     <string name="menu_more">More</string>
+
+    <!-- Trình quản lý tệp (DocumentsProvider): lỗi hay gặp; lỗi hiếm gặp để tiếng Anh trong code -->
+    <string name="fm_read_only_link">Read-only symbolic link</string>
+    <string name="fm_name_exists">A file with the same name already exists: %1$s</string>
+    <string name="fm_not_a_dir">Not a folder: %1$s</string>
+    <string name="fm_create_failed">Couldn\'t create %1$s: %2$s</string>
+    <string name="fm_delete_failed">Couldn\'t delete %1$s</string>
+    <string name="fm_rename_failed">Couldn\'t rename %1$s</string>
+    <string name="fm_move_failed">Couldn\'t move %1$s</string>
+    <string name="fm_copy_failed">Couldn\'t copy %1$s: %2$s</string>
+    <string name="fm_move_into_self">Can\'t move a folder into itself</string>
+    <string name="fm_copy_into_self">Can\'t copy a folder into itself</string>
 </resources>

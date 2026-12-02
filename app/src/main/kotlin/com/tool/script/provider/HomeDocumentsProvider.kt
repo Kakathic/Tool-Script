@@ -14,6 +14,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.ErrnoException
 import android.webkit.MimeTypeMap
+import androidx.annotation.StringRes
 import com.tool.script.R
 import com.tool.script.util.Util
 import java.io.File
@@ -73,7 +74,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun queryChildDocuments(parentDocumentId: String?, projection: Array<out String>?, sortOrder: String?): Cursor {
         val parent = fileFor(parentDocumentId)
-        if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
+        if (!parent.isDirectory) throw FileNotFoundException(t(R.string.fm_not_a_dir, parent.path))
         val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
         // Báo cho trình quản lý tệp tự tải lại khi có thay đổi (tạo, xóa, đổi tên...)
         result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(), parent.path))
@@ -95,8 +96,8 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun openDocument(documentId: String?, mode: String?, signal: CancellationSignal?): ParcelFileDescriptor {
         val file = fileFor(documentId)
-        if (file.isDirectory) throw FileNotFoundException("Đây là thư mục: ${file.path}")
-        if (mode != null && mode.contains('w') && isSymlink(file)) throw SecurityException(READ_ONLY_LINK)
+        if (file.isDirectory) throw FileNotFoundException("Is a folder: ${file.path}")
+        if (mode != null && mode.contains('w') && isSymlink(file)) throw SecurityException(t(R.string.fm_read_only_link))
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode ?: "r"))
     }
 
@@ -104,15 +105,15 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun createDocument(parentDocumentId: String?, mimeType: String?, displayName: String?): String {
         val parent = fileFor(parentDocumentId)
-        if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
-        if (isSymlink(parent)) throw SecurityException(READ_ONLY_LINK)
+        if (!parent.isDirectory) throw FileNotFoundException(t(R.string.fm_not_a_dir, parent.path))
+        if (isSymlink(parent)) throw SecurityException(t(R.string.fm_read_only_link))
         // Trùng tên thì thêm " (1)", " (2)"... để không ghi đè
         val target = uniqueIn(parent, cleanName(displayName))
         try {
             val ok = if (mimeType == Document.MIME_TYPE_DIR) target.mkdir() else target.createNewFile()
-            if (!ok) throw IOException("không tạo được")
+            if (!ok) throw IOException("couldn't create")
         } catch (e: IOException) {
-            throw FileNotFoundException("Không tạo được ${target.name}: ${e.message}")
+            throw FileNotFoundException(t(R.string.fm_create_failed, target.name, e.message.orEmpty()))
         }
         notifyParent(target)
         return target.path
@@ -120,19 +121,19 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun deleteDocument(documentId: String?) {
         val file = fileFor(documentId)
-        if (file == base) throw SecurityException("Không xóa thư mục gốc")
-        if (!deleteRecursive(file)) throw FileNotFoundException("Không xóa được ${file.path}")
+        if (file == base) throw SecurityException("Can't delete the root folder")
+        if (!deleteRecursive(file)) throw FileNotFoundException(t(R.string.fm_delete_failed, file.path))
         notifyParent(file)
     }
 
     override fun renameDocument(documentId: String?, displayName: String?): String? {
         val file = fileFor(documentId)
-        if (file == base) throw SecurityException("Không đổi tên thư mục gốc")
-        if (isSymlink(file)) throw SecurityException(READ_ONLY_LINK)
+        if (file == base) throw SecurityException("Can't rename the root folder")
+        if (isSymlink(file)) throw SecurityException(t(R.string.fm_read_only_link))
         val target = File(file.parentFile, cleanName(displayName))
         if (target.path == file.path) return null
-        if (exists(target)) throw FileNotFoundException("Đã có tệp trùng tên: ${target.name}")
-        if (!file.renameTo(target)) throw FileNotFoundException("Không đổi tên được ${file.name}")
+        if (exists(target)) throw FileNotFoundException(t(R.string.fm_name_exists, target.name))
+        if (!file.renameTo(target)) throw FileNotFoundException(t(R.string.fm_rename_failed, file.name))
         notifyParent(file)
         notifyParent(target)
         return target.path
@@ -141,15 +142,15 @@ class HomeDocumentsProvider : DocumentsProvider() {
     override fun moveDocument(sourceDocumentId: String?, sourceParentDocumentId: String?, targetParentDocumentId: String?): String {
         val source = fileFor(sourceDocumentId)
         val targetParent = fileFor(targetParentDocumentId)
-        if (source == base) throw SecurityException("Không di chuyển thư mục gốc")
-        if (isSymlink(source)) throw SecurityException(READ_ONLY_LINK)
-        if (isSymlink(targetParent)) throw SecurityException(READ_ONLY_LINK)
-        if (!targetParent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${targetParent.path}")
+        if (source == base) throw SecurityException("Can't move the root folder")
+        if (isSymlink(source)) throw SecurityException(t(R.string.fm_read_only_link))
+        if (isSymlink(targetParent)) throw SecurityException(t(R.string.fm_read_only_link))
+        if (!targetParent.isDirectory) throw FileNotFoundException(t(R.string.fm_not_a_dir, targetParent.path))
         if (targetParent.path == source.path || targetParent.path.startsWith(source.path + "/")) {
-            throw FileNotFoundException("Không thể chuyển thư mục vào chính nó")
+            throw FileNotFoundException(t(R.string.fm_move_into_self))
         }
         val target = uniqueIn(targetParent, source.name)
-        if (!source.renameTo(target)) throw FileNotFoundException("Không di chuyển được ${source.name}")
+        if (!source.renameTo(target)) throw FileNotFoundException(t(R.string.fm_move_failed, source.name))
         notifyParent(source)
         notifyParent(target)
         return target.path
@@ -158,16 +159,16 @@ class HomeDocumentsProvider : DocumentsProvider() {
     override fun copyDocument(sourceDocumentId: String?, targetParentDocumentId: String?): String {
         val source = fileFor(sourceDocumentId)
         val targetParent = fileFor(targetParentDocumentId)
-        if (!targetParent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${targetParent.path}")
+        if (!targetParent.isDirectory) throw FileNotFoundException(t(R.string.fm_not_a_dir, targetParent.path))
         if (targetParent.path == source.path || targetParent.path.startsWith(source.path + "/")) {
-            throw FileNotFoundException("Không thể chép thư mục vào chính nó")
+            throw FileNotFoundException(t(R.string.fm_copy_into_self))
         }
-        if (isSymlink(targetParent)) throw SecurityException(READ_ONLY_LINK)
+        if (isSymlink(targetParent)) throw SecurityException(t(R.string.fm_read_only_link))
         val target = uniqueIn(targetParent, source.name)
         try {
             copyRecursive(source, target)
         } catch (e: IOException) {
-            throw FileNotFoundException("Không chép được ${source.name}: ${e.message}")
+            throw FileNotFoundException(t(R.string.fm_copy_failed, source.name, e.message.orEmpty()))
         }
         notifyParent(target)
         return target.path
@@ -188,29 +189,29 @@ class HomeDocumentsProvider : DocumentsProvider() {
         if (!method.startsWith("mt:")) return null
         val out = Bundle()
         try {
-            val data = extras ?: throw FileNotFoundException("Thiếu tham số")
-            val uri = data.getParcelable<Uri>("uri") ?: throw FileNotFoundException("Thiếu uri")
+            val data = extras ?: throw FileNotFoundException("Missing arguments")
+            val uri = data.getParcelable<Uri>("uri") ?: throw FileNotFoundException("Missing uri")
             val segments = uri.pathSegments
             val documentId = if (segments.size >= 4) segments[3] else segments[1]
             when (method) {
                 "mt:setLastModified" -> {
                     val file = fileFor(documentId)
-                    if (isSymlink(file)) throw SecurityException(READ_ONLY_LINK)
+                    if (isSymlink(file)) throw SecurityException(t(R.string.fm_read_only_link))
                     out.putBoolean("result", file.setLastModified(data.getLong("time")))
                     notifyParent(file)
                 }
                 "mt:setPermissions" -> {
                     val file = fileFor(documentId)
-                    if (isSymlink(file)) throw SecurityException(READ_ONLY_LINK)
+                    if (isSymlink(file)) throw SecurityException(t(R.string.fm_read_only_link))
                     Os.chmod(file.path, data.getInt("permissions") and PERMISSION_MASK)
                     out.putBoolean("result", true)
                     notifyParent(file)
                 }
                 "mt:createSymlink" -> {
                     val link = resolve(documentId)
-                    if (link == base) throw FileNotFoundException("Không tạo liên kết tại thư mục gốc")
-                    if (exists(link)) throw FileNotFoundException("Đã có tệp trùng tên: ${link.name}")
-                    val target = data.getString("path") ?: throw FileNotFoundException("Thiếu đích liên kết")
+                    if (link == base) throw FileNotFoundException("Can't create a link at the root folder")
+                    if (exists(link)) throw FileNotFoundException(t(R.string.fm_name_exists, link.name))
+                    val target = data.getString("path") ?: throw FileNotFoundException("Missing link target")
                     Os.symlink(target, link.path)
                     out.putBoolean("result", true)
                     notifyParent(link)
@@ -235,18 +236,18 @@ class HomeDocumentsProvider : DocumentsProvider() {
     /** Đổi documentId thành File, chỉ nhận đường dẫn nằm trong `no_backup` (chặn `..` và đường dẫn ngoài). */
     private fun fileFor(documentId: String?): File {
         val file = resolve(documentId)
-        if (!exists(file)) throw FileNotFoundException("Không tìm thấy: $documentId")
+        if (!exists(file)) throw FileNotFoundException("Not found: $documentId")
         return file
     }
 
     /** Như [fileFor] nhưng không đòi tệp phải tồn tại (dùng khi tạo mới, vd liên kết mềm). */
     private fun resolve(documentId: String?): File {
-        if (documentId.isNullOrEmpty()) throw FileNotFoundException("Thiếu documentId")
+        if (documentId.isNullOrEmpty()) throw FileNotFoundException("Missing documentId")
         val file = File(documentId)
         val path = file.path
         val inside = path == base.path || path.startsWith(base.path + "/")
         if (!inside || path.split('/').any { it == ".." || it == "." }) {
-            throw FileNotFoundException("Ngoài thư mục no_backup: $documentId")
+            throw FileNotFoundException("Outside the no_backup folder: $documentId")
         }
         return file
     }
@@ -341,8 +342,8 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     private fun copyRecursive(source: File, target: File) {
         if (source.isDirectory) {
-            if (isSymlink(source)) throw IOException("không chép liên kết thư mục")
-            if (!target.mkdir()) throw IOException("không tạo được thư mục ${target.name}")
+            if (isSymlink(source)) throw IOException("can't copy a folder symlink")
+            if (!target.mkdir()) throw IOException("couldn't create folder ${target.name}")
             source.listFiles()?.forEach { copyRecursive(it, File(target, it.name)) }
         } else {
             source.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
@@ -358,12 +359,17 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     private fun authority() = context!!.packageName + ".MTDataFilesProvider"
 
+    /**
+     * Chuỗi theo ngôn ngữ app (context của provider là Application, đã bọc ngôn ngữ giống app_name ở queryRoots).
+     * Chỉ dùng cho thông báo lỗi hay gặp khi dùng trình quản lý tệp; lỗi hiếm gặp giữ tiếng Anh ngay trong code.
+     */
+    private fun t(@StringRes id: Int, vararg args: Any): String = context!!.getString(id, *args)
+
     private fun columns(projection: Array<out String>?, default: Array<String>): Array<String> =
         if (projection == null) default else arrayOf(*projection)
 
     private companion object {
         const val ROOT_ID = "home"
-        const val READ_ONLY_LINK = "Liên kết mềm chỉ đọc"
         const val PERMISSION_MASK = 4095 // 07777: chỉ lấy các bit quyền, bỏ bit loại tệp
         const val COLUMN_MT_PATH = "mt_path"
         const val COLUMN_MT_EXTRAS = "mt_extras"

@@ -31,6 +31,8 @@ Kết quả trả về: `result` (boolean), `message` (lý do lỗi). Nhờ đó
 
 Dung lượng còn trống hiện dưới tên "Tool Script" trong trình chọn tệp: provider chỉ gửi cột `available_bytes` (số byte), hệ thống tự ghép chữ theo ngôn ngữ máy. Không đặt `summary` nên không có chuỗi riêng.
 
+Thông báo lỗi trả cho trình quản lý tệp: các lỗi hay gặp (liên kết mềm chỉ đọc, trùng tên, không phải thư mục, tạo / xóa / đổi tên / chép / di chuyển thất bại, chuyển / chép thư mục vào chính nó) lấy từ `strings.xml` (tiền tố `fm_`, có en và vi, theo ngôn ngữ app). Các lỗi hiếm gặp (thiếu tham số, ngoài `no_backup`, thao tác trên thư mục gốc...) để tiếng Anh ngay trong code.
+
 ## Giới hạn
 
 - Provider chạy bằng uid của app. Tệp do script root tạo (chủ sở hữu root) hiện ra nhưng không đọc / ghi được; cho script `chown` lại cho app hoặc tạo tệp bằng quyền app.
