@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.tool.script.config.SelectOption
 import com.tool.script.executor.ExecutorManager
+import com.tool.script.executor.ShellExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,9 +39,9 @@ object InstalledApps {
      * và phần phụ phía sau như ` uid:1000` (`-U`). Dòng không ra tên package hợp lệ bị bỏ qua. Bỏ chính Tool Script, bỏ trùng.
      * Bước này nhanh; đọc tên hiển thị (chậm khi nhiều app) làm riêng bằng [labelsOf] để màn hình chọn mở sớm và nạp dần.
      */
-    suspend fun loadPackages(context: Context, command: String, timeoutSec: Int): PackagesResult {
+    suspend fun loadPackages(context: Context, command: String, timeoutSec: Int, executor: ShellExecutor = ExecutorManager.current): PackagesResult {
         val result = try {
-            ExecutorManager.current.exec(ShellText.silenceStderr(command), timeoutSec)
+            executor.exec(ShellText.silenceStderr(command), timeoutSec)
         } catch (e: Exception) {
             return PackagesResult(emptyList(), e.message ?: e.toString())
         }

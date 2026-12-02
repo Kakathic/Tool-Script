@@ -65,6 +65,12 @@
     <string name="details_main_config">== Config warnings (main.toml) ==</string>
     <string name="details_boot_log">== Startup log ==</string>
     <string name="confirm_restart_app">Restart the app?</string>
+    <string name="exit_press_again">Press back again to exit the app</string>
+    <string name="subapp_press_again_back">Press back again to go back</string>
+    <string name="subapp_open">Open app</string>
+    <string name="subapp_shortcut">Create shortcut</string>
+    <string name="subapp_shortcut_unsupported">This device or launcher can\'t create shortcuts (needs Android 8 or later)</string>
+    <string name="subapp_shortcut_failed">Couldn\'t create the shortcut</string>
     <string name="confirm_close_app">Close the app? Running commands will be stopped.</string>
     <string name="power_error_timeout">%1$s: timed out</string>
     <string name="power_error_failed">Couldn\'t run \"%1$s\" (root required)</string>
@@ -187,6 +193,9 @@
     <string name="cfg_reserved_id">%1$s \"%2$s\": id \"%3$s\" is reserved for environment variables, ignored</string>
     <string name="cfg_link_missing_target">%1$s \"%2$s\" (link) is missing tab or page, ignored</string>
     <string name="cfg_link_both">%1$s \"%2$s\": has both tab and page, using tab</string>
+    <string name="cfg_subapp_nested">%1$s: sub-app \"%2$s\" is inside another sub-app, ignored (a sub-app can\'t contain sub-apps)</string>
+    <string name="cfg_subapp_invalid_id">%1$s: sub-app \"%2$s\" needs an id of letters, digits, _ . - (got \"%3$s\"), ignored</string>
+    <string name="cfg_subapp_missing_config">%1$s: sub-app \"%2$s\" is missing config (path to its main.toml), ignored</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" is invalid, using page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" was removed, using live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" is invalid, using live</string>
@@ -229,6 +238,7 @@
     <string name="boot_env_failed">Couldn\'t prepare env.sh: %1$s</string>
     <string name="boot_init_timed_out">timed out</string>
     <string name="boot_init_exit_code">exited with code %1$s</string>
+    <string name="boot_app_init">Running the app\'s init-sh...</string>
     <string name="boot_script_failed">Startup script failed</string>
     <string name="boot_init_not_run">Couldn\'t run init.sh: %1$s</string>
     <string name="boot_loading_ui">Loading the interface...</string>

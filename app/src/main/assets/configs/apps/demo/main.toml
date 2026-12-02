@@ -1,0 +1,15 @@
+# App phụ mẫu (mở từ thẻ type = "subapp" ở tab Các type > subapp).
+# Cấu hình riêng hoàn toàn: [app], env, lang, tab đều của app này; đường dẫn tương đối (file, page, icon) tính từ thư mục chứa main.toml này.
+# App phụ không được chứa app phụ khác: item type = "subapp" ở đây sẽ bị bỏ và báo cảnh báo.
+[app]
+name = "App phụ mẫu"
+# env riêng của app phụ: chỉ chạy trước lệnh của app phụ này, không ảnh hưởng app chính.
+env  = "export DEMO_SUBAPP=1"
+# init-sh: lệnh khởi động riêng, chạy mỗi lần mở app phụ này (sau init.sh chung). $STATE_DIR đã trỏ tới thư mục riêng của app phụ.
+init-sh = 'echo "demo init: $STATE_DIR"'
+
+[[tab]]
+id    = "home"
+title = "Trang chủ"
+icon  = "icons/home.svg"
+file  = "pages/home.toml"

@@ -56,6 +56,14 @@
             </intent-filter>
         </activity>
 
+        <!-- App phụ (item type = "subapp"): cùng giao diện app chính, nạp main.toml riêng. exported=false: chỉ mở được từ trong app hoặc lối tắt do app tạo
+             (app khác không tự mở được vì main.toml của app phụ chạy được lệnh shell, có thể bằng root). Lối tắt cần Android 8+ vì lý do này. -->
+        <activity
+            android:name=".SubAppActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection|locale|colorMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Chia sẻ tệp log đầy đủ (cache/logs) cho ứng dụng khác -->
         <provider
             android:name="androidx.core.content.FileProvider"

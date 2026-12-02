@@ -65,6 +65,12 @@ object Util {
     /** `$HOME` của app: `no_backup/home` (không bị Auto Backup sao lưu), nơi chép assets `bin`, `lib`. */
     fun homeDir(context: Context): File = File(context.noBackupFilesDir, "home").apply { mkdirs() }
 
+    /** Thư mục dữ liệu riêng của app phụ [appId] (type `subapp`): `files/subapps/<appId>`. */
+    fun subAppDir(context: Context, appId: String): File = File(context.filesDir, "subapps/$appId")
+
+    /** Nơi lưu giá trị item của app phụ (`$STATE_DIR` trong script của app phụ), tách khỏi `files/state` của app chính. */
+    fun subAppStateDir(context: Context, appId: String): File = File(subAppDir(context, appId), "state")
+
     /** `no_backup/scripts`, cạnh `$HOME`: chứa `init.sh` (chép từ assets) và `env.sh` đã thay key. */
     fun scriptsDir(context: Context): File = File(context.noBackupFilesDir, "scripts").apply { mkdirs() }
 

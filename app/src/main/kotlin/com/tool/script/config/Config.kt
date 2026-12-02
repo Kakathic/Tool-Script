@@ -7,6 +7,10 @@ import com.tool.script.util.AppText
 import com.tool.script.R
 import android.content.Context
 import com.tool.script.executor.ExecutorManager
+import com.tool.script.executor.ShellContext
+import com.tool.script.state.StateFiles
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.tool.script.util.ShellText
 import dev.eav.tomlkt.Toml
 import dev.eav.tomlkt.TomlArray
@@ -21,7 +25,9 @@ enum class ItemType(val key: String) {
     Text("text"), Group("group"), Button("button"), Switch("switch"),
     Input("input"), Slider("slider"), Link("link"),
     Checkbox("checkbox"), Radio("radio"), Progress("progress"), Dropdown("dropdown"),
-    Select("select"), AppList("applist"), File("file"), Folder("folder");
+    Select("select"), AppList("applist"), File("file"), Folder("folder"),
+    /** Thẻ mở một app phụ có cấu hình TOML riêng (xem docs/schema.md, mục app phụ). Không lưu giá trị. */
+    SubApp("subapp");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -109,10 +115,12 @@ data class Item(
     // file / folder: thư mục mở đầu của trình quản lý tệp, và (file) các đuôi tệp được hiện, rỗng = mọi tệp
     val start: String? = null,
     val ext: List<String> = emptyList(),
+    // subapp: đường dẫn main.toml của app phụ (tương đối `assets/configs` hoặc tuyệt đối bắt đầu bằng /); `id` là mã app phụ (tên thư mục dữ liệu, mã lối tắt)
+    val config: String? = null,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
-data class AppInfo(val name: String, val env: String? = null)
+data class AppInfo(val name: String, val env: String? = null, val initSh: String? = null)
 
 data class PageRef(val id: String, val title: String, val icon: String, val file: String)
 
@@ -235,16 +243,31 @@ object TomlParser {
     internal var strings: LangTable = LangTable.EMPTY
 
     /**
+     * Thư mục gốc của cấu hình đang nạp (rỗng = `assets/configs` của app chính): đường dẫn tương đối của trang, icon, lang... tính từ đây.
+     * [ConfigRepository.load] đặt trước khi parse và trả về rỗng sau khi parse xong (cùng chỗ với [strings]).
+     */
+    @Volatile
+    internal var pathBase: String = ""
+
+    /** false khi đang nạp cấu hình của một app phụ: app phụ không được chứa app phụ khác (type `subapp` bị bỏ và báo cảnh báo). */
+    @Volatile
+    internal var allowSubApp: Boolean = true
+
+    /** Đường dẫn tương đối thì nối vào [pathBase]; đường dẫn tuyệt đối (bắt đầu bằng /) giữ nguyên. */
+    internal fun resolvePath(path: String): String =
+        if (pathBase.isEmpty() || path.startsWith("/")) path else "$pathBase/$path"
+
+    /**
      * Khóa TOML mà giá trị không bao giờ bị thay `@khóa`: định danh, kiểu, đường dẫn, biểu thức, số, chế độ...
      * Mọi khóa còn lại (title, desc, hint, confirm, nhãn trong options, lệnh script/get, name, env...) đều được thay.
      */
     private val RAW_KEYS = setOf(
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
-        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext",
+        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config",
     )
 
-    private val APP_KEYS = setOf("name", "env", "lang", "lang-sh", "load-string", "load-string-sh")
+    private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
     private val MAIN_KEYS = setOf("app", "tab", "page", "fab")
     private val TAB_KEYS = setOf("id", "title", "icon", "file")
     private val PAGE_KEYS = setOf("item", "group", "fab", "menu")
@@ -259,7 +282,7 @@ object TomlParser {
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
-        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext",
+        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config",
     )
 
     /** Khóa không có trong code (thường là gõ sai) đều báo cáo. Bảng vẫn được đọc, chỉ riêng khóa lạ bị bỏ qua. */
@@ -298,6 +321,7 @@ object TomlParser {
         val info = AppInfo(
             name = app?.str("name") ?: "Tool Script",
             env = app?.str("env")?.takeIf { it.isNotBlank() },
+            initSh = app?.str("init-sh")?.takeIf { it.isNotBlank() },
         )
         val pages = mutableListOf<PageRef>()
         val seen = HashSet<String>()
@@ -310,7 +334,7 @@ object TomlParser {
             if (t != null) warnUnknownKeys(t, TAB_KEYS, label, warnings)
             val id = t?.str("id")
             val title = t?.str("title")
-            val icon = t?.str("icon")
+            val icon = t?.str("icon")?.let(::resolvePath)
             val pageFile = t?.str("file")
             when {
                 t == null || id.isNullOrBlank() -> warnings += AppText.get(R.string.cfg_tab_missing_id, label)
@@ -424,7 +448,7 @@ object TomlParser {
             warnings += AppText.get(R.string.cfg_fab_empty, label)
             return null
         }
-        return Fab(entries, table.str("icon")?.takeIf { it.isNotBlank() }, parseFabCond(table))
+        return Fab(entries, table.str("icon")?.takeIf { it.isNotBlank() }?.let(::resolvePath), parseFabCond(table))
     }
 
     /** Đọc `visible` / `readonly` / `lock` (và bản `-sh`) giống item thường; `lock = "điều kiện|lý do"`. */
@@ -571,6 +595,27 @@ object TomlParser {
                 return null
             }
         }
+        if (type == ItemType.SubApp) {
+            // App phụ không được chứa app phụ khác: cấu hình đang nạp là của một app phụ thì bỏ mục này.
+            if (!allowSubApp) {
+                warnings += AppText.get(R.string.cfg_subapp_nested, label, title)
+                return null
+            }
+            if (id == null || !StateFiles.isValidId(id)) {
+                warnings += AppText.get(R.string.cfg_subapp_invalid_id, label, title, id.orEmpty())
+                return null
+            }
+            if (t.str("config").isNullOrBlank()) {
+                warnings += AppText.get(R.string.cfg_subapp_missing_config, label, title)
+                return null
+            }
+            // Mã app phụ là tên thư mục dữ liệu và mã lối tắt nên không được trùng; khóa riêng để không lẫn với id biến của item khác.
+            if (!ids.add("subapp:$id")) {
+                warnings += AppText.get(R.string.cfg_duplicate_id, label, title, id)
+                return null
+            }
+        }
+
         if (type == ItemType.Link) {
             val hasTab = !t.str("tab").isNullOrBlank()
             val hasPage = !t.str("page").isNullOrBlank()
@@ -714,7 +759,7 @@ object TomlParser {
             id = id,
             title = title,
             desc = t.str("desc"),
-            icon = t.str("icon")?.takeIf { it.isNotBlank() && type != ItemType.Text },
+            icon = t.str("icon")?.takeIf { it.isNotBlank() && type != ItemType.Text }?.let(::resolvePath),
             iconSize = iconSize,
             iconTint = iconTint,
             visible = t.str("visible")?.takeIf { it.isNotBlank() },
@@ -752,6 +797,7 @@ object TomlParser {
             multi = multi,
             start = t.str("start")?.trim()?.takeIf { it.startsWith("/") },
             ext = t.str("ext")?.split(",", ";", " ")?.map { it.trim().removePrefix(".").lowercase() }?.filter { it.isNotEmpty() }.orEmpty(),
+            config = if (type == ItemType.SubApp) t.str("config")?.trim() else null,
         )
     }
 }
@@ -775,17 +821,42 @@ fun Item.normalizeApps(raw: String): String {
     return (if (multi) parts else parts.take(1)).joinToString(separator)
 }
 
+/**
+ * Nơi đọc cấu hình: app chính ([MAIN], `assets/configs/main.toml`) hoặc một app phụ (type `subapp`).
+ * [configPath] là đường dẫn `main.toml` của app phụ (tương đối `assets/configs` hoặc tuyệt đối bắt đầu bằng /); mọi đường dẫn tương đối
+ * trong cấu hình đó (trang, icon, lang...) tính từ thư mục chứa nó. [shell] là môi trường shell của app (env.sh, `[app] env`) dùng khi nạp chuỗi `lang-sh`.
+ */
+class ConfigSource(val configPath: String?, val shell: ShellContext) {
+    val isSub: Boolean get() = configPath != null
+
+    /** Thư mục chứa main.toml, rỗng với app chính. */
+    val dir: String get() = configPath?.substringBeforeLast('/', "") ?: ""
+
+    val mainFile: String get() = configPath?.substringAfterLast('/') ?: "main.toml"
+
+    companion object {
+        /** App chính. */
+        val MAIN = ConfigSource(null, ExecutorManager.mainContext)
+    }
+}
+
 /** Đọc `assets/configs`; đường dẫn bắt đầu bằng `/` thì đọc thẳng file ngoài APK. Reload nóng để lại sau (schema mục 12). */
 object ConfigRepository {
 
     private const val ROOT = "configs"
 
-    private fun readAsset(context: Context, path: String): String =
-        if (path.startsWith("/")) {
+    /** Nạp từng cấu hình một: [TomlParser.strings], [TomlParser.pathBase] và [TomlParser.allowSubApp] là biến dùng chung trong lúc parse. */
+    private val loadLock = Mutex()
+
+    /** Đường dẫn tương đối tính từ thư mục của cấu hình đang nạp ([TomlParser.pathBase]). */
+    private fun readAsset(context: Context, rawPath: String): String {
+        val path = TomlParser.resolvePath(rawPath)
+        return if (path.startsWith("/")) {
             File(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
         } else {
             context.assets.open("$ROOT/$path").bufferedReader(Charsets.UTF_8).use { it.readText() }
         }
+    }
 
     /** Thời gian tối đa cho một lệnh shell nạp chuỗi ngôn ngữ (`lang-sh`, `load-string-sh`). */
     private const val LANG_SHELL_TIMEOUT_SEC = 5
@@ -795,27 +866,34 @@ object ConfigRepository {
      * Nạp bảng chuỗi `@khóa` (`[app]`: lang < lang-sh < load-string < load-string-sh, nguồn sau đè nguồn trước) trước khi parse
      * main.toml và các trang, để mọi chuỗi hiển thị trong TOML đã được thay khi dựng Item. Suspend vì có thể chạy shell.
      */
-    suspend fun load(context: Context): LoadedConfig {
-        val appWarnings = mutableListOf<String>()
-        val mainText = try {
-            readAsset(context, "main.toml")
-        } catch (e: java.io.IOException) {
-            throw ConfigParseException("main.toml", null, AppText.get(R.string.cfg_read_failed, e.message.orEmpty()))
-        }
-        val rawApp = TomlParser.parseTable("main.toml", mainText)["app"] as? TomlTable
-        // Lệnh shell nạp chuỗi dùng cùng môi trường với mọi lệnh khác (env.sh rồi [app] env).
-        (rawApp?.get("env") as? TomlLiteral)?.content?.takeIf { it.isNotBlank() }?.let { ExecutorManager.prelude = it }
-        TomlParser.strings = loadStrings(context, rawApp, appWarnings)
+    suspend fun load(context: Context, source: ConfigSource = ConfigSource.MAIN): LoadedConfig = loadLock.withLock {
+        TomlParser.pathBase = source.dir
+        TomlParser.allowSubApp = !source.isSub
         try {
-            return parseAll(context, mainText, appWarnings)
+            val appWarnings = mutableListOf<String>()
+            val mainText = try {
+                readAsset(context, source.mainFile)
+            } catch (e: java.io.IOException) {
+                throw ConfigParseException(source.mainFile, null, AppText.get(R.string.cfg_read_failed, e.message.orEmpty()))
+            }
+            val rawApp = TomlParser.parseTable(source.mainFile, mainText)["app"] as? TomlTable
+            // Lệnh shell nạp chuỗi dùng cùng môi trường với mọi lệnh khác (env.sh rồi [app] env).
+            (rawApp?.get("env") as? TomlLiteral)?.content?.takeIf { it.isNotBlank() }?.let { source.shell.prelude = it }
+            TomlParser.strings = loadStrings(context, rawApp, appWarnings, source.shell)
+            try {
+                parseAll(context, source.mainFile, mainText, appWarnings)
+            } finally {
+                TomlParser.strings = LangTable.EMPTY
+            }
         } finally {
-            TomlParser.strings = LangTable.EMPTY
+            TomlParser.pathBase = ""
+            TomlParser.allowSubApp = true
         }
     }
 
     private fun TomlTable.raw(key: String): String? = (this[key] as? TomlLiteral)?.content?.takeIf { it.isNotBlank() }
 
-    private suspend fun loadStrings(context: Context, app: TomlTable?, warnings: MutableList<String>): LangTable {
+    private suspend fun loadStrings(context: Context, app: TomlTable?, warnings: MutableList<String>, shell: ShellContext): LangTable {
         if (app == null) return LangTable.EMPTY
         val merged = LinkedHashMap<String, String>()
         // 1. lang: tệp văn bản dạng bash (khóa=giá trị)
@@ -824,12 +902,12 @@ object ConfigRepository {
         }
         // 2. lang-sh: tệp shell, những gì nó in ra là bảng chuỗi (đè lên lang)
         app.raw("lang-sh")?.let { path ->
-            readLangAsset(context, "lang-sh", path, warnings)?.let { script -> runLangShell("lang-sh", path, script, warnings)?.let { merged += it } }
+            readLangAsset(context, "lang-sh", path, warnings)?.let { script -> runLangShell("lang-sh", path, script, warnings, shell)?.let { merged += it } }
         }
         // 3. load-string: văn bản nhập thẳng, dùng để bổ sung vài khóa nhỏ (đè lên lang và lang-sh)
         app.raw("load-string")?.let { merged += LangTable.parse(it, "load-string", warnings) }
         // 4. load-string-sh: lệnh shell nhập thẳng (ví dụ echo), đè lên load-string
-        app.raw("load-string-sh")?.let { cmd -> runLangShell("load-string-sh", "load-string-sh", cmd, warnings)?.let { merged += it } }
+        app.raw("load-string-sh")?.let { cmd -> runLangShell("load-string-sh", "load-string-sh", cmd, warnings, shell)?.let { merged += it } }
         return LangTable(merged)
     }
 
@@ -841,9 +919,9 @@ object ConfigRepository {
     }
 
     /** Chạy [command], parse đầu ra thành bảng chuỗi. Lỗi, hết giờ hoặc thoát khác 0 thì cảnh báo và bỏ nguồn này. */
-    private suspend fun runLangShell(source: String, name: String, command: String, warnings: MutableList<String>): Map<String, String>? {
+    private suspend fun runLangShell(source: String, name: String, command: String, warnings: MutableList<String>, shell: ShellContext): Map<String, String>? {
         val result = try {
-            ExecutorManager.current.exec(ShellText.silenceStderr(command), LANG_SHELL_TIMEOUT_SEC)
+            ExecutorManager.forContext(shell).exec(ShellText.silenceStderr(command), LANG_SHELL_TIMEOUT_SEC)
         } catch (e: Exception) {
             warnings += AppText.get(R.string.cfg_lang_sh_error, source, (e.message ?: e).toString())
             return null
@@ -859,12 +937,12 @@ object ConfigRepository {
         return LangTable.parse(result.output, name, warnings)
     }
 
-    private fun parseAll(context: Context, mainText: String, appWarnings: MutableList<String>): LoadedConfig {
+    private fun parseAll(context: Context, mainFile: String, mainText: String, appWarnings: MutableList<String>): LoadedConfig {
         // Cảnh báo gom theo file để mỗi trang chỉ hiện cảnh báo của chính nó.
         val byFile = LinkedHashMap<String, MutableList<String>>()
-        val (app, refs) = TomlParser.parseMain("main.toml", mainText, appWarnings)
+        val (app, refs) = TomlParser.parseMain(mainFile, mainText, appWarnings)
         if (refs.isEmpty()) {
-            throw ConfigParseException("main.toml", null, AppText.get(R.string.cfg_no_tabs))
+            throw ConfigParseException(mainFile, null, AppText.get(R.string.cfg_no_tabs))
         }
         val pages = refs.map { ref ->
             try {
@@ -953,7 +1031,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }

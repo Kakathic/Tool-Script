@@ -1,6 +1,8 @@
 package com.tool.script.ui.main
 
 import android.content.Context
+import android.os.SystemClock
+import androidx.annotation.StringRes
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
@@ -76,6 +78,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -185,6 +188,9 @@ private val FloatingBarSideMargin = 16.dp
 // Snackbar của Miuix tự có lề ngoài 12dp mỗi bên; thêm 4dp ở host để tổng lề 2 bên là 16dp (ngang lề thẻ).
 private val SnackbarHostSideInset = 4.dp
 
+/** Hai lần nhấn Back ở màn hình chính cách nhau tối đa chừng này (ms) thì mới tính là thoát. */
+private const val ROOT_BACK_WINDOW_MS = 2000L
+
 /** Khoảng trống giữa mép dưới thanh trên và thẻ đầu tiên của danh sách (màn hình chính). */
 private val ListTopGap = 4.dp
 
@@ -193,6 +199,10 @@ private val ListTopGap = 4.dp
  * @param language ngôn ngữ app đang chọn; [onLanguageChange] được gọi khi item `app_language` trong TOML đổi giá trị.
  * @param onShowDetails mở Trung tâm lỗi với (tiêu đề, nội dung).
  * @param openLogId mã log đã ẩn cần mở lại (khi chạm vào thông báo); mở xong gọi [onLogOpened].
+ * @param isSubApp true khi đây là màn hình của một app phụ (type `subapp`): không tự mở Cài đặt khi có bản cập nhật của app chính.
+ * @param onRootBack nhấn Back lần thứ hai (trong [ROOT_BACK_WINDOW_MS]) ở màn hình chính, khi không còn trang con hay hộp thoại nào đang mở;
+ * lần đầu chỉ hiện toast [rootBackHint]. App chính thì đóng Activity, app phụ thì về trang thẻ (mở từ thẻ) hoặc thoát hẳn (mở từ lối tắt).
+ * @param onRestartApp / [onCloseApp] việc làm của mục Nguồn "Khởi động lại ứng dụng" / "Đóng ứng dụng"; null = mặc định của app chính (khởi động lại / thoát cả tiến trình).
  */
 @Composable
 fun MainScreen(
@@ -210,6 +220,11 @@ fun MainScreen(
     onShowDetails: (title: String, text: String) -> Unit,
     openLogId: Int? = null,
     onLogOpened: () -> Unit = {},
+    isSubApp: Boolean = false,
+    onRootBack: () -> Unit = {},
+    @StringRes rootBackHint: Int = R.string.exit_press_again,
+    onRestartApp: (() -> Unit)? = null,
+    onCloseApp: (() -> Unit)? = null,
 ) {
     val config = result.config
     val pages = config.pages
@@ -231,6 +246,7 @@ fun MainScreen(
     // Đang mở lại log từ thông báo thì không chen vào, để lần vào sau.
     val update = rememberUpdateController()
     LaunchedEffect(Unit) {
+        if (isSubApp) return@LaunchedEffect
         update.check()
         val done = snapshotFlow { update.state }.first { it != UpdateState.Idle && it != UpdateState.Checking }
         val code = (done as? UpdateState.Available)?.code ?: return@LaunchedEffect
@@ -263,6 +279,7 @@ fun MainScreen(
             store = result.store,
             feedback = feedback,
             scope = scope,
+            executor = result.executor,
             openTab = { id ->
                 val index = pages.indexOfFirst { it.ref.id == id }
                 if (index >= 0) {
@@ -318,6 +335,20 @@ fun MainScreen(
     val closeIfTop: (String, Boolean) -> Unit = { file, confirmed -> if (stack.lastOrNull() == file) closeTop(confirmed) }
 
     BackHandler(enabled = stack.isNotEmpty()) { closeTop(false) }
+
+    // Màn hình chính (không còn trang con): Back lần đầu hiện toast, Back lần hai trong ROOT_BACK_WINDOW_MS mới thoát. Đăng ký trước mọi hộp thoại / menu
+    // bên dưới nên chúng vẫn được ưu tiên đóng trước (Back đóng hộp thoại, không tính vào hai lần này).
+    var lastRootBack by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = stack.isEmpty()) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastRootBack != 0L && now - lastRootBack <= ROOT_BACK_WINDOW_MS) {
+            lastRootBack = 0L
+            onRootBack()
+        } else {
+            lastRootBack = now
+            feedback.toast(rootBackHint)
+        }
+    }
 
     // Cửa sổ tab trượt.
     // Chế độ dọc tối đa MAX_VISIBLE_TABS ô; màn hình rộng (chế độ ngang) tự tính theo chiều ngang (TabBarWidth.kt). Xoay màn hình đổi số ô thì tính lại cửa sổ.
@@ -656,11 +687,15 @@ fun MainScreen(
                     hasRoot = ExecutorManager.hasRoot,
                     onRestartApp = {
                         showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) { Util.restartApp(context) }
+                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) {
+                            if (onRestartApp != null) onRestartApp() else Util.restartApp(context)
+                        }
                     },
                     onCloseApp = {
                         showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) { Util.exitApp(context) }
+                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) {
+                            if (onCloseApp != null) onCloseApp() else Util.exitApp(context)
+                        }
                     },
                     onDeviceAction = { action ->
                         showRestartMenu = false

@@ -1,0 +1,22 @@
+[[item]]
+type  = "text"
+title = "App phụ mẫu"
+desc  = "Trang này đọc từ apps/demo/main.toml, độc lập với main.toml của app chính. Giá trị các mục lưu riêng trong files/subapps/demo/state ($STATE_DIR của app này)."
+
+[[group]]
+title = "Thử nghiệm"
+
+[[group.item]]
+type   = "button"
+title  = "Xem môi trường riêng"
+desc   = "In STATE_DIR và biến DEMO_SUBAPP của env riêng"
+script = 'echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
+shell  = "live"
+
+[[group.item]]
+type    = "switch"
+id      = "demo_sub_switch"
+title   = "Công tắc lưu riêng"
+desc    = "Giá trị lưu trong STATE_DIR của app phụ, không lẫn với app chính"
+script  = 'echo "demo_sub_switch=$demo_sub_switch"'
+shell   = "snackbar"

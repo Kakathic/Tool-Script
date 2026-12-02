@@ -56,6 +56,9 @@ import com.tool.script.config.ShellMode
 import com.tool.script.crash.CrashDemo
 import com.tool.script.executor.ExecResult
 import com.tool.script.executor.ExecutorManager
+import com.tool.script.executor.ShellExecutor
+import com.tool.script.subapp.AppShortcut
+import com.tool.script.subapp.SubApp
 import com.tool.script.state.VariableStore
 import com.tool.script.ui.feedback.FeedbackHost
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -168,13 +171,15 @@ class RenderEnv(
     val openPage: (String) -> Unit,
     /** true = chỉ truyền biến (trang dialog): item không chạy lệnh, lệnh do nút Xác nhận của dialog chạy. */
     val varsOnly: Boolean = false,
+    /** Bộ chạy lệnh của app này: app phụ (type `subapp`) nạp env.sh / `[app] env` riêng nên không dùng chung với app chính. */
+    val executor: ShellExecutor = ExecutorManager.current,
     /** Kết quả các lệnh `-sh` (visible / readonly / lock). Dialog dùng chung bản của trang để không chạy lại. */
-    val flags: ShellFlags = ShellFlags(store, scope) { ExecutorManager.current.exec(it, FLAG_TIMEOUT_SEC) },
+    val flags: ShellFlags = ShellFlags(store, scope) { executor.exec(it, FLAG_TIMEOUT_SEC) },
 ) {
     var confirm by mutableStateOf<ConfirmRequest?>(null)
 
     /** Bản dùng trong dialog: cùng kho biến, nhưng item chỉ đổi biến, không chạy lệnh. */
-    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, flags = flags)
+    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, executor = executor, flags = flags)
 
     /** `refresh` đã được gộp lúc đọc TOML thành các id và lệnh `-sh` trong cùng trang: đọc lại `get` và chạy lại `-sh` của chúng. */
     private fun refresh(item: Item) {
@@ -220,7 +225,7 @@ class RenderEnv(
                         // Nút Hủy của log toàn màn hình: hủy coroutine đang chạy lệnh này.
                         entry.cancelAction = { coroutineContext[Job]?.cancel() }
                         try {
-                            ExecutorManager.current.exec(full, item.timeoutSec) { chunk -> entry.append(chunk) }
+                            executor.exec(full, item.timeoutSec) { chunk -> entry.append(chunk) }
                                 .also { entry.finish(it) }
                         } finally {
                             // Coroutine bị hủy giữa chừng (vd thoát ứng dụng) mà log chưa chốt: chốt là "Đã hủy", để log ẩn / thông báo không treo ở "Đang chạy".
@@ -233,7 +238,7 @@ class RenderEnv(
                         } else {
                             null
                         }
-                        ExecutorManager.current.exec(full, item.timeoutSec, onOutput)
+                        executor.exec(full, item.timeoutSec, onOutput)
                     }
                     feedback.report(item, command, result, runId)
                     finish(result)
@@ -327,6 +332,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.Dropdown -> DropdownItem(item, env, modifier, enabled, inGroup)
             ItemType.Slider -> SliderItem(item, env, modifier, enabled, inGroup)
             ItemType.Link -> LinkItem(item, env, modifier, enabled, inGroup)
+            ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
@@ -493,7 +499,7 @@ private fun BinaryItem(
         var done = false
         try {
             val before = env.store[id]
-            val result = ExecutorManager.current.exec(ShellText.silenceStderr(ShellText.withEnv(get, env.store.snapshot())), item.timeoutSec ?: GET_TIMEOUT_SEC)
+            val result = env.executor.exec(ShellText.silenceStderr(ShellText.withEnv(get, env.store.snapshot())), item.timeoutSec ?: GET_TIMEOUT_SEC)
             if (result.ok) {
                 done = true
                 val out = result.output.trim().lowercase()
@@ -574,7 +580,7 @@ private fun ProgressItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
         if (env.varsOnly || get.isNullOrBlank() || !env.store.claimFetch(id)) return@LaunchedEffect
         var done = false
         try {
-            val result = ExecutorManager.current.exec(ShellText.silenceStderr(ShellText.withEnv(get, env.store.snapshot())), item.timeoutSec ?: GET_TIMEOUT_SEC)
+            val result = env.executor.exec(ShellText.silenceStderr(ShellText.withEnv(get, env.store.snapshot())), item.timeoutSec ?: GET_TIMEOUT_SEC)
             val number = result.output.trim().toFloatOrNull()
             if (result.ok && number != null && number.isFinite()) {
                 done = true
@@ -845,7 +851,7 @@ private fun AppListItem(item: Item, env: RenderEnv, modifier: Modifier, enabled:
         }
         // Danh sách package do lệnh `get` in ra (mỗi dòng một package); biến của các item (`$id`) dùng được trong lệnh.
         val command = ShellText.withEnv(item.optionsSh.orEmpty(), env.store.snapshot())
-        val result = InstalledApps.loadPackages(context, command, item.timeoutSec ?: InstalledApps.DEFAULT_TIMEOUT_SEC)
+        val result = InstalledApps.loadPackages(context, command, item.timeoutSec ?: InstalledApps.DEFAULT_TIMEOUT_SEC, env.executor)
         if (result.error != null || result.packages.isEmpty()) {
             val message = result.error?.let { context.getString(R.string.applist_get_failed, it) } ?: context.getString(R.string.applist_empty)
             env.feedback.showSnackbar(message)
@@ -1396,6 +1402,164 @@ private fun LinkItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Bo
                 if (tab != null) env.openTab(tab) else if (page != null) env.openPage(page)
             },
         )
+    }
+}
+
+/**
+ * Thẻ app phụ (`type = "subapp"`): bấm hiện menu thả xuống "Mở ứng dụng" / "Tạo lối tắt". Menu dựng giống [DropdownItem]
+ * (bản kính [GlassSubAppRow] khi bật Giao diện kính). Mở ứng dụng chạy [com.tool.script.SubAppActivity] với `config` của item.
+ */
+@Composable
+private fun SubAppItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val id = item.id ?: return
+    val config = item.config ?: return
+    val context = LocalContext.current
+    val title = item.title
+    val openLabel = stringResource(R.string.subapp_open)
+    val shortcutLabel = stringResource(R.string.subapp_shortcut)
+    val actions = listOf<Pair<String, () -> Unit>>(
+        openLabel to { SubApp.open(context, id, config, title) },
+        shortcutLabel to {
+            // Launcher tự hiện hộp thoại xác nhận khi yêu cầu được nhận; chỉ báo khi không làm được.
+            when (AppShortcut.pin(context, id, config, title)) {
+                AppShortcut.Result.Requested -> Unit
+                AppShortcut.Result.Unsupported -> env.feedback.toast(R.string.subapp_shortcut_unsupported)
+                AppShortcut.Result.Failed -> env.feedback.toast(R.string.subapp_shortcut_failed)
+            }
+        },
+    )
+
+    if (LocalGlassEnabled.current) {
+        ItemSurface(modifier, inGroup) {
+            GlassSubAppRow(item, actions, enabled, LocalGlassBackdrop.current)
+        }
+        return
+    }
+
+    var expanded by remember { mutableStateOf(false) }
+    var holdDown by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val actionColor = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                DropdownArrowEndAction(actionColor = actionColor)
+                OverlayListPopup(
+                    show = expanded,
+                    alignment = PopupPositionProvider.Align.End,
+                    onDismissRequest = { expanded = false },
+                    onDismissFinished = { holdDown = false },
+                ) {
+                    ListPopupColumn {
+                        actions.forEachIndexed { index, (label, action) ->
+                            DropdownImpl(
+                                text = label,
+                                optionSize = actions.size,
+                                isSelected = false,
+                                index = index,
+                                onSelectedIndexChange = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    expanded = false
+                                    action()
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            onClick = {
+                if (enabled) {
+                    holdDown = true
+                    expanded = !expanded
+                    if (expanded) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                }
+            },
+            role = Role.DropdownList,
+            holdDownState = holdDown,
+        )
+    }
+}
+
+/** Hàng thẻ app phụ dạng kính: dựng như [GlassDropdownRow] nhưng menu là danh sách hành động [actions] (không có mục đang chọn). */
+@Composable
+private fun GlassSubAppRow(item: Item, actions: List<Pair<String, () -> Unit>>, enabled: Boolean, backdrop: Backdrop?) {
+    var expanded by remember { mutableStateOf(false) }
+    val mounted = remember { mutableStateOf(false) }
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    var rowCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val anchor = rememberGlassPopupAnchor()
+    val haptic = LocalHapticFeedback.current
+    val actionColor = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
+
+    BasicComponent(
+        modifier = Modifier
+            .glassPopupAnchorRow(anchor)
+            .onGloballyPositioned { coords ->
+                rowCoords = coords
+                if (mounted.value && coords.isAttached) rowBounds = coords.boundsInWindow()
+            },
+        insideMargin = CardInsideMargin,
+        title = item.title,
+        summary = item.desc,
+        startAction = itemIcon(item),
+        endActions = {
+            Row(modifier = Modifier.glassPopupAnchorValue(anchor), verticalAlignment = Alignment.CenterVertically) {
+                DropdownArrowEndAction(actionColor = actionColor)
+            }
+        },
+        onClick = {
+            rowCoords?.takeIf { it.isAttached }?.let { rowBounds = it.boundsInWindow() }
+            mounted.value = true
+            expanded = true
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        },
+        role = Role.DropdownList,
+        holdDownState = mounted.value,
+        enabled = enabled,
+    )
+
+    LaunchedEffect(expanded) {
+        if (!expanded && mounted.value) {
+            delay(GlassDropdownExitMillis)
+            if (!expanded) mounted.value = false
+        }
+    }
+    if (!mounted.value) return
+
+    PopupLayout(
+        visible = mounted,
+        enableWindowDim = false,
+        enableBackHandler = false,
+        enterTransition = EnterTransition.None,
+        exitTransition = ExitTransition.None,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
+                show = expanded && enabled,
+                onDismissRequest = { expanded = false },
+                anchorBounds = rowBounds,
+                backdrop = backdrop,
+                anchor = anchor,
+                cornerRadius = GlassDropdownCorner,
+            ) {
+                actions.forEach { (label, action) ->
+                    GlassPopupItem(
+                        text = label,
+                        selected = false,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            expanded = false
+                            action()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 

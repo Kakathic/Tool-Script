@@ -7,6 +7,9 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Type mới `subapp`: thẻ mở một app phụ cùng giao diện nhưng đọc `main.toml` riêng (tab, ngôn ngữ, `[app] env`, `$STATE_DIR` và giá trị lưu đều riêng; `init.sh` và `env.sh` dùng chung với app chính). Bấm thẻ hiện menu thả xuống "Mở ứng dụng" / "Tạo lối tắt" (lối tắt cần Android 8+). Mở từ thẻ: Back 2 lần ở trang chính của app phụ quay về trang thẻ; mở từ lối tắt: Back 2 lần thoát hẳn app phụ. App phụ không được chứa app phụ khác (item `subapp` trong app phụ bị bỏ và báo cảnh báo). Xem docs/schema.md mục 7.1 và demo ở tab Các type.
+- Khóa `init-sh` trong `[app]` (app chính hoặc app phụ): lệnh khởi động riêng chạy mỗi lần mở app, sau `init.sh` chung; lỗi thì vào app kèm banner cảnh báo.
+- App chính: ở trang chính nhấn Back lần đầu hiện toast "Nhấn Back lần nữa để thoát ứng dụng", lần hai trong 2 giây mới thoát.
 - Trình quản lý tệp (MT Manager, Files...) xem, đọc, sửa, tạo, xóa, đổi tên, chép, di chuyển được trong thư mục home của app qua mục "Tool Script" (DocumentsProvider); app không cần đang mở. MT Manager hiện đúng liên kết mềm (như `bin/ls` trỏ tới busybox) thay vì như tệp thường. MT Manager chmod, tạo liên kết mềm, đặt giờ sửa được; dòng dưới tên "Tool Script" hiện dung lượng còn trống của máy. Liên kết mềm trong thư mục home là chỉ đọc (chỉ xóa, chép được), tránh ghi nhầm vào tệp đích như `libbusybox.so`.
 - Sửa link dialog: nhiều link cùng trỏ một file dialog nhưng khác `script` / `shell` (ví dụ một link `live`, một link `banner`) không còn bị link đầu tiên đè; nút Xác nhận chạy đúng lệnh và kiểu hiển thị của link đã bấm.
 - Dialog full màn hình: thanh trên (tiêu đề + nút X) chỉ ẩn khi xoay ngang và đang hiện bàn phím; xoay dọc thì không ẩn nữa.

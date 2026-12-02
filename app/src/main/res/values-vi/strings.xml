@@ -63,6 +63,12 @@
     <string name="details_main_config">== Cảnh báo cấu hình (main.toml) ==</string>
     <string name="details_boot_log">== Log khởi động ==</string>
     <string name="confirm_restart_app">Khởi động lại ứng dụng?</string>
+    <string name="exit_press_again">Nhấn Back lần nữa để thoát ứng dụng</string>
+    <string name="subapp_press_again_back">Nhấn Back lần nữa để quay lại</string>
+    <string name="subapp_open">Mở ứng dụng</string>
+    <string name="subapp_shortcut">Tạo lối tắt</string>
+    <string name="subapp_shortcut_unsupported">Máy hoặc launcher không tạo được lối tắt (cần Android 8 trở lên)</string>
+    <string name="subapp_shortcut_failed">Không tạo được lối tắt</string>
     <string name="confirm_close_app">Đóng ứng dụng? Các lệnh đang chạy sẽ bị dừng.</string>
     <string name="power_error_timeout">%1$s: hết thời gian chờ</string>
     <string name="power_error_failed">Không thực hiện được \"%1$s\" (cần root)</string>
@@ -182,6 +188,9 @@
     <string name="cfg_reserved_id">%1$s \"%2$s\": id \"%3$s\" trùng tên biến môi trường dành riêng, bỏ qua</string>
     <string name="cfg_link_missing_target">%1$s \"%2$s\" (link) thiếu tab hoặc page, bỏ qua</string>
     <string name="cfg_link_both">%1$s \"%2$s\": có cả tab và page, dùng tab</string>
+    <string name="cfg_subapp_nested">%1$s: app phụ \"%2$s\" nằm trong một app phụ khác, bỏ qua (app phụ không được chứa app phụ)</string>
+    <string name="cfg_subapp_invalid_id">%1$s: app phụ \"%2$s\" cần id gồm chữ, số, _ . - (đang là \"%3$s\"), bỏ qua</string>
+    <string name="cfg_subapp_missing_config">%1$s: app phụ \"%2$s\" thiếu config (đường dẫn main.toml của nó), bỏ qua</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" không hợp lệ, dùng page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" đã bỏ, dùng live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" không hợp lệ, dùng live</string>
@@ -224,6 +233,7 @@
     <string name="boot_env_failed">Không chuẩn bị được env.sh: %1$s</string>
     <string name="boot_init_timed_out">hết thời gian chờ</string>
     <string name="boot_init_exit_code">thoát với mã %1$s</string>
+    <string name="boot_app_init">Chạy init-sh của app...</string>
     <string name="boot_script_failed">Script khởi động lỗi</string>
     <string name="boot_init_not_run">Không chạy được init.sh: %1$s</string>
     <string name="boot_loading_ui">Đang nạp giao diện...</string>

@@ -245,13 +245,13 @@ class DetectResult(val executor: ShellExecutor, val notes: List<String>)
 
 /** Dò backend theo thứ tự su -> ROM -> adb -> thường, giữ backend đang dùng. */
 /**
- * Thêm vào đầu mọi lệnh: đặt `shell_progres` (PID của shell chạy lệnh), nạp env.sh ([ExecutorManager.envFile]) kèm PID đó làm `$1`,
- * rồi chạy [ExecutorManager.prelude] (nếu có), để chúng luôn chạy trước và lệnh dùng được các biến trong env.sh.
+ * Thêm vào đầu mọi lệnh: đặt `shell_progres` (PID của shell chạy lệnh), nạp env.sh ([ShellContext.envFile]) kèm PID đó làm `$1`,
+ * rồi chạy [ShellContext.prelude] (nếu có), để chúng luôn chạy trước và lệnh dùng được các biến trong env.sh.
  *
  * Hủy lệnh (nút Hủy của log / banner) và hết giờ: shell chạy lệnh in dòng `@pid N` đầu tiên (không đưa ra log, không nằm trong kết quả);
  * khi coroutine bị hủy hoặc hết giờ, `killtree` được chạy bằng chính backend đó để giết cả cây tiến trình con trước, rồi lệnh gốc mới kết thúc.
  */
-private class PreludeExecutor(private val inner: ShellExecutor) : ShellExecutor {
+private class PreludeExecutor(private val inner: ShellExecutor, private val context: ShellContext) : ShellExecutor {
     override val rootMode: String get() = inner.rootMode
 
     override suspend fun exec(command: String, timeoutSec: Int?, onOutput: ((String) -> Unit)?): ExecResult = coroutineScope {
@@ -301,8 +301,8 @@ private class PreludeExecutor(private val inner: ShellExecutor) : ShellExecutor 
     }
 
     private fun withHead(command: String, withPid: Boolean): String {
-        val envFile = ExecutorManager.envFile
-        val prelude = ExecutorManager.prelude
+        val envFile = context.envFile
+        val prelude = context.prelude
         return buildList {
             if (withPid) add(PID_HEAD)
             if (envFile != null) {
@@ -328,18 +328,53 @@ private class PreludeExecutor(private val inner: ShellExecutor) : ShellExecutor 
     }
 }
 
-object ExecutorManager {
-    @Volatile
-    var current: ShellExecutor = PreludeExecutor(LocalExecutor())
-        private set
-
-    /** Đường dẫn env.sh đã thay key (xem EnvFile), được nạp trước mọi lệnh qua [current]. */
+/**
+ * Môi trường shell của một app: [envFile] là env.sh đã thay key (xem EnvFile), được nạp trước mọi lệnh;
+ * [prelude] là đoạn shell `[app] env` trong main.toml của app đó, chạy sau env.sh.
+ * App chính dùng [ExecutorManager.mainContext]; mỗi app phụ (type `subapp`) có một bản riêng: cùng env.sh với app chính nhưng `[app] env` và `$STATE_DIR` riêng nên không đè lên nhau.
+ */
+class ShellContext {
     @Volatile
     var envFile: String? = null
 
-    /** Đoạn shell (`[app] env` trong main.toml) chạy sau env.sh, trước mọi lệnh qua [current]. */
     @Volatile
     var prelude: String? = null
+}
+
+object ExecutorManager {
+    /** Backend đang dùng (su / thường); đổi sau mỗi lần [detect]. */
+    @Volatile
+    private var backend: ShellExecutor = LocalExecutor()
+
+    /** Môi trường shell của app chính. */
+    val mainContext = ShellContext()
+
+    @Volatile
+    var current: ShellExecutor = PreludeExecutor(backend, mainContext)
+        private set
+
+    /** Bộ chạy lệnh dùng backend hiện tại nhưng nạp env.sh / `[app] env` của [context] (app phụ). */
+    fun forContext(context: ShellContext): ShellExecutor =
+        if (context === mainContext) current else PreludeExecutor(backend, context)
+
+    /** Đã dò backend xong trong tiến trình này (app phụ mở sau app chính thì không dò lại). */
+    @Volatile
+    var detected: Boolean = false
+        private set
+
+    /** Đường dẫn env.sh đã thay key (xem EnvFile) của app chính, được nạp trước mọi lệnh qua [current]. */
+    var envFile: String?
+        get() = mainContext.envFile
+        set(value) {
+            mainContext.envFile = value
+        }
+
+    /** Đoạn shell (`[app] env` trong main.toml) của app chính, chạy sau env.sh, trước mọi lệnh qua [current]. */
+    var prelude: String?
+        get() = mainContext.prelude
+        set(value) {
+            mainContext.prelude = value
+        }
 
     private const val DETECT_TIMEOUT_MS = 5_000L
 
@@ -363,7 +398,7 @@ object ExecutorManager {
         ExecutorManager.hasRoot = hasRoot == true
         if (hasRoot == true) {
             notes += "Backend: root (su)"
-            return DetectResult(SuExecutor(), notes).also { current = PreludeExecutor(it.executor) }
+            return DetectResult(SuExecutor(), notes).also { useBackend(it.executor) }
         }
         notes += AppText.get(if (hasRoot == null) R.string.exec_su_timeout else R.string.exec_su_denied)
 
@@ -372,6 +407,12 @@ object ExecutorManager {
 
         // 4. Không root.
         notes += AppText.get(R.string.exec_backend_plain)
-        return DetectResult(LocalExecutor("any"), notes).also { current = PreludeExecutor(it.executor) }
+        return DetectResult(LocalExecutor("any"), notes).also { useBackend(it.executor) }
+    }
+
+    private fun useBackend(executor: ShellExecutor) {
+        backend = executor
+        current = PreludeExecutor(executor, mainContext)
+        detected = true
     }
 }

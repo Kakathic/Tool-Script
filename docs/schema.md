@@ -48,6 +48,7 @@ file  = "pages/switches.toml"
   - Biến dựng sẵn (`SDK`, `ABI`, `ARCH`, `ROOT_MODE`) cũng chưa có khi `env` chạy.
   - Script khởi động `assets/scripts/init.sh` chạy trước khi nạp TOML nên không áp dụng `env` (nhưng có áp dụng `env.sh`, xem bên dưới).
   - Thứ tự: `env.sh` → `[app] env` → các biến `export` của item → lệnh.
+- `[app] init-sh` (tùy chọn): lệnh khởi động riêng của app, chạy **một lần mỗi lần mở app**, sau khi nạp TOML (sau `init.sh` chung, `env.sh` và `[app] env`, nên dùng được các biến đó). Hợp để app phụ chuẩn bị thêm thư mục, tệp cấu hình... Dòng `@progress N` làm thanh tiến trình, tối đa 60 giây như `init.sh`; lỗi, hết giờ hoặc thoát khác 0 thì app vẫn vào, kèm banner cảnh báo. Bản `init.sh` chung của app chính và app phụ chỉ chạy một lần cho cả tiến trình; `init-sh` thì chạy riêng cho từng app. Dùng chuỗi ba nháy `'''...'''` để viết nhiều dòng.
   - `env` lỗi cú pháp sẽ làm mọi lệnh lỗi theo; viết nhiều dòng bằng chuỗi ba nháy `"""..."""`.
 - Mỗi `[[tab]]` là một tab ở thanh dưới. `title` và `icon` bắt buộc.
 - Thiếu `title` hoặc `icon`: bỏ tab đó và ghi cảnh báo vào log.
@@ -288,6 +289,7 @@ Demo: `pages/types/menu.toml` (mở từ trang "Các type" > menu).
 | `input` | `hint`, `default`, `script`, `input_type` (`text`/`number`) |
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
+| `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
 | `radio` | `options`, `default`, `script` (hiện sẵn mọi lựa chọn, mỗi dòng một nút tròn) |
 | `dropdown` | `options`, `default`, `script` (chọn bằng menu thả xuống) |
@@ -323,6 +325,29 @@ title = "Chế độ game"
 - Group mà mọi item con đều bị ẩn (`visible` / `visible-sh`) thì ẩn luôn cả group (kể cả tiêu đề nếu có).
 - Chưa hỗ trợ group lồng group (`[[group.group]]`).
 
+### 7.1 App phụ (`type = "subapp"`)
+
+Thẻ mở một app phụ: cùng giao diện với app chính nhưng đọc `main.toml` riêng, nên tab, trang, `[app] env`, ngôn ngữ (`lang` / `lang-sh`) đều của riêng nó.
+
+```toml
+[[item]]
+type   = "subapp"
+id     = "abc"                       # bắt buộc: chữ, số, _ . - ; không được trùng giữa các app phụ
+title  = "Tool ABC"
+desc   = "Cấu hình riêng"
+icon   = "icons/abc.svg"
+config = "apps/abc/main.toml"        # bắt buộc: tương đối `assets/configs`, hoặc tuyệt đối bắt đầu bằng /
+```
+
+- Bấm thẻ hiện menu thả xuống: **Mở ứng dụng** hoặc **Tạo lối tắt** (ghim ra màn hình chính, cần Android 8 trở lên; icon lối tắt là icon của app, tên lối tắt là `title`).
+- Đường dẫn tương đối trong `main.toml` của app phụ (`file`, `page`, `icon`, `lang`, `lang-sh`) tính từ **thư mục chứa `main.toml` đó**, không phải `assets/configs`. Đường dẫn tuyệt đối giữ nguyên. Ví dụ `config = "apps/abc/main.toml"` thì `file = "pages/home.toml"` là `assets/configs/apps/abc/pages/home.toml`.
+- Dùng chung khâu khởi động: `init.sh`, chép assets, `env.sh` (và mọi biến trong đó) dùng chung với app chính, chạy một lần. Cần biến khác thì khai báo trong `[app] env` của `main.toml` app phụ; phần này chỉ chạy trước lệnh của app phụ.
+- Dữ liệu tách riêng: giá trị item lưu ở `files/subapps/<id>/state`; app tự đặt lại `$STATE_DIR` trỏ tới đó (trước `[app] env` của app phụ) nên `glog` / `slog` ghi đúng chỗ.
+- **App phụ không được chứa app phụ**: item `subapp` nằm trong `main.toml` hay trang của một app phụ bị bỏ kèm cảnh báo.
+- Nút Back: ở màn hình chính của app (không còn trang con, hộp thoại, menu nào đang mở), Back lần đầu hiện toast, Back lần hai trong 2 giây mới thoát. App phụ mở từ thẻ thì Back lần hai quay về trang thẻ; mở từ lối tắt thì thoát hẳn (tác vụ riêng trong Recents). App chính cũng áp dụng, Back lần hai đóng app.
+- Mục Nguồn trong app phụ: "Khởi động lại" mở lại chính app phụ (nạp lại TOML), "Đóng" chỉ đóng app phụ, không thoát tiến trình nên app chính vẫn chạy.
+- Phiên bản hiện tại: các app phụ cùng chạy trong một tiến trình với app chính, dùng chung backend (root / thường), Nhật ký chạy script và chủ đề / ngôn ngữ. Mở cùng một app phụ từ thẻ lẫn lối tắt thì có hai bản chạy song song (chung thư mục dữ liệu).
+
 ### Lưu giá trị theo id
 
 Mọi item có `id` và có giá trị (`switch`, `checkbox`, `input`, `radio`, `dropdown`, `select`, `applist`, `file`, `folder`, `slider`, `progress`) được lưu tự động:
@@ -332,7 +357,7 @@ Mọi item có `id` và có giá trị (`switch`, `checkbox`, `input`, `radio`, 
 - Mỗi lần giá trị đổi (với `switch`, `checkbox`, `radio`, `dropdown`: sau khi lệnh chạy thành công) app ghi lại file.
 - File chỉ được tạo khi giá trị đổi. Lúc mở app: chưa có file thì dùng giá trị mặc định trong bộ nhớ (`default`, hoặc `0`, `min`, lựa chọn đầu), không tạo file; có file thì lấy giá trị trong đó.
   File có giá trị không hợp lệ (vd lựa chọn không còn trong `options`, không phải số) thì bị xóa, dùng mặc định.
-- Item không có `id`, và `text` / `button` / `link`, không lưu gì.
+- Item không có `id`, và `text` / `button` / `link` / `subapp`, không lưu gì (`id` của `subapp` là mã app phụ, không phải biến).
 - `id` chỉ gồm chữ, số, `_`, `.`, `-` (tối đa 128 ký tự, không bắt đầu bằng `.` hoặc `-`); id khác không được lưu.
 - `get` (switch, checkbox, progress) vẫn dùng được nhưng là tùy chọn: có khai báo thì lúc item xuất hiện app chạy `get` và lấy kết quả thay cho
   giá trị đã lưu (rồi lưu lại). Dùng khi trạng thái thật nằm ở hệ thống (vd `cat /sys/xxx`).
@@ -388,7 +413,7 @@ script = 'echo "$ten"'            # chạy khi bấm Xác nhận
   - Item trong dialog chỉ để truyền biến: đổi giá trị chỉ cập nhật biến, không chạy lệnh (`script`, `confirm` của item bị bỏ qua, nút "Chạy" của `input` ẩn).
   - **Xác nhận**: đóng dialog rồi chạy `script` của item link đã mở dialog, với các biến vừa chọn. `shell`, `timeout`, `confirm` của link áp dụng như button. Link không có `script` thì chỉ lưu biến. Nhiều link có thể trỏ cùng một file dialog: mỗi link chạy `script` / `shell` / `timeout` / `confirm` của chính nó (các link giống hệt nhau về bốn khóa này được coi là một).
   - **Hủy**, nút X hoặc Back của máy: đóng dialog và khôi phục biến về giá trị lúc mở.
-- `button` và `link` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
+- `button`, `link` và `subapp` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
 - `select` trong dialog không có Xác nhận riêng (dialog ngoài đã có): `multi = false` chạm mục là chọn luôn và đóng; `multi = true` đổi là ghi vào biến ngay, đóng hộp bằng chạm ra ngoài, Back hoặc nút Đóng (màn hình chọn toàn màn hình). Hủy của dialog ngoài khôi phục lại các giá trị này.
 - Cùng một file trang con được nhiều link trỏ tới thì dùng `title` và `style` của link đầu tiên.
 - File trang con viết như file trang thường (mục 4); trong đó có thể có link tới trang con khác.

@@ -1,0 +1,25 @@
+# type = "subapp": thẻ mở một app phụ. Trường riêng: id, config.
+# Bấm thẻ hiện menu thả xuống: "Mở ứng dụng" hoặc "Tạo lối tắt" (lối tắt ra màn hình chính, Android 8 trở lên).
+
+[[item]]
+type  = "text"
+title = "subapp"
+desc  = "Không lưu giá trị. id là mã app phụ (chữ, số, _ . -), dùng làm tên thư mục dữ liệu files/subapps/<id> và mã lối tắt, không được trùng. config là đường dẫn main.toml của app phụ: tương đối thì tính từ assets/configs, hoặc tuyệt đối bắt đầu bằng / (ví dụ /sdcard/ToolScript/apps/abc/main.toml). Đường dẫn trong main.toml đó (page, file, icon, lang) tính từ thư mục chứa nó. App phụ không được chứa app phụ khác."
+
+[[group]]
+title = "Mở app phụ"
+
+[[group.item]]
+type   = "subapp"
+id     = "demo"
+title  = "App phụ mẫu"
+desc   = "Cấu hình riêng apps/demo/main.toml, giao diện giống app chính"
+icon   = "icons/tools.svg"
+config = "apps/demo/main.toml"
+
+[[group]]
+title = "Cách thoát"
+
+[[group.item]]
+type  = "text"
+desc  = "Mở từ thẻ: Back ở trang chính của app phụ lần đầu hiện toast, lần hai quay về trang thẻ này. Mở từ lối tắt: Back lần hai thoát hẳn app phụ. App chính cũng vậy: Back hai lần ở trang chính mới thoát."
