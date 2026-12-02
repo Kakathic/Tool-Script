@@ -1,10 +1,64 @@
+# Tab Trang chủ của app phụ mẫu. Đường dẫn (icon, page, tab) tính từ thư mục apps/demo/.
+# id của item đặt tiền tố sd_ vì mọi trang của app phụ dùng chung một kho biến.
+
 [[item]]
 type  = "text"
-title = "App phụ mẫu"
-desc  = "Trang này đọc từ apps/demo/main.toml, độc lập với main.toml của app chính. Giá trị các mục lưu riêng trong files/subapps/demo/state ($STATE_DIR của app này)."
+title = "@sd_home_title"
+desc  = "@sd_home_body"
 
 [[group]]
-title = "Thử nghiệm"
+title = "Chuyển tab và mở trang"
+
+[[group.item]]
+type    = "link"
+title   = "Đến tab Điều khiển"
+desc    = "link tab: chuyển tab, thanh tab ở dưới đổi theo"
+icon    = "icons/controls.svg"
+tab     = "controls"
+divider = true
+
+[[group.item]]
+type    = "link"
+title   = "Đến tab Dữ liệu"
+desc    = "Dữ liệu riêng của app phụ, chọn tệp, chế độ hiển thị"
+icon    = "icons/data.svg"
+tab     = "data"
+divider = true
+
+[[group.item]]
+type    = "link"
+title   = "Trang con có menu ba chấm"
+desc    = "link page: Back quay về trang này, chưa thoát app phụ"
+icon    = "icons/info.svg"
+page    = "pages/sub.toml"
+divider = true
+
+[[group.item]]
+type   = "link"
+title  = "Hộp thoại nhỏ gọn"
+desc   = "link style = dialog: chọn rồi Xác nhận mới chạy lệnh"
+icon   = "icons/controls.svg"
+page   = "pages/dialog.toml"
+style  = "dialog"
+script = 'echo "Tên: $sd_dlg_name, chế độ: $sd_dlg_mode, cờ: $sd_dlg_flag"'
+shell  = "snackbar"
+
+[[group]]
+title = "Môi trường riêng"
+
+[[group.item]]
+type    = "text"
+title   = "Số lần mở app phụ"
+desc    = "Đang đọc..."
+desc-sh = 'echo "Đã mở $(glog demo_open_count) lần (init-sh đếm, lưu trong STATE_DIR của app phụ)"'
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Biến của app phụ"
+desc    = "Đang đọc..."
+desc-sh = 'echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
+divider = true
 
 [[group.item]]
 type   = "button"
@@ -13,10 +67,27 @@ desc   = "In STATE_DIR và biến DEMO_SUBAPP của env riêng"
 script = 'echo "STATE_DIR=$STATE_DIR"; echo "DEMO_SUBAPP=$DEMO_SUBAPP"'
 shell  = "live"
 
+[[group]]
+title = "Điều kiện dùng biến của tab khác"
+
 [[group.item]]
-type    = "switch"
-id      = "demo_sub_switch"
-title   = "Công tắc lưu riêng"
-desc    = "Giá trị lưu trong STATE_DIR của app phụ, không lẫn với app chính"
-script  = 'echo "demo_sub_switch=$demo_sub_switch"'
-shell   = "snackbar"
+type   = "button"
+title  = "Chạy khi đã bật Chế độ thử"
+desc   = "Công tắc Chế độ thử nằm ở tab Điều khiển; chưa bật thì bấm hiện lý do (lock)"
+lock   = 'sd_power != 1|Bật Chế độ thử ở tab Điều khiển trước'
+script = 'echo "Chế độ thử đang bật, mức = $sd_level"'
+shell  = "banner"
+
+[[group]]
+title = "@sd_lang_title"
+
+[[group.item]]
+type    = "text"
+desc    = "@sd_lang_body"
+divider = true
+
+[[group.item]]
+type   = "button"
+title  = "@sd_lang_button"
+script = 'echo "LANGAPP=$LANGAPP"'
+shell  = "snackbar"

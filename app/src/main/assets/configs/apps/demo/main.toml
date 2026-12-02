@@ -1,15 +1,45 @@
 # App phụ mẫu (mở từ thẻ type = "subapp" ở tab Các type > subapp).
-# Cấu hình riêng hoàn toàn: [app], env, lang, tab đều của app này; đường dẫn tương đối (file, page, icon) tính từ thư mục chứa main.toml này.
+# Cấu hình riêng hoàn toàn: [app], env, lang, tab đều của app này; đường dẫn tương đối (file, page, icon, lang-sh) tính từ thư mục chứa main.toml này.
 # App phụ không được chứa app phụ khác: item type = "subapp" ở đây sẽ bị bỏ và báo cảnh báo.
+# Từ 2 [[tab]] trở lên thì hiện thanh tab ở dưới như app chính (chỉ 1 tab thì ẩn thanh tab). Bộ demo này có 4 tab.
 [app]
 name = "App phụ mẫu"
 # env riêng của app phụ: chỉ chạy trước lệnh của app phụ này, không ảnh hưởng app chính.
 env  = "export DEMO_SUBAPP=1"
 # init-sh: lệnh khởi động riêng, chạy mỗi lần mở app phụ này (sau init.sh chung). $STATE_DIR đã trỏ tới thư mục riêng của app phụ.
-init-sh = 'echo "demo init: $STATE_DIR"'
+# Ở đây đếm số lần mở bằng slog / glog (tab Trang chủ hiện số này).
+init-sh = '''
+n=$(glog demo_open_count)
+slog demo_open_count $(( ${n:-0} + 1 ))
+echo "demo init: $STATE_DIR"
+'''
+# lang-sh: bảng chuỗi @khóa riêng của app phụ (không lẫn với bảng của app chính).
+lang-sh = "lang/lang.sh"
 
+# Tab 1: giới thiệu, môi trường riêng, điều kiện khóa theo biến của tab khác, dialog.
 [[tab]]
 id    = "home"
 title = "Trang chủ"
 icon  = "icons/home.svg"
 file  = "pages/home.toml"
+
+# Tab 2: các type nhập liệu, điều kiện visible / readonly / lock, refresh.
+[[tab]]
+id    = "controls"
+title = "Điều khiển"
+icon  = "icons/controls.svg"
+file  = "pages/controls.toml"
+
+# Tab 3: dữ liệu riêng (slog / glog), chọn tệp, chế độ hiển thị shell, nút nổi.
+[[tab]]
+id    = "data"
+title = "Dữ liệu"
+icon  = "icons/data.svg"
+file  = "pages/data.toml"
+
+# Tab 4: quy tắc của app phụ (Back, lối tắt, giới hạn).
+[[tab]]
+id    = "about"
+title = "Hướng dẫn"
+icon  = "icons/info.svg"
+file  = "pages/about.toml"

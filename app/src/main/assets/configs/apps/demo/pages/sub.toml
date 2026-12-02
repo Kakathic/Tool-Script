@@ -1,0 +1,45 @@
+# Trang con của app phụ mẫu (mở từ link page). Có menu ba chấm ở góc phải thanh trên.
+# Back đóng trang con này, quay về trang trước trong app phụ (chưa tính là thoát app phụ).
+
+[menu]
+
+[[menu.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[menu.item]]
+type  = "top"
+title = "Lên đầu trang"
+
+[[menu.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "Chạy từ menu của trang con, DEMO_SUBAPP=$DEMO_SUBAPP"'
+shell  = "banner"
+
+[[item]]
+type  = "text"
+title = "Trang con"
+desc  = "Đường dẫn pages/sub.toml tính từ thư mục apps/demo/. Menu ba chấm ở góc phải có ba mục."
+
+[[item]]
+type    = "text"
+title   = "Giờ hiện tại"
+desc    = "Đang đọc..."
+desc-sh = 'date "+%H:%M:%S"'
+
+[[group]]
+title = "Biến dùng chung với các tab"
+
+[[group.item]]
+type    = "text"
+title   = "Mức (từ tab Điều khiển)"
+desc    = "Đang đọc..."
+desc-sh = 'echo "sd_level = $sd_level"'
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Hồ sơ (từ tab Điều khiển)"
+desc    = "Đang đọc..."
+desc-sh = 'echo "sd_profile = $sd_profile"'

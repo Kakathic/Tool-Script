@@ -4,7 +4,7 @@
 [[item]]
 type  = "text"
 title = "subapp"
-desc  = "Không lưu giá trị. id là mã app phụ (chữ, số, _ . -), dùng làm tên thư mục dữ liệu files/subapps/<id> và mã lối tắt, không được trùng. config là đường dẫn main.toml của app phụ: tương đối thì tính từ assets/configs, hoặc tuyệt đối bắt đầu bằng / (ví dụ /sdcard/ToolScript/apps/abc/main.toml). Đường dẫn trong main.toml đó (page, file, icon, lang) tính từ thư mục chứa nó. App phụ không được chứa app phụ khác."
+desc  = "Không lưu giá trị. id là mã app phụ (chữ, số, _ . -), dùng làm tên thư mục dữ liệu files/subapps/<id> và mã lối tắt, không được trùng. config là đường dẫn main.toml của app phụ: tương đối thì tính từ assets/configs, hoặc tuyệt đối bắt đầu bằng / (ví dụ /sdcard/ToolScript/apps/abc/main.toml). Đường dẫn trong main.toml đó (page, file, icon, lang) tính từ thư mục chứa nó. App phụ không được chứa app phụ khác. App phụ có từ 2 [[tab]] trở lên thì hiện thanh tab ở dưới như app chính (1 tab thì ẩn)."
 
 [[group]]
 title = "Mở app phụ"
@@ -13,7 +13,7 @@ title = "Mở app phụ"
 type   = "subapp"
 id     = "demo"
 title  = "App phụ mẫu"
-desc   = "Cấu hình riêng apps/demo/main.toml, giao diện giống app chính"
+desc   = "Cấu hình riêng apps/demo/main.toml, 4 tab (có thanh tab dưới), giao diện giống app chính"
 icon   = "icons/tools.svg"
 config = "apps/demo/main.toml"
 

@@ -341,6 +341,7 @@ config = "apps/abc/main.toml"        # bắt buộc: tương đối `assets/conf
 
 - Bấm thẻ hiện menu thả xuống: **Mở ứng dụng** hoặc **Tạo lối tắt** (ghim ra màn hình chính, cần Android 8 trở lên; icon lối tắt là icon của app, tên lối tắt là `title`).
 - Đường dẫn tương đối trong `main.toml` của app phụ (`file`, `page`, `icon`, `lang`, `lang-sh`) tính từ **thư mục chứa `main.toml` đó**, không phải `assets/configs`. Đường dẫn tuyệt đối giữ nguyên. Ví dụ `config = "apps/abc/main.toml"` thì `file = "pages/home.toml"` là `assets/configs/apps/abc/pages/home.toml`.
+- Thanh tab: `main.toml` của app phụ có từ 2 `[[tab]]` thì hiện thanh tab ở dưới như app chính (cửa sổ trượt, giao diện kính, `[fab]` đều dùng được); chỉ 1 tab thì ẩn thanh tab. Bộ demo `apps/demo/` có 4 tab (Trang chủ, Điều khiển, Dữ liệu, Hướng dẫn), `lang/lang.sh` riêng, `init-sh` đếm số lần mở, trang con có `[menu]` và một dialog.
 - Dùng chung khâu khởi động: `init.sh`, chép assets, `env.sh` (và mọi biến trong đó) dùng chung với app chính, chạy một lần. Cần biến khác thì khai báo trong `[app] env` của `main.toml` app phụ; phần này chỉ chạy trước lệnh của app phụ.
 - Dữ liệu tách riêng: giá trị item lưu ở `files/subapps/<id>/state`; app tự đặt lại `$STATE_DIR` trỏ tới đó (trước `[app] env` của app phụ) nên `glog` / `slog` ghi đúng chỗ.
 - **App phụ không được chứa app phụ**: item `subapp` nằm trong `main.toml` hay trang của một app phụ bị bỏ kèm cảnh báo.

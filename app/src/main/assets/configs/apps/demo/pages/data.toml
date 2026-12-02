@@ -1,0 +1,130 @@
+# Tab Dữ liệu: dữ liệu riêng của app phụ (slog / glog), chọn tệp, chế độ hiển thị shell, nút nổi.
+
+[fab]
+
+[[fab.item]]
+type  = "top"
+title = "Lên đầu trang"
+
+[[fab.item]]
+type  = "refresh"
+title = "Làm mới trang"
+
+[[fab.item]]
+type   = "button"
+title  = "Xem STATE_DIR"
+script = 'echo "STATE_DIR=$STATE_DIR"'
+shell  = "banner"
+
+[[item]]
+type  = "text"
+title = "Dữ liệu riêng"
+desc  = "Mọi giá trị item và tệp ghi bằng slog nằm trong STATE_DIR của app phụ (files/subapps/demo/state), tách khỏi app chính. Nút nổi ở góc dưới phải ẩn khi cuộn chạm đáy."
+
+[[group]]
+title = "slog / glog"
+
+[[group.item]]
+type    = "text"
+title   = "Lần ghi cuối"
+desc    = "Đang đọc..."
+desc-sh = 'v=$(glog sd_stamp); echo "sd_stamp = ${v:-(chưa ghi)}"'
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "Ghi thời gian bằng slog"
+desc    = "slog sd_stamp <giờ>: tạo tệp sd_stamp trong STATE_DIR"
+script  = 'slog sd_stamp "$(date +%H:%M:%S)"; echo "Đã ghi: $(glog sd_stamp)"'
+shell   = "banner"
+refresh = true
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "Đọc bằng glog"
+script  = 'echo "sd_stamp = $(glog sd_stamp)"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "Liệt kê STATE_DIR"
+desc    = "Thấy tệp giá trị của các item đã đổi và sd_stamp"
+script  = 'ls -l "$STATE_DIR"'
+shell   = "live"
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "Xóa sd_stamp"
+script  = 'slog -d sd_stamp; echo "Đã xóa"'
+confirm = "Xóa tệp sd_stamp?"
+shell   = "banner"
+refresh = true
+
+[[group]]
+title = "Chọn tệp và thư mục"
+
+[[group.item]]
+type    = "file"
+id      = "sd_file"
+title   = "Chọn tệp"
+desc    = "Chọn xong chạy script ngay, $sd_file là đường dẫn"
+ext     = "txt,log,toml"
+start   = "/sdcard"
+script  = 'ls -l "$sd_file"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type   = "folder"
+id     = "sd_dir"
+title  = "Chọn thư mục"
+start  = "/sdcard"
+script = 'ls "$sd_dir" | head -20'
+shell  = "live"
+
+[[group]]
+title = "Chế độ hiển thị kết quả"
+
+[[group.item]]
+type    = "button"
+title   = "live + thanh tiến trình"
+desc    = "Dòng @progress N làm thanh tiến trình, có nút Ẩn / Hủy"
+script  = '''
+for i in 20 40 60 80 100; do
+  echo "@progress $i"
+  echo "Bước $i%"
+  sleep 1
+done
+'''
+timeout = 30
+shell   = "live"
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "banner"
+script  = 'echo "Xong lúc $(date +%H:%M:%S)"'
+shell   = "banner"
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "snackbar"
+script  = 'echo "Xong lúc $(date +%H:%M:%S)"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type    = "button"
+title   = "Lỗi cố ý (exit 3)"
+desc    = "Xem cách app báo lỗi lệnh"
+script  = 'echo "Lỗi cố ý"; exit 3'
+shell   = "snackbar"
+
+[[item]]
+type  = "text"
+title = "Cuối trang"
+desc  = "Trang đủ dài để thử cuộn: nút nổi ẩn khi chạm đáy, cuộn lên là hiện lại."

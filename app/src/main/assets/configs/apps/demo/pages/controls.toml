@@ -1,0 +1,137 @@
+# Tab Điều khiển: các type nhập liệu và điều kiện visible / readonly / lock, refresh.
+# Giá trị lưu riêng trong files/subapps/demo/state, không lẫn với app chính.
+
+[[item]]
+type  = "text"
+title = "Điều khiển"
+desc  = "Bật Chế độ thử rồi xem các mục bên dưới đổi theo: ô tích hết mờ, thanh trượt hết khóa, thanh tiến độ cập nhật theo Mức."
+
+[[group]]
+title = "Công tắc, ô tích, thanh trượt"
+
+[[group.item]]
+type    = "switch"
+id      = "sd_power"
+title   = "Chế độ thử"
+desc    = "Bật để mở khóa các mục bên dưới và nút ở tab Trang chủ"
+script  = 'echo "sd_power=$sd_power"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type     = "checkbox"
+id       = "sd_log"
+title    = "Ghi nhật ký"
+desc     = "Mờ (readonly) khi chưa bật Chế độ thử"
+readonly = "sd_power != 1"
+script   = 'echo "sd_log=$sd_log"'
+shell    = "snackbar"
+divider  = true
+
+[[group.item]]
+type    = "slider"
+id      = "sd_level"
+title   = "Mức"
+desc    = "Chưa bật Chế độ thử thì bấm hiện lý do (lock)"
+min     = 0
+max     = 100
+step    = 10
+default = 50
+lock    = 'sd_power != 1|Bật Chế độ thử trước'
+script  = 'echo "sd_level=$sd_level"'
+shell   = "snackbar"
+refresh = "sd_progress"
+
+[[group]]
+title = "Nhập liệu"
+
+[[group.item]]
+type    = "input"
+id      = "sd_name"
+title   = "Tên"
+hint    = "Nhập tên"
+default = "bạn"
+script  = 'echo "Xin chào $sd_name"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type       = "input"
+id         = "sd_count"
+title      = "Số lần lặp"
+hint       = "Nhập số"
+default    = "3"
+input_type = "number"
+script     = 'echo "sd_count=$sd_count"'
+shell      = "snackbar"
+
+[[group]]
+title = "Chọn giá trị"
+
+[[group.item]]
+type    = "radio"
+id      = "sd_profile"
+title   = "Hồ sơ"
+default = "balanced"
+options = ["Cân bằng|balanced", "Hiệu năng|performance", "Tiết kiệm|powersave"]
+script  = 'echo "sd_profile=$sd_profile"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type    = "dropdown"
+id      = "sd_theme"
+title   = "Giao diện"
+default = "auto"
+options = ["Tự động|auto", "Sáng|light", "Tối|dark"]
+script  = 'echo "sd_theme=$sd_theme"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type    = "select"
+multi   = false
+id      = "sd_mode"
+title   = "Chế độ (chọn một)"
+default = "fast"
+columns = 2
+options = ["Nhanh|fast", "Chậm|slow", "Tự động|auto", "Thủ công|manual"]
+script  = 'echo "sd_mode=$sd_mode"'
+shell   = "snackbar"
+divider = true
+
+[[group.item]]
+type      = "select"
+multi     = true
+id        = "sd_features"
+title     = "Tính năng bật (chọn nhiều)"
+default   = "audio,net"
+separator = ","
+columns   = 2
+options   = ["Âm thanh|audio", "Mạng|net", "Màn hình|screen", "Cảm ứng|touch"]
+script    = 'echo "Đã chọn: $sd_features"'
+shell     = "snackbar"
+
+[[group]]
+title = "Hiển thị động"
+
+[[group.item]]
+type    = "progress"
+id      = "sd_progress"
+title   = "Tiến độ theo Mức"
+desc    = "Đọc lại get mỗi khi thanh trượt Mức xong (refresh)"
+get     = 'echo "$sd_level"'
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Giá trị hiện tại"
+desc    = "Đang đọc..."
+desc-sh = 'echo "Mức $sd_level, hồ sơ $sd_profile, giao diện $sd_theme"'
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Chế độ thử đang bật"
+desc    = "Mục này dùng visible: chỉ hiện khi công tắc Chế độ thử bật"
+visible = "sd_power == 1"

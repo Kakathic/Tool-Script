@@ -1,0 +1,54 @@
+# Tab Hướng dẫn: quy tắc của app phụ (thanh tab, Back, lối tắt, dữ liệu, giới hạn).
+
+[[item]]
+type  = "text"
+title = "Hướng dẫn"
+desc  = "Tóm tắt cách app phụ hoạt động. Chi tiết ở docs/schema.md, mục 7.1."
+
+[[group]]
+title = "Quy tắc"
+
+[[group.item]]
+type    = "text"
+title   = "Thanh tab"
+desc    = "Từ 2 [[tab]] trở lên trong main.toml của app phụ thì hiện thanh tab ở dưới như app chính (cửa sổ trượt 5 ô, giao diện kính, nút nổi đều dùng được). Chỉ 1 tab thì ẩn thanh tab."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Nút Back"
+desc    = "Ở màn hình chính: Back lần đầu hiện toast, lần hai trong 2 giây mới thoát. Mở từ thẻ thì quay về trang thẻ; mở từ lối tắt thì thoát hẳn. Trang con, hộp thoại, menu đang mở thì Back đóng chúng trước."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Lối tắt"
+desc    = "Ở tab Các type > subapp, bấm thẻ rồi chọn Tạo lối tắt (Android 8 trở lên). Lối tắt mở app phụ này thành một tác vụ riêng trong Recents."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Dữ liệu và env riêng"
+desc    = "Giá trị item lưu ở files/subapps/<id>/state, $STATE_DIR trỏ tới đó. env, init-sh và bảng @khóa chỉ của app phụ này."
+divider = true
+
+[[group.item]]
+type    = "text"
+title   = "Giới hạn"
+desc    = "App phụ không chứa được app phụ khác: item type = subapp trong cấu hình này bị bỏ kèm cảnh báo. Mục Nguồn có Khởi động lại (nạp lại TOML) và Đóng (chỉ đóng app phụ)."
+
+[[group]]
+title = "Thử nhanh"
+
+[[group.item]]
+type    = "link"
+title   = "Về tab Trang chủ"
+icon    = "icons/home.svg"
+tab     = "home"
+divider = true
+
+[[group.item]]
+type  = "link"
+title = "Trang con có menu ba chấm"
+icon  = "icons/info.svg"
+page  = "pages/sub.toml"

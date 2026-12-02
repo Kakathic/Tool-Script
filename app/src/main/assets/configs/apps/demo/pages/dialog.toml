@@ -1,0 +1,22 @@
+# Trang dialog của app phụ mẫu (link style = "dialog" ở tab Trang chủ).
+# 3 mục hiển thị (dưới 5) nên hiện hộp thoại nhỏ gọn giữa màn hình, có Hủy / Xác nhận.
+# Item trong dialog chỉ truyền biến; bấm Xác nhận mới chạy script của link.
+
+[[item]]
+type    = "input"
+id      = "sd_dlg_name"
+title   = "Tên"
+hint    = "Nhập tên"
+default = "bạn"
+
+[[item]]
+type    = "radio"
+id      = "sd_dlg_mode"
+title   = "Chế độ"
+default = "balanced"
+options = ["Cân bằng|balanced", "Hiệu năng|performance", "Tiết kiệm|powersave"]
+
+[[item]]
+type  = "switch"
+id    = "sd_dlg_flag"
+title = "Bật cờ"
