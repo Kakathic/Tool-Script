@@ -58,7 +58,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
             add(Root.COLUMN_SUMMARY, context!!.getString(R.string.documents_root_free, Formatter.formatFileSize(context, base.freeSpace)))
             add(Root.COLUMN_DOCUMENT_ID, base.path)
             add(Root.COLUMN_MIME_TYPES, "*/*")
-            add(Root.COLUMN_AVAILABLE_BYTES, base.freeSpace)
+            // Không gửi COLUMN_AVAILABLE_BYTES: hệ thống dùng cột này để hiện thêm "xx MB trống" ở thanh đường dẫn; dung lượng chỉ hiện ở dòng giới thiệu (summary)
         }
         return result
     }
@@ -67,7 +67,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
         debug("queryDocument from=$callingPackage id=$documentId projection=${projection?.joinToString(",") ?: "null"}")
-        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
+        val result = MatrixCursor(documentColumns(projection))
         include(result, fileFor(documentId))
         return result
     }
@@ -77,7 +77,8 @@ class HomeDocumentsProvider : DocumentsProvider() {
         if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
         debug("queryChildDocuments from=$callingPackage parent=${parent.path} projection=${projection?.joinToString(",") ?: "null"} sort=$sortOrder")
         debugLinksLeft = 3
-        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
+        val result = MatrixCursor(documentColumns(projection))
+        debug("  cols=${result.columnNames.joinToString(",")}")
         // Báo cho trình quản lý tệp tự tải lại khi có thay đổi (tạo, xóa, đổi tên...)
         result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(), parent.path))
         parent.listFiles()?.forEach { include(result, it) }
@@ -382,6 +383,18 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     private fun authority() = context!!.packageName + ".documents"
 
+    /**
+     * Cột của tài liệu: các cột được yêu cầu, rồi luôn thêm `mt_extras`, `mt_path` ở cuối nếu chưa có.
+     * MT Manager với provider ngoài chỉ hỏi 5 cột cơ bản (không có `mt_extras`) nên nếu không thêm thì liên kết mềm không bao giờ tới được MT.
+     * Cột thêm ở cuối không làm lệch vị trí các cột được yêu cầu.
+     */
+    private fun documentColumns(projection: Array<out String>?): Array<String> {
+        if (projection == null) return DEFAULT_DOCUMENT_PROJECTION
+        val list = projection.toMutableList()
+        for (column in arrayOf(COLUMN_MT_EXTRAS, COLUMN_MT_PATH)) if (column !in list) list += column
+        return list.toTypedArray()
+    }
+
     private fun columns(projection: Array<out String>?, default: Array<String>): Array<String> =
         if (projection == null) default else arrayOf(*projection)
 
@@ -395,7 +408,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
         val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_MIME_TYPES, Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_TITLE,
-            Root.COLUMN_SUMMARY, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_AVAILABLE_BYTES,
+            Root.COLUMN_SUMMARY, Root.COLUMN_DOCUMENT_ID,
         )
 
         val DEFAULT_DOCUMENT_PROJECTION = arrayOf(

@@ -27,7 +27,7 @@ Qua `ContentResolver.call`, MT gửi 3 lệnh, provider xử lý trong `call()` 
 
 Kết quả trả về: `result` (boolean), `message` (lý do lỗi). Nhờ đó MT đặt được quyền chạy cho tệp. Đích của liên kết mềm không bị giới hạn trong `$HOME`.
 
-Dòng dưới tên "Tool Script" trong trình chọn tệp là dung lượng còn trống của máy (`documents_root_free`), cột `available_bytes` cũng được gửi.
+Dòng dưới tên "Tool Script" trong trình chọn tệp là dung lượng còn trống của máy (`documents_root_free`). Provider không gửi cột `available_bytes` để thanh đường dẫn của trình chọn tệp không hiện thêm dung lượng lần nữa.
 
 ## Giới hạn
 
