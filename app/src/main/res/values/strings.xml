@@ -285,5 +285,5 @@
     <string name="menu_more">More</string>
 
     <!-- Trình quản lý tệp (DocumentsProvider) -->
-    <string name="documents_root_summary">Home folder</string>
+    <string name="documents_root_free">%1$s free</string>
 </resources>

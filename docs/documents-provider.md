@@ -15,9 +15,23 @@ Mở thanh bên, thêm bộ nhớ cục bộ (dấu +), chọn "Tool Script". T�
 - Xóa thư mục không đi theo liên kết mềm: liên kết bị xóa, thư mục đích giữ nguyên.
 - Liên kết mềm: SAF chỉ có "thư mục" và "tệp", nên không có cách chuẩn để báo liên kết. Provider gửi thêm hai cột riêng của MT Manager: `mt_extras` (`st_mode|uid|gid`, thêm `|đích` nếu là liên kết, lấy bằng `Os.lstat` / `Os.readlink`) và `mt_path` (đường dẫn thật). Trình quản lý tệp khác không hiểu hai cột này nên vẫn thấy liên kết như tệp thường.
 
+## Lệnh mở rộng của MT Manager
+
+Qua `ContentResolver.call`, MT gửi 3 lệnh, provider xử lý trong `call()` (đường dẫn vẫn giới hạn trong `$HOME`):
+
+| Lệnh | Tham số | Việc |
+|---|---|---|
+| `mt:setPermissions` | `permissions` (int) | `Os.chmod` (chỉ lấy 12 bit quyền) |
+| `mt:createSymlink` | `path` (đích) | `Os.symlink` tại documentId, từ chối nếu đã có tệp |
+| `mt:setLastModified` | `time` (long) | `File.setLastModified` |
+
+Kết quả trả về: `result` (boolean), `message` (lý do lỗi). Nhờ đó MT đặt được quyền chạy cho tệp. Đích của liên kết mềm không bị giới hạn trong `$HOME`.
+
+Dòng dưới tên "Tool Script" trong trình chọn tệp là dung lượng còn trống của máy (`documents_root_free`), cột `available_bytes` cũng được gửi.
+
 ## Giới hạn
 
 - Provider chạy bằng uid của app. Tệp do script root tạo (chủ sở hữu root) hiện ra nhưng không đọc / ghi được; cho script `chown` lại cho app hoặc tạo tệp bằng quyền app.
-- Chưa hỗ trợ lệnh `mt:setPermissions`, `mt:createSymlink`, `mt:setLastModified` của MT: tệp tạo từ MT Manager chưa chmod được nên không có quyền chạy; script chạy bằng `sh tệp` thì không ảnh hưởng.
-- Ghi vào một "tệp" thực ra là liên kết sẽ ghi thẳng vào tệp đích (vd `bin/ls` → `libbusybox.so`).
+- Liên kết mềm là chỉ đọc: không ghi, không đổi tên, không di chuyển, không chmod / đặt giờ sửa, không tạo tệp bên trong liên kết thư mục (đều sẽ tác động lên tệp đích, vd `bin/ls` → `libbusybox.so`). Chỉ xóa (xóa chính liên kết) và chép được. Cờ bị ẩn trong danh sách và bị chặn thật ở từng thao tác.
+- Tệp nằm bên trong một thư mục đích của liên kết (đi vào qua liên kết thư mục) chưa bị coi là chỉ đọc.
 - Chỉ lộ `$HOME`, chưa lộ `files/state` và thư mục `ToolScript/` ở bộ nhớ ngoài (cái sau đã đọc được trực tiếp nếu có quyền bộ nhớ).

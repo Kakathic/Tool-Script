@@ -280,5 +280,5 @@
     <string name="menu_more">Thêm</string>
 
     <!-- Trình quản lý tệp (DocumentsProvider) -->
-    <string name="documents_root_summary">Thư mục home</string>
+    <string name="documents_root_free">%1$s trống</string>
 </resources>
