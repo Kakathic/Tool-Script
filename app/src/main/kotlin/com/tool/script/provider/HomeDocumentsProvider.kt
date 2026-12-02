@@ -8,6 +8,8 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
+import android.system.Os
+import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import com.tool.script.R
 import com.tool.script.util.Util
@@ -22,7 +24,9 @@ import java.util.Locale
  *
  * - documentId = đường dẫn thật của tệp (vd `/data/user/0/com.tool.script/no_backup/home/bin/glog`), chỉ nhận đường dẫn nằm trong `$HOME`.
  * - Provider chạy bằng quyền (uid) của app: tệp do script root tạo (chủ sở hữu root) có thể xem được nhưng không đọc / ghi được.
- * - Không đổi được quyền thực thi (chmod) qua SAF; tệp mới tạo không có quyền chạy.
+ * - Liên kết mềm: SAF chỉ có "thư mục" và "tệp" nên Java đi theo liên kết tới đích. Để MT Manager nhận ra liên kết, provider gửi thêm
+ *   cột riêng của MT: `mt_extras` (`st_mode|uid|gid[|đích liên kết]`, lấy bằng lstat / readlink) và `mt_path`.
+ * - Không đổi được quyền thực thi (chmod) qua SAF thuần; tệp mới tạo không có quyền chạy.
  * - Provider do hệ thống tự dựng tiến trình khi có người gọi, app không cần đang mở.
  */
 class HomeDocumentsProvider : DocumentsProvider() {
@@ -203,7 +207,20 @@ class HomeDocumentsProvider : DocumentsProvider() {
             add(Document.COLUMN_SIZE, if (isDir) 0L else file.length())
             add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
             add(Document.COLUMN_FLAGS, flags)
+            // Mở rộng của MT Manager: quyền, chủ sở hữu và đích của liên kết mềm
+            add(COLUMN_MT_PATH, file.absolutePath)
+            mtExtras(file)?.let { add(COLUMN_MT_EXTRAS, it) }
         }
+    }
+
+    /** `st_mode|st_uid|st_gid`, thêm `|đích` nếu là liên kết mềm. Dùng lstat nên không đi theo liên kết. */
+    private fun mtExtras(file: File): String? = try {
+        val st = Os.lstat(file.path)
+        val sb = StringBuilder().append(st.st_mode).append('|').append(st.st_uid).append('|').append(st.st_gid)
+        if ((st.st_mode and OsConstants.S_IFMT) == OsConstants.S_IFLNK) sb.append('|').append(Os.readlink(file.path))
+        sb.toString()
+    } catch (_: Exception) {
+        null
     }
 
     private fun mimeOf(file: File): String {
@@ -265,6 +282,8 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     private companion object {
         const val ROOT_ID = "home"
+        const val COLUMN_MT_PATH = "mt_path"
+        const val COLUMN_MT_EXTRAS = "mt_extras"
 
         val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_MIME_TYPES, Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_TITLE,
@@ -273,7 +292,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
         val DEFAULT_DOCUMENT_PROJECTION = arrayOf(
             Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE, Document.COLUMN_DISPLAY_NAME,
-            Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_SIZE, COLUMN_MT_EXTRAS, COLUMN_MT_PATH,
         )
 
         /** Đuôi tệp văn bản mà MimeTypeMap của Android không biết: trả `text/plain` để app khác mở như văn bản. */

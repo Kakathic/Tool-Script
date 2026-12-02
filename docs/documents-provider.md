@@ -13,9 +13,11 @@ Mở thanh bên, thêm bộ nhớ cục bộ (dấu +), chọn "Tool Script". T�
 - Hệ thống tự dựng tiến trình khi có người gọi, app không cần đang mở. Provider không đi qua splash và không chạy `init.sh`: nếu chưa mở app lần nào thì `$HOME` còn trống.
 - Tệp trùng tên khi tạo, chép, di chuyển được đặt thành `ten (1).ext`, không ghi đè.
 - Xóa thư mục không đi theo liên kết mềm: liên kết bị xóa, thư mục đích giữ nguyên.
+- Liên kết mềm: SAF chỉ có "thư mục" và "tệp", nên không có cách chuẩn để báo liên kết. Provider gửi thêm hai cột riêng của MT Manager: `mt_extras` (`st_mode|uid|gid`, thêm `|đích` nếu là liên kết, lấy bằng `Os.lstat` / `Os.readlink`) và `mt_path` (đường dẫn thật). Trình quản lý tệp khác không hiểu hai cột này nên vẫn thấy liên kết như tệp thường.
 
 ## Giới hạn
 
 - Provider chạy bằng uid của app. Tệp do script root tạo (chủ sở hữu root) hiện ra nhưng không đọc / ghi được; cho script `chown` lại cho app hoặc tạo tệp bằng quyền app.
-- SAF không có chmod: tệp tạo từ MT Manager không có quyền chạy; script chạy bằng `sh tệp` thì không ảnh hưởng.
+- Chưa hỗ trợ lệnh `mt:setPermissions`, `mt:createSymlink`, `mt:setLastModified` của MT: tệp tạo từ MT Manager chưa chmod được nên không có quyền chạy; script chạy bằng `sh tệp` thì không ảnh hưởng.
+- Ghi vào một "tệp" thực ra là liên kết sẽ ghi thẳng vào tệp đích (vd `bin/ls` → `libbusybox.so`).
 - Chỉ lộ `$HOME`, chưa lộ `files/state` và thư mục `ToolScript/` ở bộ nhớ ngoài (cái sau đã đọc được trực tiếp nếu có quyền bộ nhớ).
