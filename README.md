@@ -27,6 +27,7 @@ Khi có khóa thật, thay thông tin trong `signingConfigs` (hoặc thêm một
 ## Tài liệu
 
 - `docs/schema.md`: schema TOML (bản v0.6), nguồn sự thật cho parser và renderer.
+- `docs/documents-provider.md`: cho trình quản lý tệp (MT Manager) truy cập thư mục home.
 - `CHANGELOG.md`: nhật ký phiên bản. Mỗi cập nhật hoặc sửa lỗi ghi vào mục trên cùng; workflow ghép vào mô tả release và app hiện trong phần Nhật ký khi có bản mới.
 
 ## Cấu trúc
@@ -46,6 +47,7 @@ app/                           # beta.jks, proguard-rules.pro, build.gradle.kts
    │  ├─ boot/               # splash + máy trạng thái khởi động
    │  ├─ config/             # model + parser TOML
    │  ├─ executor/           # su -> ROM -> adb -> thường
+   │  ├─ provider/           # DocumentsProvider: cho trình quản lý tệp xem / sửa $HOME
    │  ├─ state/              # kho biến, visible / readonly / lock
    │  ├─ crash/              # CrashActivity (tiến trình :crash, không ghi log ra file)
    │  ├─ ui/{theme,main,render,feedback}

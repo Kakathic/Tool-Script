@@ -278,4 +278,7 @@
     <string name="cfg_menu_tab">%1$s: [menu] chỉ dùng được ở trang con (trang mở từ link), bỏ qua</string>
     <string name="cfg_menu_dialog">%1$s: [menu] không hiện trong trang dialog, bỏ qua</string>
     <string name="menu_more">Thêm</string>
+
+    <!-- Trình quản lý tệp (DocumentsProvider) -->
+    <string name="documents_root_summary">Thư mục home</string>
 </resources>

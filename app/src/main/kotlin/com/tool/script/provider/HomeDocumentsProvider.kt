@@ -1,0 +1,282 @@
+package com.tool.script.provider
+
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.DocumentsContract.Root
+import android.provider.DocumentsProvider
+import android.webkit.MimeTypeMap
+import com.tool.script.R
+import com.tool.script.util.Util
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.Locale
+
+/**
+ * Cho trình quản lý tệp (MT Manager, Files...) xem và sửa `$HOME` của app (`no_backup/home`) qua Storage Access Framework,
+ * giống Termux. App khác không đọc được thư mục riêng của app, nên đây là cổng chính thức.
+ *
+ * - documentId = đường dẫn thật của tệp (vd `/data/user/0/com.tool.script/no_backup/home/bin/glog`), chỉ nhận đường dẫn nằm trong `$HOME`.
+ * - Provider chạy bằng quyền (uid) của app: tệp do script root tạo (chủ sở hữu root) có thể xem được nhưng không đọc / ghi được.
+ * - Không đổi được quyền thực thi (chmod) qua SAF; tệp mới tạo không có quyền chạy.
+ * - Provider do hệ thống tự dựng tiến trình khi có người gọi, app không cần đang mở.
+ */
+class HomeDocumentsProvider : DocumentsProvider() {
+
+    private lateinit var base: File
+
+    override fun onCreate(): Boolean {
+        base = Util.homeDir(context!!).canonicalFile
+        return true
+    }
+
+    // ---------------------------------------------------------------- Gốc (root)
+
+    override fun queryRoots(projection: Array<out String>?): Cursor {
+        val result = MatrixCursor(columns(projection, DEFAULT_ROOT_PROJECTION))
+        result.newRow().apply {
+            add(Root.COLUMN_ROOT_ID, ROOT_ID)
+            add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
+            add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+            add(Root.COLUMN_TITLE, context!!.getString(R.string.app_name))
+            add(Root.COLUMN_SUMMARY, context!!.getString(R.string.documents_root_summary))
+            add(Root.COLUMN_DOCUMENT_ID, base.path)
+            add(Root.COLUMN_MIME_TYPES, "*/*")
+            add(Root.COLUMN_AVAILABLE_BYTES, base.freeSpace)
+        }
+        return result
+    }
+
+    // ---------------------------------------------------------------- Truy vấn
+
+    override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
+        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
+        include(result, fileFor(documentId))
+        return result
+    }
+
+    override fun queryChildDocuments(parentDocumentId: String?, projection: Array<out String>?, sortOrder: String?): Cursor {
+        val parent = fileFor(parentDocumentId)
+        if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
+        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
+        // Báo cho trình quản lý tệp tự tải lại khi có thay đổi (tạo, xóa, đổi tên...)
+        result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(), parent.path))
+        parent.listFiles()?.forEach { include(result, it) }
+        return result
+    }
+
+    override fun getDocumentType(documentId: String?): String = mimeOf(fileFor(documentId))
+
+    override fun isChildDocument(parentDocumentId: String?, documentId: String?): Boolean = try {
+        val parent = fileFor(parentDocumentId)
+        val child = fileFor(documentId)
+        child.path.startsWith(parent.path + "/")
+    } catch (_: FileNotFoundException) {
+        false
+    }
+
+    // ---------------------------------------------------------------- Đọc / ghi
+
+    override fun openDocument(documentId: String?, mode: String?, signal: CancellationSignal?): ParcelFileDescriptor {
+        val file = fileFor(documentId)
+        if (file.isDirectory) throw FileNotFoundException("Đây là thư mục: ${file.path}")
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode ?: "r"))
+    }
+
+    // ---------------------------------------------------------------- Tạo, xóa, đổi tên, chép, di chuyển
+
+    override fun createDocument(parentDocumentId: String?, mimeType: String?, displayName: String?): String {
+        val parent = fileFor(parentDocumentId)
+        if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
+        // Trùng tên thì thêm " (1)", " (2)"... để không ghi đè
+        val target = uniqueIn(parent, cleanName(displayName))
+        try {
+            val ok = if (mimeType == Document.MIME_TYPE_DIR) target.mkdir() else target.createNewFile()
+            if (!ok) throw IOException("không tạo được")
+        } catch (e: IOException) {
+            throw FileNotFoundException("Không tạo được ${target.name}: ${e.message}")
+        }
+        notifyParent(target)
+        return target.path
+    }
+
+    override fun deleteDocument(documentId: String?) {
+        val file = fileFor(documentId)
+        if (file == base) throw SecurityException("Không xóa thư mục gốc")
+        if (!deleteRecursive(file)) throw FileNotFoundException("Không xóa được ${file.path}")
+        notifyParent(file)
+    }
+
+    override fun renameDocument(documentId: String?, displayName: String?): String? {
+        val file = fileFor(documentId)
+        if (file == base) throw SecurityException("Không đổi tên thư mục gốc")
+        val target = File(file.parentFile, cleanName(displayName))
+        if (target.path == file.path) return null
+        if (exists(target)) throw FileNotFoundException("Đã có tệp trùng tên: ${target.name}")
+        if (!file.renameTo(target)) throw FileNotFoundException("Không đổi tên được ${file.name}")
+        notifyParent(file)
+        notifyParent(target)
+        return target.path
+    }
+
+    override fun moveDocument(sourceDocumentId: String?, sourceParentDocumentId: String?, targetParentDocumentId: String?): String {
+        val source = fileFor(sourceDocumentId)
+        val targetParent = fileFor(targetParentDocumentId)
+        if (source == base) throw SecurityException("Không di chuyển thư mục gốc")
+        if (!targetParent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${targetParent.path}")
+        if (targetParent.path == source.path || targetParent.path.startsWith(source.path + "/")) {
+            throw FileNotFoundException("Không thể chuyển thư mục vào chính nó")
+        }
+        val target = uniqueIn(targetParent, source.name)
+        if (!source.renameTo(target)) throw FileNotFoundException("Không di chuyển được ${source.name}")
+        notifyParent(source)
+        notifyParent(target)
+        return target.path
+    }
+
+    override fun copyDocument(sourceDocumentId: String?, targetParentDocumentId: String?): String {
+        val source = fileFor(sourceDocumentId)
+        val targetParent = fileFor(targetParentDocumentId)
+        if (!targetParent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${targetParent.path}")
+        if (targetParent.path == source.path || targetParent.path.startsWith(source.path + "/")) {
+            throw FileNotFoundException("Không thể chép thư mục vào chính nó")
+        }
+        val target = uniqueIn(targetParent, source.name)
+        try {
+            copyRecursive(source, target)
+        } catch (e: IOException) {
+            throw FileNotFoundException("Không chép được ${source.name}: ${e.message}")
+        }
+        notifyParent(target)
+        return target.path
+    }
+
+    // ---------------------------------------------------------------- Hàm phụ
+
+    /** Đổi documentId thành File, chỉ nhận đường dẫn nằm trong `$HOME` (chặn `..` và đường dẫn ngoài). */
+    private fun fileFor(documentId: String?): File {
+        if (documentId.isNullOrEmpty()) throw FileNotFoundException("Thiếu documentId")
+        val file = File(documentId)
+        val path = file.path
+        val inside = path == base.path || path.startsWith(base.path + "/")
+        if (!inside || path.split('/').any { it == ".." || it == "." }) {
+            throw FileNotFoundException("Ngoài thư mục home: $documentId")
+        }
+        if (!exists(file)) throw FileNotFoundException("Không tìm thấy: $documentId")
+        return file
+    }
+
+    /** Có tồn tại, tính cả liên kết mềm hỏng (để vẫn liệt kê và xóa được). */
+    private fun exists(file: File): Boolean = file.exists() || isSymlink(file)
+
+    private fun isSymlink(file: File): Boolean = try {
+        val parent = file.parentFile
+        val resolved = if (parent == null) file else File(parent.canonicalFile, file.name)
+        resolved.canonicalFile != resolved.absoluteFile
+    } catch (_: IOException) {
+        false
+    }
+
+    private fun include(result: MatrixCursor, file: File) {
+        val isDir = file.isDirectory
+        var flags = 0
+        if (isDir) {
+            if (file.canWrite()) flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE
+        } else if (file.canWrite()) {
+            flags = flags or Document.FLAG_SUPPORTS_WRITE
+        }
+        // Gốc không được xóa, đổi tên, di chuyển
+        if (file != base && file.parentFile?.canWrite() == true) {
+            flags = flags or Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME or
+                Document.FLAG_SUPPORTS_MOVE or Document.FLAG_SUPPORTS_COPY
+        } else if (file != base) {
+            flags = flags or Document.FLAG_SUPPORTS_COPY
+        }
+        result.newRow().apply {
+            add(Document.COLUMN_DOCUMENT_ID, file.path)
+            add(Document.COLUMN_DISPLAY_NAME, if (file == base) context!!.getString(R.string.app_name) else file.name)
+            add(Document.COLUMN_MIME_TYPE, mimeOf(file))
+            add(Document.COLUMN_SIZE, if (isDir) 0L else file.length())
+            add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
+            add(Document.COLUMN_FLAGS, flags)
+        }
+    }
+
+    private fun mimeOf(file: File): String {
+        if (file.isDirectory) return Document.MIME_TYPE_DIR
+        val ext = file.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (ext in TEXT_EXTENSIONS) return "text/plain"
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
+
+    /** Bỏ `/` và ký tự lạ khỏi tên, tên rỗng hoặc `.` `..` thì đặt tên mặc định. */
+    private fun cleanName(name: String?): String {
+        val cleaned = (name ?: "").replace('/', '_').replace('\u0000', '_').trim()
+        return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") "file" else cleaned
+    }
+
+    /** Tên chưa dùng trong [parent]: `a.txt`, rồi `a (1).txt`, `a (2).txt`... */
+    private fun uniqueIn(parent: File, name: String): File {
+        var file = File(parent, name)
+        var n = 1
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        while (exists(file)) {
+            file = File(parent, "$stem ($n)$ext")
+            n++
+        }
+        return file
+    }
+
+    /** Xóa cả thư mục con; liên kết mềm chỉ xóa chính liên kết, không đi theo vào thư mục đích. */
+    private fun deleteRecursive(file: File): Boolean {
+        if (file.isDirectory && !isSymlink(file)) {
+            file.listFiles()?.forEach { if (!deleteRecursive(it)) return false }
+        }
+        return file.delete()
+    }
+
+    private fun copyRecursive(source: File, target: File) {
+        if (source.isDirectory) {
+            if (isSymlink(source)) throw IOException("không chép liên kết thư mục")
+            if (!target.mkdir()) throw IOException("không tạo được thư mục ${target.name}")
+            source.listFiles()?.forEach { copyRecursive(it, File(target, it.name)) }
+        } else {
+            source.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            if (source.canExecute()) target.setExecutable(true, true)
+        }
+    }
+
+    /** Báo thư mục cha của [file] đã đổi để trình quản lý tệp tải lại danh sách. */
+    private fun notifyParent(file: File) {
+        val parent = file.parentFile ?: return
+        context!!.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(authority(), parent.path), null)
+    }
+
+    private fun authority() = context!!.packageName + ".documents"
+
+    private fun columns(projection: Array<out String>?, default: Array<String>): Array<String> =
+        if (projection == null) default else arrayOf(*projection)
+
+    private companion object {
+        const val ROOT_ID = "home"
+
+        val DEFAULT_ROOT_PROJECTION = arrayOf(
+            Root.COLUMN_ROOT_ID, Root.COLUMN_MIME_TYPES, Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_TITLE,
+            Root.COLUMN_SUMMARY, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_AVAILABLE_BYTES,
+        )
+
+        val DEFAULT_DOCUMENT_PROJECTION = arrayOf(
+            Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE, Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_SIZE,
+        )
+
+        /** Đuôi tệp văn bản mà MimeTypeMap của Android không biết: trả `text/plain` để app khác mở như văn bản. */
+        val TEXT_EXTENSIONS = setOf("toml", "sh", "bash", "conf", "cfg", "ini", "log", "prop", "rc", "yaml", "yml", "env", "properties")
+    }
+}

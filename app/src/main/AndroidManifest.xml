@@ -67,6 +67,19 @@
                 android:resource="@xml/log_file_paths" />
         </provider>
 
+        <!-- Cho trình quản lý tệp (MT Manager...) xem và sửa thư mục $HOME của app qua Storage Access Framework (như Termux).
+             MANAGE_DOCUMENTS chỉ hệ thống giữ: app khác chỉ vào được khi người dùng tự chọn thư mục này trong trình chọn tệp. -->
+        <provider
+            android:name=".provider.HomeDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <!-- Trung tâm lỗi: chạy ở tiến trình riêng để vẫn hiện được khi app chính văng -->
         <activity
             android:name=".crash.CrashActivity"
