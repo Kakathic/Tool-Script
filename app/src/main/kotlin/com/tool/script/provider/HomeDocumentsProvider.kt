@@ -13,7 +13,6 @@ import android.provider.DocumentsProvider
 import android.system.Os
 import android.system.OsConstants
 import android.system.ErrnoException
-import android.text.format.Formatter
 import android.webkit.MimeTypeMap
 import com.tool.script.R
 import com.tool.script.util.Util
@@ -50,17 +49,16 @@ class HomeDocumentsProvider : DocumentsProvider() {
     // ---------------------------------------------------------------- Gốc (root)
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
-        debug("queryRoots from=$callingPackage projection=${projection?.joinToString(",") ?: "null"}")
         val result = MatrixCursor(columns(projection, DEFAULT_ROOT_PROJECTION))
         result.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
             add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
             add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
             add(Root.COLUMN_TITLE, context!!.getString(R.string.app_name))
-            add(Root.COLUMN_SUMMARY, context!!.getString(R.string.documents_root_free, Formatter.formatFileSize(context, base.freeSpace)))
             add(Root.COLUMN_DOCUMENT_ID, base.path)
             add(Root.COLUMN_MIME_TYPES, "*/*")
-            // Không gửi COLUMN_AVAILABLE_BYTES: hệ thống dùng cột này để hiện thêm "xx MB trống" ở thanh đường dẫn; dung lượng chỉ hiện ở dòng giới thiệu (summary)
+            // Dung lượng trống: chỉ gửi số byte, hệ thống tự hiện "xx GB trống" theo ngôn ngữ máy. Không đặt summary nên không có dòng chữ thừa.
+            add(Root.COLUMN_AVAILABLE_BYTES, base.freeSpace)
         }
         return result
     }
@@ -68,8 +66,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
     // ---------------------------------------------------------------- Truy vấn
 
     override fun queryDocument(documentId: String?, projection: Array<out String>?): Cursor {
-        debug("queryDocument from=$callingPackage id=$documentId projection=${projection?.joinToString(",") ?: "null"}")
-        val result = MatrixCursor(documentColumns(projection))
+        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
         include(result, fileFor(documentId))
         return result
     }
@@ -77,10 +74,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
     override fun queryChildDocuments(parentDocumentId: String?, projection: Array<out String>?, sortOrder: String?): Cursor {
         val parent = fileFor(parentDocumentId)
         if (!parent.isDirectory) throw FileNotFoundException("Không phải thư mục: ${parent.path}")
-        debug("queryChildDocuments from=$callingPackage parent=${parent.path} projection=${projection?.joinToString(",") ?: "null"} sort=$sortOrder")
-        debugLinksLeft = 3
-        val result = MatrixCursor(documentColumns(projection))
-        debug("  cols=${result.columnNames.joinToString(",")}")
+        val result = MatrixCursor(columns(projection, DEFAULT_DOCUMENT_PROJECTION))
         // Báo cho trình quản lý tệp tự tải lại khi có thay đổi (tạo, xóa, đổi tên...)
         result.setNotificationUri(context!!.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(), parent.path))
         parent.listFiles()?.forEach { include(result, it) }
@@ -190,7 +184,6 @@ class HomeDocumentsProvider : DocumentsProvider() {
      */
     @Suppress("DEPRECATION")
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
-        debug("call from=$callingPackage method=$method arg=$arg keys=${extras?.keySet()?.joinToString(",")}")
         super.call(method, arg, extras)?.let { return it }
         if (!method.startsWith("mt:")) return null
         val out = Bundle()
@@ -272,10 +265,6 @@ class HomeDocumentsProvider : DocumentsProvider() {
     private fun include(result: MatrixCursor, file: File) {
         val isDir = file.isDirectory
         val link = isSymlink(file)
-        if (link && debugLinksLeft > 0) {
-            debugLinksLeft--
-            debug("  link ${file.name} extras=${mtExtras(file)}")
-        }
         var flags = 0
         // Liên kết mềm chỉ đọc: không cờ ghi / tạo bên trong, vì sẽ ghi thẳng vào tệp đích
         if (link) {
@@ -367,42 +356,13 @@ class HomeDocumentsProvider : DocumentsProvider() {
         context!!.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(authority(), parent.path), null)
     }
 
-    // TẠM (chẩn đoán MT Manager không hiện liên kết): ghi các lần MT hỏi vào `$HOME/mt_debug.log`. Xóa cùng DEBUG_LOG khi xong.
-    private var debugLinksLeft = 0
-
-    private fun debug(message: String) {
-        if (!DEBUG_LOG) return
-        synchronized(this) {
-            try {
-                val log = File(base, "mt_debug.log")
-                if (log.length() > 65536) log.delete()
-                val time = java.text.SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(java.util.Date())
-                log.appendText("$time $message\n")
-            } catch (_: Exception) {
-            }
-        }
-    }
-
     private fun authority() = context!!.packageName + ".MTDataFilesProvider"
-
-    /**
-     * Cột của tài liệu: các cột được yêu cầu, rồi luôn thêm `mt_extras`, `mt_path` ở cuối nếu chưa có.
-     * MT Manager với provider ngoài chỉ hỏi 5 cột cơ bản (không có `mt_extras`) nên nếu không thêm thì liên kết mềm không bao giờ tới được MT.
-     * Cột thêm ở cuối không làm lệch vị trí các cột được yêu cầu.
-     */
-    private fun documentColumns(projection: Array<out String>?): Array<String> {
-        if (projection == null) return DEFAULT_DOCUMENT_PROJECTION
-        val list = projection.toMutableList()
-        for (column in arrayOf(COLUMN_MT_EXTRAS, COLUMN_MT_PATH)) if (column !in list) list += column
-        return list.toTypedArray()
-    }
 
     private fun columns(projection: Array<out String>?, default: Array<String>): Array<String> =
         if (projection == null) default else arrayOf(*projection)
 
     private companion object {
         const val ROOT_ID = "home"
-        const val DEBUG_LOG = true // TẠM: đặt false hoặc xóa cùng hàm debug() khi xong chẩn đoán
         const val READ_ONLY_LINK = "Liên kết mềm chỉ đọc"
         const val PERMISSION_MASK = 4095 // 07777: chỉ lấy các bit quyền, bỏ bit loại tệp
         const val COLUMN_MT_PATH = "mt_path"
@@ -410,7 +370,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
         val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID, Root.COLUMN_MIME_TYPES, Root.COLUMN_FLAGS, Root.COLUMN_ICON, Root.COLUMN_TITLE,
-            Root.COLUMN_SUMMARY, Root.COLUMN_DOCUMENT_ID,
+            Root.COLUMN_AVAILABLE_BYTES, Root.COLUMN_DOCUMENT_ID,
         )
 
         val DEFAULT_DOCUMENT_PROJECTION = arrayOf(

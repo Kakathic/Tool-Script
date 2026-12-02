@@ -8,6 +8,8 @@ Mở thanh bên, thêm bộ nhớ cục bộ (dấu +), chọn "Tool Script". T�
 
 ## Cách hoạt động
 
+- **Authority phải là `<package>.MTDataFilesProvider`**: MT Manager nhận ra provider qua tên này. Đúng tên thì MT hỏi thêm cột `mt_extras`, `mt_path` và dùng các lệnh `mt:` (hiện liên kết mềm, chmod...); tên khác thì MT coi như provider SAF thường, chỉ hỏi 5 cột cơ bản. Đổi authority thì phải thêm lại bộ nhớ cục bộ trong MT. Đi kèm là Activity rỗng `provider/MTDataFilesWakeUpActivity.kt` để MT đánh thức app; manifest có `activity-alias` mang tên gốc của thư viện chính thức (`bin.mt.file.content.MTDataFilesWakeUpActivity`) trỏ về lớp này, nên mã nguồn không có thư mục `bin`. Nếu thử thấy MT vẫn chạy tốt thì có thể bỏ alias.
+
 - `documentId` là đường dẫn thật của tệp. Chỉ nhận đường dẫn nằm trong `$HOME`; đường dẫn có `..` hoặc nằm ngoài bị từ chối.
 - Provider khai báo `android:permission="android.permission.MANAGE_DOCUMENTS"` (chỉ hệ thống giữ), nên app khác chỉ vào được khi người dùng tự chọn thư mục trong trình chọn tệp.
 - Hệ thống tự dựng tiến trình khi có người gọi, app không cần đang mở. Provider không đi qua splash và không chạy `init.sh`: nếu chưa mở app lần nào thì `$HOME` còn trống.
@@ -27,7 +29,7 @@ Qua `ContentResolver.call`, MT gửi 3 lệnh, provider xử lý trong `call()` 
 
 Kết quả trả về: `result` (boolean), `message` (lý do lỗi). Nhờ đó MT đặt được quyền chạy cho tệp. Đích của liên kết mềm không bị giới hạn trong `$HOME`.
 
-Dòng dưới tên "Tool Script" trong trình chọn tệp là dung lượng còn trống của máy (`documents_root_free`). Provider không gửi cột `available_bytes` để thanh đường dẫn của trình chọn tệp không hiện thêm dung lượng lần nữa.
+Dung lượng còn trống hiện dưới tên "Tool Script" trong trình chọn tệp: provider chỉ gửi cột `available_bytes` (số byte), hệ thống tự ghép chữ theo ngôn ngữ máy. Không đặt `summary` nên không có chuỗi riêng.
 
 ## Giới hạn
 
