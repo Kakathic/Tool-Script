@@ -34,13 +34,22 @@ import java.util.concurrent.atomic.AtomicReference
 // File chép từ assets ra thư mục app không exec trực tiếp được (Android 10+),
 // nên script được chạy qua trình thông dịch: `sh /đường/dẫn/init.sh`.
 
-/** [output] là toàn bộ đầu ra (stdout và stderr gộp, đúng thứ tự in ra). */
+/**
+ * [output] là toàn bộ đầu ra (stdout và stderr gộp, đúng thứ tự in ra).
+ * [codes] là các mã thoát khác 0 của MỌI lệnh trong script (không chỉ lệnh cuối), theo thứ tự xuất hiện, bỏ trùng;
+ * gồm cả mã thoát cuối của script nếu khác 0. Rỗng nghĩa là không lệnh nào lỗi (hoặc backend không bắt được, xem [PreludeExecutor]).
+ */
 data class ExecResult(
     val code: Int,
     val output: String,
     val timedOut: Boolean = false,
+    val codes: List<Int> = emptyList(),
 ) {
+    /** Mã thoát cuối bằng 0 và không hết giờ (không tính lệnh lỗi ở giữa script). */
     val ok: Boolean get() = code == 0 && !timedOut
+
+    /** Không hết giờ, và không lệnh nào trong script thoát khác 0 (kể cả lệnh ở giữa). */
+    val clean: Boolean get() = ok && codes.isEmpty()
 }
 
 interface ShellExecutor {
@@ -262,7 +271,13 @@ private class PreludeExecutor(private val inner: ShellExecutor, private val cont
         val run = async(NonCancellable) {
             inner.exec(withHead(command, withPid = true), null) { line ->
                 val p = if (pid.get() == null) parsePid(line) else null
-                if (p != null) pid.compareAndSet(null, p) else onOutput?.invoke(line)
+                if (p != null) {
+                    pid.compareAndSet(null, p)
+                } else {
+                    // Bỏ dấu `@exit N` do bẫy ERR in ra; còn chữ phía trước (lệnh in dở dòng) thì giữ.
+                    val clean = EXIT_MARK.replace(line, "")
+                    if (clean.isNotEmpty()) onOutput?.invoke(clean)
+                }
             }
         }
         try {
@@ -273,12 +288,12 @@ private class PreludeExecutor(private val inner: ShellExecutor, private val cont
                 withTimeoutOrNull(timeoutSec * 1000L) { run.join(); true } == true
             }
             if (finished) {
-                run.await().withoutPidLine()
+                run.await().withoutPidLine().withExitCodes()
             } else {
                 stop(run, pid.get())
                 // Lấy phần đã in ra; không lấy được thì để trống.
                 val partial = runCatching { withTimeoutOrNull(STOP_WAIT_MS) { run.await() } }.getOrNull()
-                (partial ?: ExecResult(-1, "")).copy(code = -1, timedOut = true).withoutPidLine()
+                (partial ?: ExecResult(-1, "")).copy(code = -1, timedOut = true).withoutPidLine().withExitCodes()
             }
         } catch (e: CancellationException) {
             stop(run, pid.get())
@@ -310,6 +325,8 @@ private class PreludeExecutor(private val inner: ShellExecutor, private val cont
                 add("[ -r $path ] && . $path \$\$")
             }
             if (!prelude.isNullOrBlank()) add(prelude)
+            // Đặt sau env.sh và prelude: chỉ bắt lệnh của chính [command]. Lệnh killtree (withPid = false) không cần.
+            if (withPid) add(EXIT_TRAP)
             add(command)
         }.joinToString("\n")
     }
@@ -320,7 +337,26 @@ private class PreludeExecutor(private val inner: ShellExecutor, private val cont
     private fun ExecResult.withoutPidLine(): ExecResult =
         if (output.startsWith(PID_MARK)) copy(output = output.substringAfter('\n', "")) else this
 
+    /**
+     * Gom các dấu `@exit N` (mỗi lệnh lỗi trong script một dấu, do [EXIT_TRAP] in ra) thành [ExecResult.codes] rồi bỏ chúng khỏi [ExecResult.output].
+     * Thêm mã thoát cuối của script nếu khác 0 (`exit 3` hay lệnh cuối lỗi mà bẫy không bắt được), bỏ trùng, giữ thứ tự.
+     * Hết giờ thì không tính mã cuối (là -1 do app đặt).
+     */
+    private fun ExecResult.withExitCodes(): ExecResult {
+        val marks = EXIT_MARK.findAll(output).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
+        val clean = if (marks.isEmpty()) output else EXIT_MARK.replace(output, "").trimEnd()
+        val all = if (timedOut) marks else marks + code
+        return copy(output = clean, codes = all.filter { it != 0 }.distinct())
+    }
+
     private companion object {
+        /**
+         * Bẫy `ERR` (mksh / bash hỗ trợ, theo luật của `set -e`: lệnh trong điều kiện `if`, `&&`, `||` không tính):
+         * mỗi lệnh thoát khác 0 in một dòng `\037@exit N` (ký tự 0x1F đứng trước để không trùng chữ thường).
+         * Shell không có `ERR` (ash...) thì bỏ qua, chỉ còn mã thoát cuối. Kiểm tra trong subshell để lỗi `trap` không làm shell chính thoát.
+         */
+        const val EXIT_TRAP = "(trap '' ERR) 2>/dev/null && trap 'printf \"\\037@exit %s\\n\" \"\$?\"' ERR"
+        val EXIT_MARK = Regex("\u001F@exit (-?\\d+)\n?")
         const val PID_MARK = "@pid "
         const val PID_HEAD = "shell_progres=\$\$; export shell_progres; echo \"$PID_MARK\$shell_progres\""
         const val KILL_TIMEOUT_SEC = 5

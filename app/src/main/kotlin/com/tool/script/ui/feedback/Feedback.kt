@@ -162,7 +162,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 enum class LogStatus { Running, Done, Failed, TimedOut, Cancelled }
 
 /** Số log tối đa giữ trong [FeedbackHost.history]. */
-private const val MAX_HISTORY = 20
+private const val MAX_HISTORY = 10
 
 class LogEntry(
     val title: String,
@@ -172,9 +172,21 @@ class LogEntry(
     val desc: String? = null,
     initialWrap: Boolean = false,
     initialMono: Boolean = true,
+    /** Chỉ dùng khi khôi phục log đã lưu ([LogHistoryStore]): log đó đã bị hủy. */
+    initialCancelled: Boolean = false,
+    /** Thời điểm chạy (ms); log khôi phục giữ lại giá trị đã lưu. */
+    val time: Long = System.currentTimeMillis(),
+    /** Tên tệp lưu lịch sử của log này; null = tự đặt theo [time] và [id]. */
+    storeKey: String? = null,
 ) {
     /** Mã riêng của log: cũng là mã thông báo Android khi log bị ẩn, và mã để mở lại log từ thông báo (xem [LogCenter]). */
     val id: Int = nextId.getAndIncrement()
+
+    /** Khóa tệp lưu lịch sử trong [LogHistoryStore]. */
+    val storeKey: String = storeKey ?: "${time}_$id"
+
+    /** Gọi một lần khi log vừa chốt (xong, lỗi, hết giờ hoặc bị hủy); [FeedbackHost] dùng để lưu lịch sử. */
+    internal var onSettled: ((LogEntry) -> Unit)? = null
 
     /** Vòng cập nhật thông báo khi log đang ẩn (do [LogCenter] quản lý). */
     internal var notifyJob: Job? = null
@@ -225,10 +237,11 @@ class LogEntry(
             publish(SystemClock.elapsedRealtime())
             logWriter.close()
         }
+        onSettled?.invoke(this)
     }
 
     /** true khi người dùng bấm Hủy: log chốt lại ngay, giữ phần đã in ra. */
-    var cancelled by mutableStateOf(false)
+    var cancelled by mutableStateOf(initialCancelled)
         private set
 
     val status: LogStatus
@@ -237,12 +250,21 @@ class LogEntry(
             return when {
                 cancelled -> LogStatus.Cancelled
                 r.timedOut -> LogStatus.TimedOut
-                r.ok -> LogStatus.Done
+                // Lệnh lỗi ở giữa script cũng tính là lỗi dù lệnh cuối chạy được (xem ExecResult.codes).
+                r.clean -> LogStatus.Done
                 else -> LogStatus.Failed
             }
         }
 
-    val exitCode: Int? get() = result?.takeIf { !it.timedOut && !cancelled }?.code
+    /**
+     * Mã thoát để hiện trên nút / trạng thái: mã của mọi lệnh lỗi trong script, cách nhau dấu phẩy ("1, 2, 3");
+     * null khi hết giờ hoặc bị hủy.
+     */
+    val exitCodes: String?
+        get() {
+            val r = result?.takeIf { !it.timedOut && !cancelled } ?: return null
+            return r.codes.ifEmpty { listOf(r.code) }.joinToString(", ")
+        }
 
     /** Các dòng đang hiện; không có dòng nào được phát trực tiếp thì dùng đầu ra gom lại khi xong. */
     private fun shownRows(): List<List<AnsiTerminal.Run>> {
@@ -327,6 +349,7 @@ class LogEntry(
             publish(SystemClock.elapsedRealtime())
             logWriter.close()
         }
+        onSettled?.invoke(this)
     }
 
     /**
@@ -401,8 +424,10 @@ class FeedbackHost(private val context: Context) {
     var log by mutableStateOf<LogEntry?>(null)
 
     /**
-     * Các log đã chạy trong phiên này (cũ → mới), tối đa [MAX_HISTORY]: Cài đặt liệt kê để mở lại hoặc xóa.
-     * Chỉ nằm trong bộ nhớ nên mất khi ứng dụng khởi động lại; quá số lượng thì bỏ log đã xong cũ nhất (log đang chạy không bị bỏ).
+     * Các log đã chạy (cũ → mới), tối đa [MAX_HISTORY]: Cài đặt liệt kê để mở lại hoặc xóa.
+     * Log đã xong được lưu xuống bộ nhớ app ([LogHistoryStore]) nên vẫn còn sau khi khởi động lại ứng dụng
+     * (log khôi phục chỉ còn chữ thuần, mất màu ANSI); log đang chạy khi app bị tắt thì không được lưu.
+     * Quá số lượng thì bỏ log đã xong cũ nhất (log đang chạy không bị bỏ).
      */
     val history = mutableStateListOf<LogEntry>()
 
@@ -417,7 +442,9 @@ class FeedbackHost(private val context: Context) {
 
     /** Xóa một log đã xong khỏi danh sách Nhật ký (log đang chạy không xóa được). */
     fun deleteLog(entry: LogEntry) {
-        if (!entry.running) history.remove(entry)
+        if (entry.running) return
+        history.remove(entry)
+        LogHistoryStore.delete(context, entry)
     }
 
     /** Danh sách banner đang hiện, xếp chồng từ trên xuống (mỗi lượt chạy `banner` là một banner riêng). */
@@ -489,6 +516,25 @@ class FeedbackHost(private val context: Context) {
     val snackbarState = SnackbarHostState()
     private val snackbarScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    init {
+        // Nạp lịch sử đã lưu từ lần chạy trước (đọc tệp ở luồng nền); log mới chạy trong lúc chờ nằm sau các log cũ.
+        snackbarScope.launch {
+            val saved = withContext(Dispatchers.IO) { LogHistoryStore.load(context) }
+            val known = history.map { it.storeKey }.toSet()
+            history.addAll(0, saved.filter { it.storeKey !in known })
+            trimHistory()
+        }
+    }
+
+    /** Bỏ bớt log đã xong cũ nhất cho đủ [MAX_HISTORY] (xóa luôn tệp đã lưu); log đang chạy không bị bỏ. */
+    private fun trimHistory() {
+        while (history.size > MAX_HISTORY) {
+            val index = history.indexOfFirst { e -> !e.running }
+            if (index < 0) break
+            LogHistoryStore.delete(context, history.removeAt(index))
+        }
+    }
+
     fun showSnackbar(message: String, long: Boolean = false) {
         snackbarScope.launch {
             snackbarState.showSnackbar(
@@ -511,13 +557,10 @@ class FeedbackHost(private val context: Context) {
             initialWrap = LogPrefs.loadWrap(context),
             initialMono = LogPrefs.loadMono(context),
         ).also {
+            it.onSettled = { settled -> LogHistoryStore.save(context, settled) }
             log = it
             history.add(it)
-            while (history.size > MAX_HISTORY) {
-                val index = history.indexOfFirst { e -> !e.running }
-                if (index < 0) break
-                history.removeAt(index)
-            }
+            trimHistory()
         }
 
     /**
@@ -922,7 +965,7 @@ private fun LogActionRow(entry: LogEntry, onCancel: () -> Unit, onDismiss: () ->
         val label = when (entry.status) {
             LogStatus.Running -> stringResource(R.string.action_cancel)
             LogStatus.Done, LogStatus.Cancelled -> stringResource(R.string.action_exit)
-            LogStatus.Failed, LogStatus.TimedOut -> stringResource(R.string.log_exit_code, entry.exitCode?.toString() ?: stringResource(R.string.log_exit_timeout))
+            LogStatus.Failed, LogStatus.TimedOut -> stringResource(R.string.log_exit_code, entry.exitCodes ?: stringResource(R.string.log_exit_timeout))
         }
         val colors = when (entry.status) {
             LogStatus.Running -> ButtonDefaults.textButtonColors(color = LogYellow, textColor = Color(0xFF1F1F1F))

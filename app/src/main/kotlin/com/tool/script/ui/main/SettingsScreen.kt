@@ -612,7 +612,7 @@ internal fun SettingsLogItem(entry: LogEntry, menu: List<LogMenuItem> = emptyLis
     val state = when (status) {
         LogStatus.Running -> stringResource(R.string.log_state_running)
         LogStatus.Done -> stringResource(R.string.log_state_done)
-        LogStatus.Failed -> stringResource(R.string.log_state_failed, entry.exitCode?.toString().orEmpty())
+        LogStatus.Failed -> stringResource(R.string.log_state_failed, entry.exitCodes.orEmpty())
         LogStatus.TimedOut -> stringResource(R.string.log_state_timeout)
         LogStatus.Cancelled -> stringResource(R.string.log_state_cancelled)
     }

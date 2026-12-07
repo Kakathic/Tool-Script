@@ -611,7 +611,7 @@ internal const val MENU_WINDOW_FRACTION = 0.8f
 private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
 
 /** Số log mới nhất hiện trong nhóm Nhật ký của cửa sổ menu. */
-private const val SETTINGS_LOG_SHOWN = 6
+private const val SETTINGS_LOG_SHOWN = 10
 
 /**
  * Các kiểu tắt / khởi động lại máy trong menu Nguồn, theo menu của Magisk. Chạy bằng root: [command] thử `svc power` trước,

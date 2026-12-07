@@ -7,6 +7,8 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Nhật ký chạy script: lưu 10 log mới nhất và giữ lại sau khi khởi động lại ứng dụng (log khôi phục chỉ còn chữ thuần, mất màu ANSI); log đang chạy lúc app bị tắt thì không được lưu. Menu hiện đủ 10 log.
+- Log shell bắt mã thoát của mọi lệnh trong script (không chỉ lệnh cuối): lệnh nào thoát khác 0 thì log chốt là lỗi và nút cuối hiện "Thoát: 1, 2, 3" (các mã khác 0, theo thứ tự, bỏ trùng). Dựa vào bẫy `ERR` của shell (mksh / bash, theo luật `set -e`); shell không hỗ trợ thì chỉ còn mã cuối.
 - Type mới `url`: thẻ mở một liên kết web ngay trong app (Custom Tabs, thư viện `androidx.browser`) khi bấm. Khóa `url` bắt buộc, chỉ nhận `http://` hoặc `https://`; không dùng được trong dialog. Xem docs/schema.md và demo ở tab Các type.
 - App phụ có thêm hai biến môi trường: `$SUBAPP_ID` (mã app phụ) và `$SUBAPP_DIR` (`no_backup/subapps/<id>`, cạnh `$HOME`, không bị Auto Backup sao lưu, tạo sẵn). App chính không đặt hai biến này; hai tên trở thành id dành riêng.
 - Tạo lối tắt app phụ trên Xiaomi (MIUI / HyperOS): kiểm tra quyền "Lối tắt"; thiếu quyền thì hiện hộp thoại dẫn tới màn hình quyền của app để bật (Vẫn tạo / Mở cài đặt). Máy khác Xiaomi không đổi.

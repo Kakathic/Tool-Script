@@ -155,7 +155,7 @@ object LogCenter {
     private fun statusLabel(context: Context, entry: LogEntry): String = when (entry.status) {
         LogStatus.Running -> context.getString(R.string.status_running)
         LogStatus.Done -> context.getString(R.string.status_done)
-        LogStatus.Failed -> context.getString(R.string.status_failed, entry.exitCode?.toString() ?: "?")
+        LogStatus.Failed -> context.getString(R.string.status_failed, entry.exitCodes ?: "?")
         LogStatus.TimedOut -> context.getString(R.string.status_timed_out)
         LogStatus.Cancelled -> context.getString(R.string.status_cancelled)
     }
