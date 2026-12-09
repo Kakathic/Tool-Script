@@ -149,7 +149,6 @@ import com.tool.script.ui.render.isShown
 import com.tool.script.ui.theme.BottomFadeBand
 import com.tool.script.ui.theme.TopFadeBand
 import com.tool.script.ui.theme.DialogButton
-import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.util.UpdatePrefs
@@ -588,14 +587,6 @@ fun MainScreen(
                                             }
                                             FeedbackDialogs(feedback, env)
                                         }
-                                        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên).
-                                        if (glassBar) {
-                                            GlassTopVeil(
-                                                height = barTop + GlassBarBandOverhang,
-                                                visible = pageScrolled,
-                                                modifier = Modifier.align(Alignment.TopCenter),
-                                            )
-                                        }
                                         if (floatingBar) {
                                             // Dải mờ dần từ trong suốt sang màu nền (giống dải sau nút cập nhật ở Cài đặt) phía sau đảo kính, để đảo nổi lên khỏi
                                             // thẻ cuộn bên dưới. Nằm NGOÀI lớp backdrop nên đảo không làm mờ chính dải này; không nhận chạm nên thẻ phía dưới vẫn cuộn được.
@@ -761,6 +752,8 @@ internal fun AppTopBar(
 ) {
     if (LocalGlassEnabled.current) {
         // Giao diện kính: GlassTopAppBar của Miuix; nút bên trong là viên kính (TopBarIcon tự đổi theo LocalInGlassBar).
+        // Nền thanh: dải blur [TopBlurFrame] (chiều cao end chỉnh ở TopBlurEnd) thay dải mặc định của Miuix; dải chỉ hiện khi danh sách đã cuộn khỏi đầu.
+        TopBlurFrame(backdrop = backdrop, visible = scrolled) {
         GlassTopAppBar(
             title = title,
             isContentScrolled = scrolled,
@@ -768,8 +761,9 @@ internal fun AppTopBar(
             // Miuix mặc định căn giữa tiêu đề; đặt mốc vật cản rất xa để tiêu đề căn sát trái, ngay sau nút bên trái như thanh cũ.
             centerObstructionStart = 10_000.dp,
             backdrop = backdrop,
-            progressiveBlur = backdrop != null,
-            bandOverhang = GlassBarBandOverhang,
+            progressiveBlur = false,
+            backgroundAlpha = { 0f },
+            bandOverhang = 0.dp,
             navigationIcon = {
                 CompositionLocalProvider(LocalInGlassBar provides true) {
                     if (onBack != null) {
@@ -789,13 +783,14 @@ internal fun AppTopBar(
                 }
             },
         )
+        }
         return
     }
     val hasLeading = onBack != null || leading != null
+    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .barBlur(backdrop)
             .background(if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
             .height(56.dp)
@@ -823,6 +818,7 @@ internal fun AppTopBar(
         )
         actions()
     }
+    }
 }
 
 /**
@@ -844,18 +840,18 @@ internal fun LargeTitleTopBar(
 ) {
     if (LocalGlassEnabled.current) {
         // Giao diện kính: GlassTopAppBar có tiêu đề lớn thu gọn theo scrollBehavior, y hệt trang mẫu của Miuix.
-        // Dải mờ của Miuix chạy theo độ thu gọn tiêu đề (bắt đầu từ 0px), nên nhân thêm độ đục 0 / 1 theo [scrolled] (chuyển 100ms như màn hình chính) để chỉ hiện sau ngưỡng.
-        val bandAlpha by animateFloatAsState(if (scrolled) 1f else 0f, tween(100, easing = LinearEasing), label = "subPageBand")
+        // Nền thanh: dải blur [TopBlurFrame] (chiều cao end chỉnh ở TopBlurEnd), chỉ hiện sau ngưỡng [scrolled] (chuyển 100ms như màn hình chính).
+        TopBlurFrame(backdrop = backdrop, visible = scrolled) {
         GlassTopAppBar(
             title = title,
             isContentScrolled = scrolled,
-            backgroundAlpha = { bandAlpha },
+            backgroundAlpha = { 0f },
             expandable = true,
             largeTitle = title,
             scrollBehavior = scrollBehavior,
             backdrop = backdrop,
-            progressiveBlur = backdrop != null,
-            bandOverhang = GlassBarBandOverhang,
+            progressiveBlur = false,
+            bandOverhang = 0.dp,
             navigationIcon = {
                 CompositionLocalProvider(LocalInGlassBar provides true) {
                     if (onBack != null) TopBarIcon(icon = AppIcons.BarBack, description = stringResource(R.string.action_back), onClick = onBack)
@@ -868,19 +864,21 @@ internal fun LargeTitleTopBar(
                 }
             },
         )
+        }
         return
     }
     // Giao diện thường: TopAppBar của Miuix (tiêu đề lớn thu nhỏ theo scrollBehavior). Có blur thì nền trong suốt và làm mờ nội dung cuộn phía dưới.
-    TopAppBar(
-        title = title,
-        modifier = Modifier.barBlur(backdrop),
-        color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-        scrollBehavior = scrollBehavior,
-        navigationIcon = {
-            if (onBack != null) TopBarIcon(icon = AppIcons.BarBack, description = stringResource(R.string.action_back), onClick = onBack)
-        },
-        actions = actions,
-    )
+    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint) {
+        TopAppBar(
+            title = title,
+            color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+            scrollBehavior = scrollBehavior,
+            navigationIcon = {
+                if (onBack != null) TopBarIcon(icon = AppIcons.BarBack, description = stringResource(R.string.action_back), onClick = onBack)
+            },
+            actions = actions,
+        )
+    }
 }
 
 /** Độ đục của nền sheet dialog khi full màn hình và có blur (cùng mức với log và chọn toàn màn hình): phần còn lại là trang phía sau đã làm mờ. */
@@ -1058,14 +1056,6 @@ private fun SubPageScreen(
                 }
             }
             FeedbackDialogs(feedback, env)
-        }
-        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ (ngoài lớp backdrop, dưới thanh trên); dialog đã có TopFadeBand riêng.
-        if (glassBar && !page.dialog) {
-            GlassTopVeil(
-                height = inner.calculateTopPadding() + GlassBarBandOverhang,
-                visible = sheetScrolled,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
         }
         // Nút nổi của trang con (không có ở dialog): góc dưới phải.
         val sheetFabVisible = rememberFabVisible(if (page.dialog) null else scrolls?.of(page.file))

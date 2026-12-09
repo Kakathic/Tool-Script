@@ -1,0 +1,121 @@
+package com.tool.script.ui.main
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+// Dải blur của thanh trên (thay dải mặc định của GlassTopAppBar): mờ đều suốt chiều cao thanh rồi giảm dần về trong suốt trong đoạn "end"
+// kéo dài thêm dưới đáy thanh. Chiều cao đoạn end chỉnh bằng [TopBlurEnd]; dùng chung cho giao diện kính lẫn giao diện thường.
+
+/**
+ * Chiều cao đoạn "end" của dải blur thanh trên: phần mờ giảm dần nằm DƯỚI đáy thanh.
+ * 0.dp = blur dừng đúng đáy thanh (mép cắt cứng); tăng số này thì dải mờ dần dài hơn, thẻ cuộn qua bị mờ sâu hơn xuống dưới.
+ */
+val TopBlurEnd = 24.dp
+
+/** Bán kính blur tối đa của dải (cùng cỡ blur thanh cũ). */
+private const val TopBlurRadius = 25f
+
+/** Độ đục lớp màu nền (surface) phủ lên phần mờ đều ở giao diện kính. */
+const val TopBlurGlassTint = 0.5f
+
+/** Độ đục lớp màu nền phủ lên phần mờ đều ở giao diện thường (khớp thanh cũ). */
+const val TopBlurNormalTint = 0.8f
+
+/**
+ * Khung thanh trên có dải blur: dải nằm SAU [content] và kéo dài thêm [end] dưới đáy khung nhưng không làm đổi chiều cao khung
+ * (Scaffold vẫn tính chiều cao thanh như cũ, dải tràn xuống nội dung).
+ * [backdrop] = null thì không vẽ dải. [visible] = false thì dải mờ đi (giao diện kính: chỉ hiện khi danh sách đã cuộn khỏi đầu).
+ * [tint]: độ đục lớp màu nền phủ trên phần mờ đều (đoạn end mờ dần về 0).
+ */
+@Composable
+fun TopBlurFrame(
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    end: Dp = TopBlurEnd,
+    tint: Float = TopBlurGlassTint,
+    content: @Composable () -> Unit,
+) {
+    if (backdrop == null) {
+        Box(modifier) { content() }
+        return
+    }
+    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(100, easing = LinearEasing), label = "topBlurBand")
+    var barPx by remember { mutableIntStateOf(0) }
+    val endPx = with(LocalDensity.current) { end.roundToPx().coerceAtLeast(0) }
+    Layout(
+        modifier = modifier,
+        content = {
+            TopBlurBand(backdrop = backdrop, shown = shown, barPx = barPx, endPx = endPx, tint = tint)
+            Box(Modifier.onSizeChanged { barPx = it.height }) { content() }
+        },
+    ) { measurables, constraints ->
+        val bar = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val width = constraints.constrainWidth(bar.width)
+        val height = constraints.constrainHeight(bar.height)
+        val band = measurables[0].measure(Constraints.fixed(width, height + endPx))
+        layout(width, height) {
+            band.placeRelative(0, 0)
+            bar.placeRelative(0, 0)
+        }
+    }
+}
+
+@Composable
+private fun TopBlurBand(backdrop: LayerBackdrop, shown: Float, barPx: Int, endPx: Int, tint: Float) {
+    val surface = MiuixTheme.colorScheme.surface
+    val total = (barPx + endPx).coerceAtLeast(1)
+    // Mờ đủ mạnh tới đáy thanh, giảm về 0 ở đáy dải: đoạn giảm dài đúng [endPx].
+    val full = if (barPx > 0) barPx.toFloat() / total else 0f
+    val gradient = remember(full) { ProgressiveBlur(angle = 90f, startFraction = full, endFraction = 1f, curve = 0.6f) }
+    val colors = BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(surface.copy(alpha = 0.2f))))
+    val scrim = remember(surface, full, tint) {
+        Brush.verticalGradient(
+            0f to surface.copy(alpha = tint),
+            full to surface.copy(alpha = tint),
+            full + (1f - full) * 0.5f to surface.copy(alpha = tint * 0.4f),
+            1f to Color.Transparent,
+        )
+    }
+    Box(
+        Modifier
+            .graphicsLayer { alpha = shown }
+            .progressiveTextureBlur(
+                backdrop = backdrop,
+                shape = RectangleShape,
+                gradient = gradient,
+                blurRadius = TopBlurRadius,
+                colors = colors,
+                enabled = shown > 0.001f,
+            )
+            .drawWithContent {
+                drawContent()
+                if (shown > 0.001f) drawRect(brush = scrim)
+            },
+    )
+}

@@ -363,14 +363,15 @@ fun ToolbarFullScreen(
                         content = content,
                     )
                 }
+                TopBlurFrame(backdrop = contentBackdrop, visible = scrolled, modifier = Modifier.align(Alignment.TopCenter)) {
                 GlassTopAppBar(
                     title = title,
                     isContentScrolled = scrolled,
-                    modifier = Modifier.align(Alignment.TopCenter),
                     expandable = false,
                     backdrop = contentBackdrop,
-                    progressiveBlur = contentBackdrop != null,
-                    bandOverhang = GlassBarBandOverhang,
+                    progressiveBlur = false,
+                    backgroundAlpha = { 0f },
+                    bandOverhang = 0.dp,
                     navigationIcon = {
                         GlassIconButton(onClick = onDismiss) {
                             AsyncImage(
@@ -382,6 +383,7 @@ fun ToolbarFullScreen(
                         }
                     },
                 )
+                }
             }
         } else {
             Column(

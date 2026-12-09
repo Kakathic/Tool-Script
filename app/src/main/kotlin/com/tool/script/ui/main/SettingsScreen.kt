@@ -72,7 +72,6 @@ import com.tool.script.ui.feedback.LogEntry
 import com.tool.script.ui.feedback.LogStatus
 import com.tool.script.ui.theme.isDarkSurface
 import com.tool.script.ui.theme.LocalGlassEnabled
-import com.tool.script.ui.theme.GlassTopVeil
 import com.tool.script.util.AppIcons
 import com.tool.script.util.ChangelogEntry
 import com.tool.script.util.UpdateController
@@ -203,14 +202,6 @@ private fun SettingsMainPage(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
             }
-        }
-        // Giao diện kính: dải phủ nhẹ che phần nội dung bị thanh trên làm mờ, NGOÀI lớp backdrop để thanh kính không lấy mẫu chính dải này.
-        if (glassBar) {
-            GlassTopVeil(
-                height = inner.calculateTopPadding() + GlassBarBandOverhang,
-                visible = scrolled,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
         }
         }
     }
