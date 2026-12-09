@@ -64,6 +64,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Quản lý file (menu 3 gạch): xử lý đổi cấu hình giống MainActivity để thao tác sao chép / xóa đang chạy không bị hủy khi xoay màn hình. exported=false: chỉ mở từ trong app. -->
+        <activity
+            android:name=".FileManagerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection|locale|colorMode"
+            android:exported="false"
+            android:theme="@style/Theme.ToolScript"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Chia sẻ tệp log đầy đủ (cache/logs) cho ứng dụng khác -->
         <provider
             android:name="androidx.core.content.FileProvider"

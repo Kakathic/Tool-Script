@@ -1,0 +1,767 @@
+package com.tool.script.ui.files
+
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import coil3.compose.AsyncImage
+import com.tool.script.R
+import com.tool.script.ui.main.AppTopBar
+import com.tool.script.ui.main.BlurDialog
+import com.tool.script.ui.main.BlurRequests
+import com.tool.script.ui.main.DialogBlurScrim
+import com.tool.script.ui.main.GlassBarBandOverhang
+import com.tool.script.ui.main.LocalBackdropEpoch
+import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.LocalGlassBackdrop
+import com.tool.script.ui.main.ProvideCorrectWindowSize
+import com.tool.script.ui.main.SettingsRowDivider
+import com.tool.script.ui.main.TopBarIcon
+import com.tool.script.ui.main.autoBottomGap
+import com.tool.script.ui.main.isBlurSupported
+import com.tool.script.ui.main.rememberBarBackdrop
+import com.tool.script.ui.main.rememberSystemBottomInset
+import com.tool.script.ui.render.listScrollbar
+import com.tool.script.ui.theme.AppTextField
+import com.tool.script.ui.theme.BottomFadeBand
+import com.tool.script.ui.theme.DialogButton
+import com.tool.script.ui.theme.LocalGlassEnabled
+import com.tool.script.ui.theme.ThemePrefs
+import com.tool.script.ui.theme.ToolScriptTheme
+import com.tool.script.ui.theme.appCheckboxColors
+import com.tool.script.ui.theme.isDarkTheme
+import com.tool.script.util.AppIcons
+import com.tool.script.util.LanguagePrefs
+import com.tool.script.util.Util
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+// Trình Quản lý file (menu 3 gạch -> "Quản lý file"): duyệt thư mục, chọn nhiều mục (nhấn giữ), đổi tên, xóa, sao chép, di chuyển, tạo thư mục / tệp.
+// Dùng java.io.File với quyền "Truy cập tất cả tệp" nên chưa vào được thư mục cần root. Chạm vào tệp chưa làm gì (xem / mở tệp để các bước sau).
+
+private val ScreenMargin = 16.dp
+private val ControlHeight = 50.dp
+private val RowMargin = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+private val SelectedRowShape = RoundedCornerShape(12.dp)
+
+/** Tệp tùy chọn của trình (sắp xếp, hiện tệp ẩn). */
+private const val PREFS = "file_manager_prefs"
+private const val KEY_SORT = "sort"
+private const val KEY_ASC = "asc"
+private const val KEY_HIDDEN = "hidden"
+
+private enum class TaskKind(@StringRes val titleRes: Int) {
+    Delete(R.string.files_progress_delete),
+    Copy(R.string.files_progress_copy),
+    Move(R.string.files_progress_move),
+}
+
+/** Việc đang chạy nền: [index] là mục đang xử lý (từ 0), [name] là tên mục đó. [cancelled] do nút Hủy đặt, luồng nền đọc giữa các mục / khối dữ liệu. */
+@Stable
+private class FileTask(val kind: TaskKind, val total: Int) {
+    var index by mutableIntStateOf(0)
+    var name by mutableStateOf("")
+
+    @Volatile
+    var cancelled = false
+}
+
+/** Các mục đã chọn để sao chép / di chuyển, chờ người dùng mở thư mục đích rồi bấm Dán. */
+private class FileClip(val files: List<File>, val move: Boolean)
+
+private enum class NameKind { Folder, File, Rename }
+
+private class NameDialog(val kind: NameKind, val initial: String, val target: File?)
+
+/**
+ * Khung của [com.tool.script.FileManagerActivity]: ngôn ngữ, chủ đề, thanh hệ thống rồi tới [FileManagerScreen].
+ * Cùng cách dựng với [com.tool.script.ui.main.AppHost] (đọc lựa chọn đã lưu trong Cài đặt), nhưng không qua luồng khởi động.
+ */
+@Composable
+fun FileManagerHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: Int, onClose: () -> Unit) {
+    val activityContext = LocalContext.current
+    val systemConfig = LocalConfiguration.current
+    val language by remember(systemConfig, prefsEpoch) { mutableStateOf(LanguagePrefs.load(activityContext)) }
+    val context = remember(language, activityContext, systemConfig) { LanguagePrefs.localize(activityContext, language) }
+    // Android 12 trở xuống: bọc Context + Configuration để áp ngôn ngữ app chọn; Android 13+ hệ thống tự áp dụng.
+    val localeProviders: Array<ProvidedValue<*>> = if (Build.VERSION.SDK_INT < 33) {
+        arrayOf(LocalContext provides context, LocalConfiguration provides context.resources.configuration)
+    } else {
+        emptyArray()
+    }
+    val themeMode by remember(prefsEpoch) { mutableStateOf(ThemePrefs.load(context)) }
+    val haptic by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadHaptic(context)) }
+    val blur by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadBlur(context)) }
+    val glass by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadGlass(context)) }
+    val dark = isDarkTheme(themeMode)
+    DisposableEffect(dark) {
+        val barStyle = if (dark) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        activity.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        onDispose { }
+    }
+    CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch) {
+        ToolScriptTheme(themeMode, haptic) {
+            ProvideCorrectWindowSize {
+                FileManagerScreen(blurEnabled = blur, glassEnabled = glass, onClose = onClose)
+            }
+        }
+    }
+}
+
+/** Thư mục mở đầu: `ToolScript` trong bộ nhớ trong (cùng `@EXT_DIR@`), tự tạo nếu chưa có; không tạo được thì gốc bộ nhớ trong. */
+private fun defaultStartDir(): File {
+    val root = Environment.getExternalStorageDirectory()
+    val work = File(root, "ToolScript")
+    return if (work.isDirectory || work.mkdirs()) work else root
+}
+
+@Composable
+private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val startDir = remember { defaultStartDir() }
+    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+
+    var dir by remember { mutableStateOf(startDir) }
+    var sort by remember { mutableStateOf(FileSort.fromKey(prefs.getString(KEY_SORT, null))) }
+    var ascending by remember { mutableStateOf(prefs.getBoolean(KEY_ASC, true)) }
+    var showHidden by remember { mutableStateOf(prefs.getBoolean(KEY_HIDDEN, false)) }
+    var entries by remember { mutableStateOf<List<FileItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var clip by remember { mutableStateOf<FileClip?>(null) }
+
+    var showOptions by remember { mutableStateOf(false) }
+    var nameDialog by remember { mutableStateOf<NameDialog?>(null) }
+    var lastNameDialog by remember { mutableStateOf<NameDialog?>(null) }
+    nameDialog?.let { lastNameDialog = it }
+    var pendingDelete by remember { mutableStateOf<List<FileItem>?>(null) }
+    var lastDelete by remember { mutableStateOf<List<FileItem>>(emptyList()) }
+    pendingDelete?.let { lastDelete = it }
+    var task by remember { mutableStateOf<FileTask?>(null) }
+    var lastTask by remember { mutableStateOf<FileTask?>(null) }
+    task?.let { lastTask = it }
+
+    // Mở thư mục / đổi cách sắp xếp / sau mỗi thao tác ([tick]) thì đọc lại danh sách ở luồng nền.
+    LaunchedEffect(dir, sort, ascending, showHidden, tick) {
+        loading = true
+        val result = withContext(Dispatchers.IO) { FileOps.list(dir, sort, ascending, showHidden) }
+        failed = result == null
+        entries = result.orEmpty()
+        // Bỏ chọn các mục đã không còn trong danh sách (xóa, đổi tên, đổi thư mục).
+        val present = entries.mapTo(HashSet()) { it.path }
+        if (selected.any { it !in present }) selected = selected.filterTo(HashSet()) { it in present }
+        loading = false
+    }
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(dir) { listState.scrollToItem(0) }
+
+    val go: (File) -> Unit = { target ->
+        selected = emptySet()
+        dir = target
+    }
+    val selecting = selected.isNotEmpty()
+    val selectedItems = entries.filter { it.path in selected }
+    val toggle: (String) -> Unit = { path ->
+        haptic.performHapticFeedback(if (path in selected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        selected = if (path in selected) selected - path else selected + path
+    }
+    val allState = when {
+        entries.isEmpty() || selected.isEmpty() -> ToggleableState.Off
+        selected.size >= entries.size -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    val toggleAll = {
+        haptic.performHapticFeedback(if (allState == ToggleableState.On) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        selected = if (allState == ToggleableState.On) emptySet() else entries.mapTo(HashSet()) { it.path }
+    }
+
+    val startTask: (TaskKind, List<File>, File) -> Unit = { kind, sources, dest ->
+        val t = FileTask(kind, sources.size)
+        task = t
+        scope.launch {
+            val onItem: (Int, String) -> Unit = { index, name ->
+                t.index = index
+                t.name = name
+            }
+            val cancelled: () -> Boolean = { t.cancelled }
+            val result = withContext(Dispatchers.IO) {
+                when (kind) {
+                    TaskKind.Delete -> FileOps.delete(sources, onItem, cancelled)
+                    TaskKind.Copy -> FileOps.copy(sources, dest, onItem, cancelled)
+                    TaskKind.Move -> FileOps.move(sources, dest, onItem, cancelled)
+                }
+            }
+            task = null
+            selected = emptySet()
+            tick++
+            val message = when {
+                result.failed.isNotEmpty() ->
+                    context.getString(R.string.files_op_failed, result.failed.size, result.failed.take(3).joinToString(", "))
+                result.cancelled -> context.getString(R.string.files_op_cancelled)
+                else -> null
+            }
+            if (message != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val anyDialog = showOptions || nameDialog != null || pendingDelete != null || task != null
+    BackHandler(enabled = !anyDialog) {
+        val parent = dir.parentFile
+        when {
+            selecting -> selected = emptySet()
+            // Lùi từng cấp trong cây thư mục mở đầu; ra ngoài cây đó (đã tự đi lên bằng "..", đường dẫn) thì Back đóng trình.
+            parent != null && dir.absolutePath.startsWith(startDir.absolutePath + "/") -> go(parent)
+            else -> onClose()
+        }
+    }
+
+    val fullBackdrop = rememberBarBackdrop(blurEnabled)
+    val listBackdrop = rememberBarBackdrop(blurEnabled)
+    val blurRequests = remember { BlurRequests() }
+    CompositionLocalProvider(
+        LocalBlurRequests provides (if (fullBackdrop != null) blurRequests else null),
+        LocalGlassEnabled provides (glassEnabled && isBlurSupported()),
+        LocalGlassBackdrop provides fullBackdrop,
+    ) {
+        // Scaffold gốc: BlurDialog vẽ ở lớp popup của nó, nằm trên cả thanh trên và thanh nút ở đáy.
+        Scaffold { _ ->
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
+                    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    val bottomGap = autoBottomGap(rememberSystemBottomInset())
+                    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val bottomVisible = selecting || clip != null
+                    // Vùng thanh nút ở đáy (nút + lề + thanh điều hướng, thêm dòng ghi chú khi đang chờ dán): dải mờ phủ đúng vùng này, danh sách chừa đệm cuối bằng nó.
+                    val bandHeight = ControlHeight + ScreenMargin + bottomGap + navBottom + if (clip != null && !selecting) 24.dp else 0.dp
+                    val listBottom = if (bottomVisible) bandHeight else navBottom + ScreenMargin
+                    val density = LocalDensity.current
+                    val scrolled by remember(listState) {
+                        derivedStateOf {
+                            listState.firstVisibleItemIndex > 0 ||
+                                listState.firstVisibleItemScrollOffset > with(density) { GlassBarBandOverhang.toPx() }
+                        }
+                    }
+
+                    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
+                        Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize().listScrollbar(listState, listBottom),
+                                state = listState,
+                                contentPadding = PaddingValues(
+                                    start = ScreenMargin,
+                                    end = ScreenMargin,
+                                    top = topInset + TopAppBarDefaults.CollapsedHeight,
+                                    bottom = listBottom,
+                                ),
+                            ) {
+                                item(key = "crumbs") { Breadcrumbs(dir, haptic = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }, onGo = go) }
+                                val parent = dir.parentFile
+                                if (parent != null) {
+                                    item(key = "up") {
+                                      Column {
+                                        BasicComponent(
+                                            insideMargin = RowMargin,
+                                            modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                go(parent)
+                                            },
+                                            title = "..",
+                                            startAction = { FileIcon(AppIcons.BarFolder) },
+                                        )
+                                        HorizontalDivider()
+                                      }
+                                    }
+                                }
+                                when {
+                                    loading -> item(key = "note") { Note(stringResource(R.string.path_loading)) }
+                                    failed -> item(key = "note") { Note(stringResource(R.string.path_read_failed)) }
+                                    entries.isEmpty() -> item(key = "note") { Note(stringResource(R.string.path_empty)) }
+                                    else -> items(entries, key = { it.path }) { entry ->
+                                        val checked = entry.path in selected
+                                        BasicComponent(
+                                            insideMargin = RowMargin,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(SelectedRowShape)
+                                                .background(if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                                                .pointerInput(entry.path, selecting) {
+                                                    detectTapGestures(
+                                                        onLongPress = {
+                                                            if (!selecting) toggle(entry.path)
+                                                        },
+                                                        onTap = {
+                                                            when {
+                                                                selecting -> toggle(entry.path)
+                                                                entry.isDir -> {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                                    go(entry.file)
+                                                                }
+                                                            }
+                                                        },
+                                                    )
+                                                },
+                                            title = entry.name,
+                                            summary = if (entry.isDir) {
+                                                dateFormat.format(Date(entry.modified))
+                                            } else {
+                                                "${Formatter.formatShortFileSize(context, entry.size)} • ${dateFormat.format(Date(entry.modified))}"
+                                            },
+                                            startAction = { FileIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile) },
+                                            endActions = {
+                                                if (selecting) {
+                                                    Checkbox(
+                                                        state = if (checked) ToggleableState.On else ToggleableState.Off,
+                                                        colors = appCheckboxColors(),
+                                                        onClick = { toggle(entry.path) },
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        AppTopBar(
+                            title = if (selecting) stringResource(R.string.path_selected, selected.size) else stringResource(R.string.files_title),
+                            onBack = if (selecting) ({ selected = emptySet() }) else onClose,
+                            closeStyle = selecting,
+                            backdrop = listBackdrop,
+                            scrolled = scrolled,
+                            actions = {
+                                if (selecting) {
+                                    TopBarIcon(icon = AppIcons.BarCheck, description = stringResource(R.string.select_all), onClick = toggleAll)
+                                } else {
+                                    TopBarIcon(icon = AppIcons.BarMore, description = stringResource(R.string.files_options), onClick = { showOptions = true })
+                                }
+                            },
+                        )
+
+                        if (bottomVisible) {
+                            BottomFadeBand(height = bandHeight + ScreenMargin, modifier = Modifier.align(Alignment.BottomCenter))
+                            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                                val pending = clip
+                                if (pending != null && !selecting) {
+                                    Text(
+                                        text = stringResource(
+                                            if (pending.move) R.string.files_pending_move else R.string.files_pending_copy,
+                                            pending.files.size,
+                                        ),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        style = MiuixTheme.textStyles.body2,
+                                        modifier = Modifier.padding(horizontal = ScreenMargin).height(24.dp),
+                                    )
+                                }
+                                Row(
+                                    Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin, bottom = bottomGap),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (selecting) {
+                                        val buttonModifier = Modifier.weight(1f).height(ControlHeight)
+                                        DialogButton(
+                                            text = stringResource(R.string.files_rename),
+                                            onClick = {
+                                                selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) }
+                                            },
+                                            modifier = buttonModifier.alpha(if (selected.size == 1) 1f else 0.4f),
+                                        )
+                                        DialogButton(
+                                            text = stringResource(R.string.files_copy),
+                                            onClick = {
+                                                clip = FileClip(selectedItems.map { it.file }, move = false)
+                                                selected = emptySet()
+                                            },
+                                            modifier = buttonModifier,
+                                        )
+                                        DialogButton(
+                                            text = stringResource(R.string.files_move),
+                                            onClick = {
+                                                clip = FileClip(selectedItems.map { it.file }, move = true)
+                                                selected = emptySet()
+                                            },
+                                            modifier = buttonModifier,
+                                        )
+                                        DialogButton(
+                                            text = stringResource(R.string.action_delete),
+                                            onClick = { pendingDelete = selectedItems },
+                                            modifier = buttonModifier,
+                                            primary = true,
+                                        )
+                                    } else if (clip != null) {
+                                        DialogButton(
+                                            text = stringResource(R.string.action_cancel),
+                                            onClick = { clip = null },
+                                            modifier = Modifier.weight(1f).height(ControlHeight),
+                                        )
+                                        DialogButton(
+                                            text = stringResource(R.string.files_paste_here),
+                                            onClick = {
+                                                val pending = clip
+                                                if (pending != null) {
+                                                    clip = null
+                                                    startTask(if (pending.move) TaskKind.Move else TaskKind.Copy, pending.files, dir)
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).height(ControlHeight),
+                                            primary = true,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
+            }
+        }
+
+        // Tùy chọn: sắp xếp, hiện tệp ẩn, tạo mới.
+        BlurDialog(
+            show = showOptions,
+            onDismissRequest = { showOptions = false },
+            title = stringResource(R.string.files_options),
+            centered = true,
+            fullScreen = true,
+        ) {
+            Column {
+                val arrow = if (ascending) "↑" else "↓"
+                listOf(
+                    FileSort.Name to R.string.files_sort_name,
+                    FileSort.Date to R.string.files_sort_date,
+                    FileSort.Size to R.string.files_sort_size,
+                ).forEachIndexed { index, (key, label) ->
+                    if (index > 0) SettingsRowDivider()
+                    OptionRow(
+                        label = stringResource(label),
+                        trailing = if (sort == key) arrow else null,
+                        onClick = {
+                            // Chọn lại mục đang dùng thì đảo chiều; chọn mục khác thì sắp xếp tăng dần theo mục đó.
+                            if (sort == key) ascending = !ascending else {
+                                sort = key
+                                ascending = true
+                            }
+                            prefs.edit().putString(KEY_SORT, sort.key).putBoolean(KEY_ASC, ascending).apply()
+                        },
+                    )
+                }
+                SettingsRowDivider()
+                OptionRow(
+                    label = stringResource(R.string.files_show_hidden),
+                    checked = showHidden,
+                    onClick = {
+                        showHidden = !showHidden
+                        prefs.edit().putBoolean(KEY_HIDDEN, showHidden).apply()
+                    },
+                )
+                SettingsRowDivider()
+                OptionRow(label = stringResource(R.string.files_new_folder), onClick = {
+                    showOptions = false
+                    nameDialog = NameDialog(NameKind.Folder, "", null)
+                })
+                SettingsRowDivider()
+                OptionRow(label = stringResource(R.string.files_new_file), onClick = {
+                    showOptions = false
+                    nameDialog = NameDialog(NameKind.File, "", null)
+                })
+            }
+        }
+
+        // Tạo thư mục / tạo tệp / đổi tên.
+        BlurDialog(
+            show = nameDialog != null,
+            onDismissRequest = { nameDialog = null },
+            title = lastNameDialog?.let {
+                stringResource(
+                    when (it.kind) {
+                        NameKind.Folder -> R.string.files_new_folder
+                        NameKind.File -> R.string.files_new_file
+                        NameKind.Rename -> R.string.files_rename
+                    },
+                )
+            },
+            centered = true,
+            fullScreen = true,
+        ) {
+            lastNameDialog?.let { d ->
+                NameInput(
+                    dialog = d,
+                    onCancel = { nameDialog = null },
+                    onConfirm = { name ->
+                        val error = when (d.kind) {
+                            NameKind.Folder -> FileOps.createFolder(dir, name)
+                            NameKind.File -> FileOps.createFile(dir, name)
+                            NameKind.Rename -> if (d.target != null) FileOps.rename(d.target, name) else FileOps.NameError.Failed
+                        }
+                        if (error == null) {
+                            nameDialog = null
+                            selected = emptySet()
+                            tick++
+                        }
+                        error
+                    },
+                )
+            }
+        }
+
+        // Xác nhận xóa.
+        BlurDialog(
+            show = pendingDelete != null,
+            onDismissRequest = { pendingDelete = null },
+            title = stringResource(R.string.action_confirm),
+            summary = if (lastDelete.size == 1) {
+                stringResource(R.string.files_confirm_delete_one, lastDelete.first().name)
+            } else {
+                stringResource(R.string.files_confirm_delete_many, lastDelete.size)
+            },
+            centered = true,
+            fullScreen = true,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogButton(text = stringResource(R.string.action_cancel), onClick = { pendingDelete = null }, modifier = Modifier.weight(1f))
+                DialogButton(
+                    text = stringResource(R.string.action_delete),
+                    onClick = {
+                        val toDelete = pendingDelete
+                        pendingDelete = null
+                        if (toDelete != null) startTask(TaskKind.Delete, toDelete.map { it.file }, dir)
+                    },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                )
+            }
+        }
+
+        // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
+        BlurDialog(
+            show = task != null,
+            onDismissRequest = null,
+            title = lastTask?.let { stringResource(it.kind.titleRes) },
+            summary = lastTask?.let { "${(it.index + 1).coerceAtMost(it.total)}/${it.total} • ${it.name}" },
+            centered = true,
+            fullScreen = true,
+        ) {
+            val current = lastTask
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LinearProgressIndicator(
+                    progress = if (current == null || current.total == 0) 0f else (current.index.toFloat() / current.total).coerceIn(0f, 1f),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DialogButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { current?.cancelled = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/** Ô nhập tên trong hộp thoại tạo mới / đổi tên. [onConfirm] trả lỗi (hiện dưới ô nhập) hoặc null khi xong. */
+@Composable
+private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (String) -> FileOps.NameError?) {
+    var text by remember(dialog) { mutableStateOf(dialog.initial) }
+    var error by remember(dialog) { mutableStateOf<FileOps.NameError?>(null) }
+    val focus = remember(dialog) { FocusRequester() }
+    LaunchedEffect(dialog) {
+        withFrameNanos { }
+        runCatching { focus.requestFocus() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppTextField(
+            value = text,
+            onValueChange = {
+                text = it
+                error = null
+            },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            label = stringResource(R.string.files_name_hint),
+            singleLine = true,
+            insideMargin = DpSize(16.dp, 13.dp),
+        )
+        error?.let {
+            Text(
+                text = stringResource(
+                    when (it) {
+                        FileOps.NameError.Empty -> R.string.files_err_empty
+                        FileOps.NameError.Invalid -> R.string.files_err_invalid
+                        FileOps.NameError.TooLong -> R.string.files_err_too_long
+                        FileOps.NameError.Exists -> R.string.files_err_exists
+                        FileOps.NameError.Failed -> R.string.files_err_failed
+                    },
+                ),
+                color = Color(0xFFE5484D),
+                style = MiuixTheme.textStyles.body2,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))
+            DialogButton(
+                text = stringResource(R.string.action_confirm),
+                onClick = { error = onConfirm(text.trim()) },
+                modifier = Modifier.weight(1f),
+                primary = true,
+            )
+        }
+    }
+}
+
+/** Một dòng trong hộp thoại Tùy chọn: nhãn bên trái; bên phải là chữ ([trailing], ví dụ mũi tên chiều sắp xếp) hoặc ô tích ([checked] khác null). */
+@Composable
+private fun OptionRow(label: String, onClick: () -> Unit, trailing: String? = null, checked: Boolean? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        if (trailing != null) {
+            Text(text = trailing, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.primary)
+        }
+        if (checked != null) {
+            Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, colors = appCheckboxColors(), onClick = onClick)
+        }
+    }
+}
+
+/** Đường dẫn thư mục đang mở dạng breadcrumb: bấm một đoạn để về thư mục đó. Một dòng, cuộn ngang, tự cuộn tới cuối. */
+@Composable
+private fun Breadcrumbs(dir: File, haptic: () -> Unit, onGo: (File) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(dir) {
+        withFrameNanos { }
+        scroll.scrollTo(scroll.maxValue)
+    }
+    val parts = remember(dir) { dir.absolutePath.split('/').filter { it.isNotEmpty() } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val crumb: @Composable (String, String, Boolean) -> Unit = { label, path, last ->
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                maxLines = 1,
+                color = if (last) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(enabled = !last, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        haptic()
+                        onGo(File(path))
+                    }
+                    .padding(vertical = 4.dp),
+            )
+        }
+        crumb("root", "/", parts.isEmpty())
+        var acc = ""
+        parts.forEachIndexed { index, name ->
+            Text("/", fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(horizontal = 4.dp))
+            acc += "/$name"
+            crumb(name, acc, index == parts.lastIndex)
+        }
+    }
+}
+
+@Composable
+private fun FileIcon(icon: String) {
+    AsyncImage(
+        model = Util.iconModel(icon),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+    )
+}
+
+@Composable
+private fun Note(text: String) {
+    Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+    }
+}

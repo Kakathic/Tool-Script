@@ -485,7 +485,7 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
- * Bên trong là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * Mục đầu là "Quản lý file" ([onOpenFiles]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
  * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
@@ -495,6 +495,7 @@ fun MenuDialog(
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
     onDeleteLog: (LogEntry) -> Unit,
+    onOpenFiles: () -> Unit,
     edge: DrawerEdgeState? = null,
 ) {
     // Log đang chờ xác nhận xóa; giữ bản cuối để chữ trong popup không đổi trong lúc nó mờ dần.
@@ -504,6 +505,12 @@ fun MenuDialog(
     SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
+            // Mục đầu ngăn menu: mở trình Quản lý file (Activity riêng), đóng menu trước.
+            PowerRow(AppIcons.BarFolder, stringResource(R.string.files_title)) {
+                onDismiss()
+                onOpenFiles()
+            }
+            SettingsRowDivider()
             ScriptLogGroup(
                 logs = logs,
                 onOpenLog = { entry ->

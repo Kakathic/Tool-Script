@@ -13,6 +13,7 @@ object AppIcons {
     const val BarRestart = "icons/bar_restart.svg"
     const val BarClose = "icons/bar_close.svg"
     const val BarMenu = "icons/bar_menu.svg"
+    const val BarMore = "icons/bar_more.svg"
     const val BarLock = "icons/bar_lock.svg"
     const val BarPower = "icons/bar_power.svg"
     const val BarSettings = "icons/bar_settings.svg"

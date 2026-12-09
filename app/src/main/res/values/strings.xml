@@ -313,4 +313,33 @@
     <string name="fm_copy_failed">Couldn\'t copy %1$s: %2$s</string>
     <string name="fm_move_into_self">Can\'t move a folder into itself</string>
     <string name="fm_copy_into_self">Can\'t copy a folder into itself</string>
+
+    <!-- Quản lý file -->
+    <string name="files_title">File manager</string>
+    <string name="files_options">Options</string>
+    <string name="files_sort_name">Sort by name</string>
+    <string name="files_sort_date">Sort by date modified</string>
+    <string name="files_sort_size">Sort by size</string>
+    <string name="files_show_hidden">Show hidden files</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_new_file">New file</string>
+    <string name="files_rename">Rename</string>
+    <string name="files_copy">Copy</string>
+    <string name="files_move">Move</string>
+    <string name="files_paste_here">Paste here</string>
+    <string name="files_pending_copy">Ready to paste: %1$d items (copy)</string>
+    <string name="files_pending_move">Ready to paste: %1$d items (move)</string>
+    <string name="files_name_hint">Name</string>
+    <string name="files_err_empty">Name cannot be empty</string>
+    <string name="files_err_invalid">Invalid name (cannot contain /)</string>
+    <string name="files_err_too_long">Name is too long</string>
+    <string name="files_err_exists">An item with this name already exists</string>
+    <string name="files_err_failed">Could not complete</string>
+    <string name="files_confirm_delete_one">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="files_confirm_delete_many">Delete %1$d selected items? This cannot be undone.</string>
+    <string name="files_progress_delete">Deleting…</string>
+    <string name="files_progress_copy">Copying…</string>
+    <string name="files_progress_move">Moving…</string>
+    <string name="files_op_failed">%1$d items failed: %2$s</string>
+    <string name="files_op_cancelled">Cancelled</string>
 </resources>

@@ -1,0 +1,242 @@
+package com.tool.script.ui.files
+
+import java.io.File
+import java.io.IOException
+
+/** Một dòng trong danh sách của trình Quản lý file. [size] chỉ có nghĩa với tệp (thư mục để 0). */
+data class FileItem(val file: File, val name: String, val isDir: Boolean, val size: Long, val modified: Long) {
+    val path: String get() = file.absolutePath
+}
+
+/** Khóa sắp xếp; thư mục luôn đứng trước tệp, khóa chỉ quyết định thứ tự trong từng nhóm (thư mục xếp theo [Size] thì theo tên). */
+enum class FileSort(val key: String) {
+    Name("name"),
+    Date("date"),
+    Size("size"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): FileSort = entries.firstOrNull { it.key == key } ?: Name
+    }
+}
+
+/** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
+data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
+
+/**
+ * Thao tác tệp bằng `java.io.File` (không qua shell), dùng quyền "Truy cập tất cả tệp" đã xin lúc khởi động. Mọi hàm chạy trên luồng gọi,
+ * nơi gọi đưa sang luồng nền. Chưa hỗ trợ thư mục cần root.
+ */
+object FileOps {
+    private const val BUFFER_BYTES = 64 * 1024
+
+    /** Liệt kê [dir]; null nếu không đọc được (không có quyền, không phải thư mục). */
+    fun list(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
+        val children = dir.listFiles() ?: return null
+        val items = children.asSequence()
+            .filter { showHidden || !it.name.startsWith(".") }
+            .map { FileItem(it, it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified()) }
+            .toList()
+        val byName = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val key: Comparator<FileItem> = when (sort) {
+            FileSort.Name -> byName
+            FileSort.Date -> compareBy<FileItem> { it.modified }.then(byName)
+            FileSort.Size -> compareBy<FileItem> { it.size }.then(byName)
+        }
+        val ordered = if (ascending) key else key.reversed()
+        // Thư mục xếp theo kích thước thì không có số để so: giữ thứ tự theo tên (tăng dần hoặc giảm dần như người dùng chọn).
+        val dirOrder = if (sort == FileSort.Size) (if (ascending) byName else byName.reversed()) else ordered
+        val dirs = items.filter { it.isDir }.sortedWith(dirOrder)
+        val files = items.filter { !it.isDir }.sortedWith(ordered)
+        return dirs + files
+    }
+
+    /** Tên hợp lệ cho tệp / thư mục mới hoặc đổi tên; trả về mã lỗi, null nếu hợp lệ. */
+    fun checkName(name: String): NameError? = when {
+        name.isBlank() -> NameError.Empty
+        name == "." || name == ".." || name.contains('/') || name.contains('\u0000') -> NameError.Invalid
+        name.toByteArray(Charsets.UTF_8).size > 255 -> NameError.TooLong
+        else -> null
+    }
+
+    enum class NameError { Empty, Invalid, TooLong, Exists, Failed }
+
+    /** Đổi tên [file] thành [newName] cùng thư mục. */
+    fun rename(file: File, newName: String): NameError? {
+        checkName(newName)?.let { return it }
+        val parent = file.parentFile ?: return NameError.Failed
+        val target = File(parent, newName)
+        if (target.name == file.name) return null
+        // Đổi hoa thường trên hệ thống không phân biệt hoa thường: target "tồn tại" nhưng chính là file này.
+        if (target.exists() && !sameFile(target, file)) return NameError.Exists
+        return if (file.renameTo(target)) null else NameError.Failed
+    }
+
+    fun createFolder(parent: File, name: String): NameError? {
+        checkName(name)?.let { return it }
+        val target = File(parent, name)
+        if (target.exists()) return NameError.Exists
+        return if (target.mkdir()) null else NameError.Failed
+    }
+
+    fun createFile(parent: File, name: String): NameError? {
+        checkName(name)?.let { return it }
+        val target = File(parent, name)
+        if (target.exists()) return NameError.Exists
+        return try {
+            if (target.createNewFile()) null else NameError.Failed
+        } catch (_: IOException) {
+            NameError.Failed
+        }
+    }
+
+    /**
+     * Xóa các mục trong [items] (thư mục xóa cả nội dung). Liên kết mềm bị xóa chứ không đi theo.
+     * [onItem] báo mục sắp xử lý (số thứ tự từ 0, tên) để hiện tiến trình; [cancelled] true thì dừng trước mục kế tiếp.
+     */
+    fun delete(items: List<File>, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult {
+        var done = 0
+        val failed = mutableListOf<String>()
+        items.forEachIndexed { index, file ->
+            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+            onItem(index, file.name)
+            if (deleteTree(file, cancelled)) done++ else failed += file.name
+        }
+        return FileOpResult(done, failed)
+    }
+
+    private fun deleteTree(file: File, cancelled: () -> Boolean): Boolean {
+        var ok = true
+        if (file.isDirectory && !isSymlink(file)) {
+            file.listFiles()?.forEach { child ->
+                if (cancelled()) return false
+                if (!deleteTree(child, cancelled)) ok = false
+            }
+        }
+        return file.delete() && ok
+    }
+
+    /** Sao chép các mục vào thư mục [destDir]; trùng tên thì tự đặt tên mới ("tên (1)"). Không chép một thư mục vào chính nó. */
+    fun copy(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult =
+        transfer(items, destDir, move = false, onItem = onItem, cancelled = cancelled)
+
+    /**
+     * Di chuyển các mục vào [destDir]: đổi tên trực tiếp nếu cùng ổ, không được thì chép rồi xóa bản gốc (chỉ xóa khi chép xong hết).
+     * Mục đã nằm sẵn trong [destDir] thì bỏ qua (tính là xong).
+     */
+    fun move(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult =
+        transfer(items, destDir, move = true, onItem = onItem, cancelled = cancelled)
+
+    private fun transfer(
+        items: List<File>,
+        destDir: File,
+        move: Boolean,
+        onItem: (Int, String) -> Unit,
+        cancelled: () -> Boolean,
+    ): FileOpResult {
+        var done = 0
+        val failed = mutableListOf<String>()
+        items.forEachIndexed { index, src ->
+            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+            onItem(index, src.name)
+            if (isInside(destDir, src)) {
+                failed += src.name
+                return@forEachIndexed
+            }
+            if (move && sameFile(src.parentFile, destDir)) {
+                done++
+                return@forEachIndexed
+            }
+            val target = uniqueTarget(destDir, src.name)
+            val ok = if (move) {
+                src.renameTo(target) || (copyTree(src, target, cancelled) && deleteTree(src, cancelled))
+            } else {
+                copyTree(src, target, cancelled)
+            }
+            if (ok) {
+                done++
+            } else {
+                // Chép dở (lỗi hoặc bị hủy) thì dọn phần đã chép; bản gốc còn nguyên vì chỉ xóa sau khi chép xong.
+                if (target.exists()) deleteTree(target) { false }
+                if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                failed += src.name
+            }
+        }
+        return FileOpResult(done, failed)
+    }
+
+    private fun copyTree(src: File, dest: File, cancelled: () -> Boolean): Boolean {
+        if (src.isDirectory && !isSymlink(src)) {
+            if (!dest.mkdir()) return false
+            var ok = true
+            src.listFiles()?.forEach { child ->
+                if (cancelled()) return false
+                if (!copyTree(child, File(dest, child.name), cancelled)) ok = false
+            } ?: return false
+            return ok
+        }
+        return try {
+            src.inputStream().use { input ->
+                dest.outputStream().use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    while (true) {
+                        if (cancelled()) return false
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            dest.setLastModified(src.lastModified())
+            true
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    /** Tên chưa dùng trong [dir]: giữ nguyên nếu chưa có, không thì "tên (1).đuôi", "tên (2).đuôi"... */
+    fun uniqueTarget(dir: File, name: String): File {
+        var target = File(dir, name)
+        if (!target.exists()) return target
+        val dot = name.lastIndexOf('.')
+        val hasExt = dot > 0
+        val stem = if (hasExt) name.substring(0, dot) else name
+        val ext = if (hasExt) name.substring(dot) else ""
+        var n = 1
+        while (target.exists()) {
+            target = File(dir, "$stem ($n)$ext")
+            n++
+        }
+        return target
+    }
+
+    /** true nếu [dir] chính là [folder] hoặc nằm bên trong [folder] (chặn chép / chuyển một thư mục vào chính nó). */
+    private fun isInside(dir: File, folder: File): Boolean {
+        if (!folder.isDirectory) return false
+        return try {
+            val d = dir.canonicalPath
+            val f = folder.canonicalPath
+            d == f || d.startsWith("$f/")
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun sameFile(a: File?, b: File?): Boolean {
+        if (a == null || b == null) return false
+        return try {
+            a.canonicalFile == b.canonicalFile
+        } catch (_: IOException) {
+            a.absoluteFile == b.absoluteFile
+        }
+    }
+
+    /** Liên kết mềm: đường dẫn chuẩn hóa khác đường dẫn gốc (cùng cách commons-io, vì minSdk 24 chưa có java.nio.file.Files.isSymbolicLink). */
+    private fun isSymlink(file: File): Boolean = try {
+        val parent = file.parentFile
+        val resolved = if (parent == null) file else File(parent.canonicalFile, file.name)
+        resolved.canonicalFile != resolved.absoluteFile
+    } catch (_: IOException) {
+        false
+    }
+}

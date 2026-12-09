@@ -308,4 +308,33 @@
     <string name="fm_copy_failed">Không chép được %1$s: %2$s</string>
     <string name="fm_move_into_self">Không thể chuyển thư mục vào chính nó</string>
     <string name="fm_copy_into_self">Không thể chép thư mục vào chính nó</string>
+
+    <!-- Quản lý file -->
+    <string name="files_title">Quản lý file</string>
+    <string name="files_options">Tùy chọn</string>
+    <string name="files_sort_name">Sắp xếp theo tên</string>
+    <string name="files_sort_date">Sắp xếp theo ngày sửa</string>
+    <string name="files_sort_size">Sắp xếp theo kích thước</string>
+    <string name="files_show_hidden">Hiện tệp ẩn</string>
+    <string name="files_new_folder">Tạo thư mục</string>
+    <string name="files_new_file">Tạo tệp</string>
+    <string name="files_rename">Đổi tên</string>
+    <string name="files_copy">Sao chép</string>
+    <string name="files_move">Di chuyển</string>
+    <string name="files_paste_here">Dán vào đây</string>
+    <string name="files_pending_copy">Chờ dán: %1$d mục (sao chép)</string>
+    <string name="files_pending_move">Chờ dán: %1$d mục (di chuyển)</string>
+    <string name="files_name_hint">Tên</string>
+    <string name="files_err_empty">Tên không được để trống</string>
+    <string name="files_err_invalid">Tên không hợp lệ (không chứa dấu /)</string>
+    <string name="files_err_too_long">Tên quá dài</string>
+    <string name="files_err_exists">Đã có mục trùng tên</string>
+    <string name="files_err_failed">Không thực hiện được</string>
+    <string name="files_confirm_delete_one">Xóa \"%1$s\"? Không khôi phục được.</string>
+    <string name="files_confirm_delete_many">Xóa %1$d mục đã chọn? Không khôi phục được.</string>
+    <string name="files_progress_delete">Đang xóa…</string>
+    <string name="files_progress_copy">Đang sao chép…</string>
+    <string name="files_progress_move">Đang di chuyển…</string>
+    <string name="files_op_failed">%1$d mục không thực hiện được: %2$s</string>
+    <string name="files_op_cancelled">Đã hủy</string>
 </resources>
