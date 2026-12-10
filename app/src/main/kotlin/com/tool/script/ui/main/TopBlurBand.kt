@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Chiều cao đoạn "end" của dải blur thanh trên: phần mờ giảm dần nằm DƯỚI đáy thanh.
  * 0.dp = blur dừng đúng đáy thanh (mép cắt cứng); tăng số này thì dải mờ dần dài hơn, thẻ cuộn qua bị mờ sâu hơn xuống dưới.
  */
-val TopBlurEnd = 24.dp
+val TopBlurEnd = 14.dp
 
 /** Bán kính blur tối đa của dải (cùng cỡ blur thanh cũ). */
 private const val TopBlurRadius = 25f
