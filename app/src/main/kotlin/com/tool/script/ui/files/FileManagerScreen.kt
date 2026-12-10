@@ -244,8 +244,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoItems by remember { mutableStateOf<List<FileItem>?>(null) }
     var lastInfo by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     infoItems?.let { lastInfo = it }
-    var infoStat by remember { mutableStateOf<FileOps.FileStat?>(null) }
-    var infoDetail by remember { mutableStateOf<FileOps.FileDetail?>(null) }
+    var infoStat by remember { mutableStateOf<FileStat?>(null) }
+    var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     task?.let { lastTask = it }
@@ -892,8 +892,8 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
 private fun InfoContent(
     items: List<FileItem>,
     parentDir: File,
-    stat: FileOps.FileStat?,
-    detail: FileOps.FileDetail?,
+    stat: FileStat?,
+    detail: FileDetail?,
     dateFormat: DateFormat,
     onCopyPath: () -> Unit,
     onClose: () -> Unit,
