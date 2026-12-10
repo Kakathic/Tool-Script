@@ -326,6 +326,8 @@
     <string name="files_rename">Rename</string>
     <string name="files_copy">Copy</string>
     <string name="files_move">Move</string>
+    <string name="files_selected">Selected: %1$d</string>
+    <string name="files_select_all">Select all</string>
     <string name="files_paste_here">Paste here</string>
     <string name="files_pending_copy">Ready to paste: %1$d items (copy)</string>
     <string name="files_pending_move">Ready to paste: %1$d items (move)</string>

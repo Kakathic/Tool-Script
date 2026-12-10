@@ -21,6 +21,10 @@ object AppIcons {
     const val BarRun = "icons/bar_run.svg"
     const val BarFolder = "icons/bar_folder.svg"
     const val BarFile = "icons/bar_file.svg"
+    const val BarEdit = "icons/bar_edit.svg"
+    const val BarCopy = "icons/bar_copy.svg"
+    const val BarMove = "icons/bar_move.svg"
+    const val BarDelete = "icons/bar_delete.svg"
     const val FabTop = "icons/fab_top.svg"
     const val FabMenu = "icons/fab_menu.svg"
 }

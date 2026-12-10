@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +87,7 @@ import com.tool.script.ui.main.LocalGlassBackdrop
 import com.tool.script.ui.main.ProvideCorrectWindowSize
 import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.TopBarIcon
+import com.tool.script.ui.main.cardBlur
 import com.tool.script.ui.main.autoBottomGap
 import com.tool.script.ui.main.isBlurSupported
 import com.tool.script.ui.main.rememberBarBackdrop
@@ -114,6 +118,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Trình Quản lý file (menu 3 gạch -> "Quản lý file"): duyệt thư mục, chọn nhiều mục (nhấn giữ), đổi tên, xóa, sao chép, di chuyển, tạo thư mục / tệp.
@@ -121,6 +126,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val ScreenMargin = 16.dp
 private val ControlHeight = 50.dp
+
+/** Chiều cao thẻ hành động khi đang chọn: hàng đầu (số mục + chọn tất cả) cộng hàng bốn nút icon + nhãn. */
+private val SelectionCardHeight = 112.dp
 private val RowMargin = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
 private val SelectedRowShape = RoundedCornerShape(12.dp)
 
@@ -322,7 +330,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val bottomVisible = selecting || clip != null
                     // Vùng thanh nút ở đáy (nút + lề + thanh điều hướng, thêm dòng ghi chú khi đang chờ dán): dải mờ phủ đúng vùng này, danh sách chừa đệm cuối bằng nó.
-                    val bandHeight = ControlHeight + ScreenMargin + bottomGap + navBottom + if (clip != null && !selecting) 24.dp else 0.dp
+                    val bandHeight = (if (selecting) SelectionCardHeight else ControlHeight) + ScreenMargin + bottomGap + navBottom + if (clip != null && !selecting) 24.dp else 0.dp
                     val listBottom = if (bottomVisible) bandHeight else navBottom + ScreenMargin
                     val density = LocalDensity.current
                     val scrolled by remember(listState) {
@@ -442,42 +450,31 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                         modifier = Modifier.padding(horizontal = ScreenMargin).height(24.dp),
                                     )
                                 }
-                                Row(
-                                    Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin, bottom = bottomGap),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    if (selecting) {
-                                        val buttonModifier = Modifier.weight(1f).height(ControlHeight)
-                                        DialogButton(
-                                            text = stringResource(R.string.files_rename),
-                                            onClick = {
-                                                selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) }
-                                            },
-                                            modifier = buttonModifier.alpha(if (selected.size == 1) 1f else 0.4f),
-                                        )
-                                        DialogButton(
-                                            text = stringResource(R.string.files_copy),
-                                            onClick = {
-                                                clip = FileClip(selectedItems.map { it.file }, move = false)
-                                                selected = emptySet()
-                                            },
-                                            modifier = buttonModifier,
-                                        )
-                                        DialogButton(
-                                            text = stringResource(R.string.files_move),
-                                            onClick = {
-                                                clip = FileClip(selectedItems.map { it.file }, move = true)
-                                                selected = emptySet()
-                                            },
-                                            modifier = buttonModifier,
-                                        )
-                                        DialogButton(
-                                            text = stringResource(R.string.action_delete),
-                                            onClick = { pendingDelete = selectedItems },
-                                            modifier = buttonModifier,
-                                            primary = true,
-                                        )
-                                    } else if (clip != null) {
+                                if (selecting) {
+                                    SelectionCard(
+                                        count = selected.size,
+                                        total = entries.size,
+                                        canRename = selected.size == 1,
+                                        backdrop = fullBackdrop,
+                                        onClear = { selected = emptySet() },
+                                        onSelectAll = { selected = entries.map { it.path }.toSet() },
+                                        onRename = { selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) } },
+                                        onCopy = {
+                                            clip = FileClip(selectedItems.map { it.file }, move = false)
+                                            selected = emptySet()
+                                        },
+                                        onMove = {
+                                            clip = FileClip(selectedItems.map { it.file }, move = true)
+                                            selected = emptySet()
+                                        },
+                                        onDelete = { pendingDelete = selectedItems },
+                                        modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin / 2, bottom = bottomGap).align(Alignment.CenterHorizontally),
+                                    )
+                                } else if (clip != null) {
+                                    Row(
+                                        Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin, bottom = bottomGap),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
                                         DialogButton(
                                             text = stringResource(R.string.action_cancel),
                                             onClick = { clip = null },
@@ -763,5 +760,104 @@ private fun FileIcon(icon: String) {
 private fun Note(text: String) {
     Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+    }
+}
+
+
+/**
+ * Thẻ hành động nổi ở đáy khi đang chọn mục: hàng đầu gồm nút bỏ chọn, "Đã chọn N" và "Chọn tất cả"; hàng dưới bốn nút (icon trên, nhãn dưới).
+ * Có [backdrop]: nền kính mờ; không có thì nền đặc surfaceContainer. Rộng tối đa 480dp (màn ngang không kéo giãn bốn nút).
+ * Nhãn một dòng, tự co về tối thiểu 10sp khi cỡ chữ hệ thống lớn thay vì bị cắt. Đổi tên chỉ dùng được khi chọn đúng một mục.
+ */
+@Composable
+private fun SelectionCard(
+    count: Int,
+    total: Int,
+    canRename: Boolean,
+    backdrop: LayerBackdrop?,
+    onClear: () -> Unit,
+    onSelectAll: () -> Unit,
+    onRename: () -> Unit,
+    onCopy: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val base = MiuixTheme.colorScheme.surfaceContainer
+    Column(
+        modifier
+            .widthIn(max = 480.dp)
+            .fillMaxWidth()
+            .height(SelectionCardHeight)
+            .cardBlur(backdrop, shape, base)
+            .then(if (backdrop == null) Modifier.background(base, shape) else Modifier)
+            .clip(shape),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onClear)
+            Text(
+                text = stringResource(R.string.files_selected, count),
+                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (count < total) {
+                Text(
+                    text = stringResource(R.string.files_select_all),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onSelectAll)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    color = MiuixTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp)) {
+            SelectionAction(AppIcons.BarEdit, stringResource(R.string.files_rename), canRename, false, onRename, Modifier.weight(1f))
+            SelectionAction(AppIcons.BarCopy, stringResource(R.string.files_copy), true, false, onCopy, Modifier.weight(1f))
+            SelectionAction(AppIcons.BarMove, stringResource(R.string.files_move), true, false, onMove, Modifier.weight(1f))
+            SelectionAction(AppIcons.BarDelete, stringResource(R.string.action_delete), true, true, onDelete, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SelectionAction(icon: String, label: String, enabled: Boolean, danger: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val color = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface
+    Column(
+        modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(16.dp))
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(color),
+        )
+        Spacer(Modifier.height(4.dp))
+        // Nhãn một dòng; thu nhỏ dần tới 10sp nếu quá rộng thay vì bị cắt.
+        var size by remember(label) { mutableStateOf(12f) }
+        Text(
+            text = label,
+            fontSize = size.sp,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && size > 10f) size -= 0.5f },
+        )
     }
 }

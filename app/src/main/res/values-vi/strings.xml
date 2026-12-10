@@ -321,6 +321,8 @@
     <string name="files_rename">Đổi tên</string>
     <string name="files_copy">Sao chép</string>
     <string name="files_move">Di chuyển</string>
+    <string name="files_selected">Đã chọn %1$d mục</string>
+    <string name="files_select_all">Chọn tất cả</string>
     <string name="files_paste_here">Dán vào đây</string>
     <string name="files_pending_copy">Chờ dán: %1$d mục (sao chép)</string>
     <string name="files_pending_move">Chờ dán: %1$d mục (di chuyển)</string>
