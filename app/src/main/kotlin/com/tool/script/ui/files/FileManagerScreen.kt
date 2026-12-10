@@ -84,6 +84,9 @@ import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurDialog
 import com.tool.script.ui.main.BlurRequests
 import com.tool.script.ui.main.DialogBlurScrim
+import com.tool.script.ui.main.FabBottomGap
+import com.tool.script.ui.main.FabSideMargin
+import com.tool.script.ui.main.rememberPageMenuState
 import com.tool.script.ui.main.GlassBarBandOverhang
 import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.LocalBlurRequests
@@ -234,7 +237,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var clip by remember { mutableStateOf<FileClip?>(null) }
 
-    var showOptions by remember { mutableStateOf(false) }
+    val menuState = rememberPageMenuState()
+    val fabState = rememberPageMenuState()
     var nameDialog by remember { mutableStateOf<NameDialog?>(null) }
     var lastNameDialog by remember { mutableStateOf<NameDialog?>(null) }
     nameDialog?.let { lastNameDialog = it }
@@ -244,8 +248,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoItems by remember { mutableStateOf<List<FileItem>?>(null) }
     var lastInfo by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     infoItems?.let { lastInfo = it }
-    var infoStat by remember { mutableStateOf<FileStat?>(null) }
-    var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
+    var infoStat by remember { mutableStateOf<FileOps.FileStat?>(null) }
+    var infoDetail by remember { mutableStateOf<FileOps.FileDetail?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     task?.let { lastTask = it }
@@ -327,7 +331,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
     }
 
-    val anyDialog = showOptions || nameDialog != null || pendingDelete != null || infoItems != null || task != null
+    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null
     BackHandler(enabled = !anyDialog) {
         val parent = dir.parentFile
         when {
@@ -338,6 +342,37 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
     }
 
+    // Menu ba chấm: sắp xếp (chọn lại mục đang dùng thì đảo chiều) và hiện tệp ẩn.
+    val arrow = if (ascending) "↑" else "↓"
+    val menuRows = listOf(
+        FileSort.Name to R.string.files_sort_name,
+        FileSort.Date to R.string.files_sort_date,
+        FileSort.Size to R.string.files_sort_size,
+    ).map { (key, label) ->
+        MenuRow(
+            text = stringResource(label) + if (sort == key) " $arrow" else "",
+            selected = sort == key,
+            onClick = {
+                if (sort == key) ascending = !ascending else {
+                    sort = key
+                    ascending = true
+                }
+                prefs.edit().putString(KEY_SORT, sort.key).putBoolean(KEY_ASC, ascending).apply()
+            },
+        )
+    } + MenuRow(
+        text = stringResource(R.string.files_show_hidden),
+        selected = showHidden,
+        onClick = {
+            showHidden = !showHidden
+            prefs.edit().putBoolean(KEY_HIDDEN, showHidden).apply()
+        },
+    )
+    // Nút nổi: tạo thư mục / tạo tệp.
+    val fabRows = listOf(
+        MenuRow(stringResource(R.string.files_new_folder)) { nameDialog = NameDialog(NameKind.Folder, "", null) },
+        MenuRow(stringResource(R.string.files_new_file)) { nameDialog = NameDialog(NameKind.File, "", null) },
+    )
     val fullBackdrop = rememberBarBackdrop(blurEnabled)
     val listBackdrop = rememberBarBackdrop(blurEnabled)
     val blurRequests = remember { BlurRequests() }
@@ -459,10 +494,23 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 if (selecting) {
                                     TopBarIcon(icon = AppIcons.BarCheck, description = stringResource(R.string.select_all), onClick = toggleAll)
                                 } else {
-                                    TopBarIcon(icon = AppIcons.BarMore, description = stringResource(R.string.files_options), onClick = { showOptions = true })
+                                    FileMenuButton(menuRows, menuState, stringResource(R.string.files_options))
                                 }
                             },
                         )
+
+                        // Menu kính của nút ba chấm và của nút nổi: cùng Box với hai nút, ngoài vùng ghi listBackdrop.
+                        FileGlassMenuHost(menuRows, menuState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                        if (!selecting && clip == null) {
+                            FileFab(
+                                rows = fabRows,
+                                state = fabState,
+                                backdrop = listBackdrop,
+                                description = stringResource(R.string.files_new),
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(end = FabSideMargin, bottom = navBottom + bottomGap + FabBottomGap),
+                            )
+                            FileGlassMenuHost(fabRows, fabState, listBackdrop, AppIcons.FabAdd, 24.dp)
+                        }
 
                         if (bottomVisible) {
                             BottomFadeBand(height = bandHeight + ScreenMargin, modifier = Modifier.align(Alignment.BottomCenter), color = MiuixTheme.colorScheme.surface)
@@ -529,57 +577,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             }
 
         // Các hộp thoại nằm TRONG Scaffold gốc: BlurDialog vẽ ở lớp popup của Scaffold, đặt ngoài thì chỉ thấy nền mờ mà không thấy hộp thoại.
-        // Tùy chọn: sắp xếp, hiện tệp ẩn, tạo mới.
-        BlurDialog(
-            show = showOptions,
-            onDismissRequest = { showOptions = false },
-            title = stringResource(R.string.files_options),
-            centered = true,
-            fullScreen = true,
-        ) {
-            Column {
-                val arrow = if (ascending) "↑" else "↓"
-                listOf(
-                    FileSort.Name to R.string.files_sort_name,
-                    FileSort.Date to R.string.files_sort_date,
-                    FileSort.Size to R.string.files_sort_size,
-                ).forEachIndexed { index, (key, label) ->
-                    if (index > 0) SettingsRowDivider()
-                    OptionRow(
-                        label = stringResource(label),
-                        trailing = if (sort == key) arrow else null,
-                        onClick = {
-                            // Chọn lại mục đang dùng thì đảo chiều; chọn mục khác thì sắp xếp tăng dần theo mục đó.
-                            if (sort == key) ascending = !ascending else {
-                                sort = key
-                                ascending = true
-                            }
-                            prefs.edit().putString(KEY_SORT, sort.key).putBoolean(KEY_ASC, ascending).apply()
-                        },
-                    )
-                }
-                SettingsRowDivider()
-                OptionRow(
-                    label = stringResource(R.string.files_show_hidden),
-                    checked = showHidden,
-                    onClick = {
-                        showHidden = !showHidden
-                        prefs.edit().putBoolean(KEY_HIDDEN, showHidden).apply()
-                    },
-                )
-                SettingsRowDivider()
-                OptionRow(label = stringResource(R.string.files_new_folder), onClick = {
-                    showOptions = false
-                    nameDialog = NameDialog(NameKind.Folder, "", null)
-                })
-                SettingsRowDivider()
-                OptionRow(label = stringResource(R.string.files_new_file), onClick = {
-                    showOptions = false
-                    nameDialog = NameDialog(NameKind.File, "", null)
-                })
-            }
-        }
-
         // Tạo thư mục / tạo tệp / đổi tên.
         BlurDialog(
             show = nameDialog != null,
@@ -744,26 +741,6 @@ private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (Stri
     }
 }
 
-/** Một dòng trong hộp thoại Tùy chọn: nhãn bên trái; bên phải là chữ ([trailing], ví dụ mũi tên chiều sắp xếp) hoặc ô tích ([checked] khác null). */
-@Composable
-private fun OptionRow(label: String, onClick: () -> Unit, trailing: String? = null, checked: Boolean? = null) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        if (trailing != null) {
-            Text(text = trailing, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.primary)
-        }
-        if (checked != null) {
-            Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, colors = appCheckboxColors(), onClick = onClick)
-        }
-    }
-}
-
 /** Đường dẫn thư mục đang mở dạng breadcrumb: bấm một đoạn để về thư mục đó. Một dòng, cuộn ngang, tự cuộn tới cuối. */
 @Composable
 private fun Breadcrumbs(dir: File, haptic: () -> Unit, onGo: (File) -> Unit) {
@@ -892,8 +869,8 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
 private fun InfoContent(
     items: List<FileItem>,
     parentDir: File,
-    stat: FileStat?,
-    detail: FileDetail?,
+    stat: FileOps.FileStat?,
+    detail: FileOps.FileDetail?,
     dateFormat: DateFormat,
     onCopyPath: () -> Unit,
     onClose: () -> Unit,

@@ -323,6 +323,7 @@
     <string name="files_show_hidden">Show hidden files</string>
     <string name="files_new_folder">New folder</string>
     <string name="files_new_file">New file</string>
+    <string name="files_new">Create new</string>
     <string name="files_rename">Rename</string>
     <string name="files_copy">Copy</string>
     <string name="files_move">Move</string>

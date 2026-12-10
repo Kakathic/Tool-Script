@@ -318,6 +318,7 @@
     <string name="files_show_hidden">Hiện tệp ẩn</string>
     <string name="files_new_folder">Tạo thư mục</string>
     <string name="files_new_file">Tạo tệp</string>
+    <string name="files_new">Tạo mới</string>
     <string name="files_rename">Đổi tên</string>
     <string name="files_copy">Sao chép</string>
     <string name="files_move">Di chuyển</string>
