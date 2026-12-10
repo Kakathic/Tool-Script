@@ -687,21 +687,13 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             )
         }
 
-        // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
         // Chạm một tệp: danh sách hành động. Thêm tính năng mới = thêm một FileAction vào danh sách bên dưới.
         val fileActions = lastFileMenu?.let { item ->
-            val title = stringResource(R.string.files_open_quick)
-            val editTitle = stringResource(R.string.files_edit)
-            val shareTitle = stringResource(R.string.files_share)
-            val noApp = stringResource(R.string.files_no_app)
-            val tryStart = { ok: Boolean -> if (!ok) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }
-            listOf(
-                FileAction(AppIcons.BarExternal, title) { tryStart(FileIntents.open(context, item.file, title)) },
-                FileAction(AppIcons.BarEdit, editTitle) { tryStart(FileIntents.edit(context, item.file, editTitle)) },
-                FileAction(AppIcons.BarInfo, stringResource(R.string.files_info)) { infoItems = listOf(item) },
-                FileAction(AppIcons.BarShare, shareTitle) { tryStart(FileIntents.share(context, item.file, shareTitle)) },
-                FileAction(AppIcons.BarEdit, stringResource(R.string.files_rename)) { nameDialog = NameDialog(NameKind.Rename, item.name, item.file) },
-                FileAction(AppIcons.BarCheck, stringResource(R.string.files_select_multi)) { toggle(item.path) },
+            fileActionsFor(
+                item = item,
+                onInfo = { infoItems = listOf(item) },
+                onRename = { nameDialog = NameDialog(NameKind.Rename, item.name, item.file) },
+                onSelectMulti = { toggle(item.path) },
             )
         }.orEmpty()
         BlurDialog(
@@ -721,7 +713,16 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             }
         }
 
-        // Mục "Khác" của thẻ hành động: Đổi tên (chỉ khi chọn đúng một mục) và Thông tin.
+        // Mục "Khác" của thẻ hành động: chọn đúng một mục thì đủ hành động như khi chạm tệp (thư mục chỉ có Thông tin / Đổi tên); chọn nhiều thì Đổi tên (mờ) và Thông tin.
+        val moreSingle = selectedItems.singleOrNull()
+        val moreActions = moreSingle?.let { item ->
+            fileActionsFor(
+                item = item,
+                onInfo = { infoItems = listOf(item) },
+                onRename = { nameDialog = NameDialog(NameKind.Rename, item.name, item.file) },
+                onSelectMulti = null,
+            )
+        }.orEmpty()
         BlurDialog(
             show = moreOpen,
             onDismissRequest = { moreOpen = false },
@@ -729,18 +730,25 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             centered = true,
             fullScreen = true,
         ) {
-            Column(Modifier.fillMaxWidth()) {
-                MoreRow(AppIcons.BarEdit, stringResource(R.string.files_rename), selected.size == 1) {
-                    moreOpen = false
-                    selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) }
-                }
-                MoreRow(AppIcons.BarInfo, stringResource(R.string.files_info), true) {
-                    moreOpen = false
-                    infoItems = selectedItems
+            Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.5f).dp).verticalScroll(rememberScrollState())) {
+                if (moreSingle != null) {
+                    moreActions.forEach { action ->
+                        MoreRow(action.icon, action.label, true) {
+                            moreOpen = false
+                            action.onClick()
+                        }
+                    }
+                } else {
+                    MoreRow(AppIcons.BarEdit, stringResource(R.string.files_rename), false) {}
+                    MoreRow(AppIcons.BarInfo, stringResource(R.string.files_info), true) {
+                        moreOpen = false
+                        infoItems = selectedItems
+                    }
                 }
             }
         }
 
+        // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
         BlurDialog(
             show = task != null,
             onDismissRequest = null,
@@ -901,8 +909,35 @@ private fun SelectionCard(
     }
 }
 
-/** Một hành động trong hộp thoại chạm tệp. */
+/** Một hành động trong hộp thoại chạm tệp / hộp thoại "Khác". */
 private class FileAction(val icon: String, val label: String, val onClick: () -> Unit)
+
+/**
+ * Danh sách hành động cho một mục, dùng chung cho hộp thoại chạm tệp và hộp thoại "Khác" (chọn đúng một mục). Thêm tính năng mới = thêm một FileAction ở đây.
+ * Mở nhanh / Chỉnh sửa / Chia sẻ chỉ có với tệp (thư mục thì không); [onSelectMulti] null thì bỏ dòng "Chọn nhiều" (mục đã được chọn sẵn).
+ */
+@Composable
+private fun fileActionsFor(item: FileItem, onInfo: () -> Unit, onRename: () -> Unit, onSelectMulti: (() -> Unit)?): List<FileAction> {
+    val context = LocalContext.current
+    val openTitle = stringResource(R.string.files_open_quick)
+    val editTitle = stringResource(R.string.files_edit)
+    val shareTitle = stringResource(R.string.files_share)
+    val infoTitle = stringResource(R.string.files_info)
+    val renameTitle = stringResource(R.string.files_rename)
+    val multiTitle = stringResource(R.string.files_select_multi)
+    val noApp = stringResource(R.string.files_no_app)
+    val tryStart = { ok: Boolean -> if (!ok) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }
+    return buildList {
+        if (!item.isDir) {
+            add(FileAction(AppIcons.BarExternal, openTitle) { tryStart(FileIntents.open(context, item.file, openTitle)) })
+            add(FileAction(AppIcons.BarEdit, editTitle) { tryStart(FileIntents.edit(context, item.file, editTitle)) })
+        }
+        add(FileAction(AppIcons.BarInfo, infoTitle, onInfo))
+        if (!item.isDir) add(FileAction(AppIcons.BarShare, shareTitle) { tryStart(FileIntents.share(context, item.file, shareTitle)) })
+        add(FileAction(AppIcons.BarEdit, renameTitle, onRename))
+        if (onSelectMulti != null) add(FileAction(AppIcons.BarCheck, multiTitle, onSelectMulti))
+    }
+}
 
 /** Một dòng trong hộp thoại "Khác": icon + nhãn, hiệu ứng nhấn đầy chiều ngang; mờ và không bấm được khi [enabled] = false. */
 @Composable
