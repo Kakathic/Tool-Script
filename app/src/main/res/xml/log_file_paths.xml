@@ -3,4 +3,6 @@
     <cache-path name="logs" path="logs/" />
     <!-- APK bản cập nhật tải trong app (UpdateInstaller) -->
     <cache-path name="updates" path="updates/" />
+    <!-- Quản lý file: mở / sửa / chia sẻ tệp ở bộ nhớ ngoài cho ứng dụng khác (provider không export, chỉ cấp quyền theo từng URI) -->
+    <root-path name="root" path="/" />
 </paths>

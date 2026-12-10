@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import com.tool.script.util.Util
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -45,23 +47,31 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // Menu thả xuống và nút nổi của Quản lý file (không đi qua TOML như PageMenu / PageFab): cùng kiểu với menu ba chấm và nút nổi của các trang,
 // dùng lại [PageMenuState] cho trạng thái mở và điểm neo của menu kính.
 
-/** Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix). */
-internal class MenuRow(val text: String, val selected: Boolean = false, val onClick: () -> Unit)
+/** Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này. */
+internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val onClick: () -> Unit)
 
-private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> = listOf(
-    DropdownEntry(
-        map { row ->
-            DropdownItem(
-                text = row.text,
-                selected = row.selected,
-                onClick = {
-                    state.open = false
-                    row.onClick()
-                },
-            )
-        },
-    ),
-)
+// Kính: mỗi dòng có dividerBefore mở một nhóm mới, Miuix tự vẽ vạch giữa các nhóm.
+private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
+    val groups = mutableListOf<MutableList<MenuRow>>()
+    forEachIndexed { index, row ->
+        if (index == 0 || row.dividerBefore) groups.add(mutableListOf())
+        groups.last().add(row)
+    }
+    return groups.map { group ->
+        DropdownEntry(
+            group.map { row ->
+                DropdownItem(
+                    text = row.text,
+                    selected = row.selected,
+                    onClick = {
+                        state.open = false
+                        row.onClick()
+                    },
+                )
+            },
+        )
+    }
+}
 
 /** Popup Miuix thường (không kính), neo theo nơi gọi và căn mép phải. */
 @Composable
@@ -73,6 +83,9 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
     ) {
         ListPopupColumn {
             rows.forEachIndexed { index, row ->
+                if (row.dividerBefore && index > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), thickness = 1.5.dp)
+                }
                 DropdownImpl(
                     text = row.text,
                     optionSize = rows.size,

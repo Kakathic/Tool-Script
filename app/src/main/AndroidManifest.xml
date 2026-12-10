@@ -72,7 +72,7 @@
             android:theme="@style/Theme.ToolScript"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Chia sẻ tệp log đầy đủ (cache/logs) cho ứng dụng khác -->
+        <!-- Chia sẻ tệp log đầy đủ (cache/logs) và tệp từ Quản lý file cho ứng dụng khác -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

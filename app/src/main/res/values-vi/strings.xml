@@ -325,6 +325,12 @@
     <string name="files_selected">Đã chọn %1$d mục</string>
     <string name="files_select_all">Chọn tất cả</string>
     <string name="files_info">Thông tin</string>
+    <string name="files_more">Khác</string>
+    <string name="files_open_quick">Mở nhanh</string>
+    <string name="files_edit">Chỉnh sửa</string>
+    <string name="files_share">Chia sẻ</string>
+    <string name="files_select_multi">Chọn nhiều</string>
+    <string name="files_no_app">Không có ứng dụng nào xử lý được tệp này</string>
     <string name="files_info_many">%1$d mục đã chọn</string>
     <string name="files_info_path">Đường dẫn</string>
     <string name="files_info_location">Vị trí</string>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -140,7 +142,7 @@ private val ControlHeight = 50.dp
 
 /** Chiều cao thẻ hành động khi đang chọn: một hàng bốn nút icon + nhãn (số mục đã chọn và bỏ chọn nằm ở thanh trên). */
 private val SelectionCardHeight = 72.dp
-private val RowMargin = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+private val RowMargin = PaddingValues(start = ScreenMargin + 12.dp, top = 12.dp, end = ScreenMargin + 12.dp, bottom = 12.dp)
 
 /** Tệp tùy chọn của trình (sắp xếp, hiện tệp ẩn). */
 private const val PREFS = "file_manager_prefs"
@@ -248,6 +250,10 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoItems by remember { mutableStateOf<List<FileItem>?>(null) }
     var lastInfo by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     infoItems?.let { lastInfo = it }
+    var moreOpen by remember { mutableStateOf(false) }
+    var fileMenu by remember { mutableStateOf<FileItem?>(null) }
+    var lastFileMenu by remember { mutableStateOf<FileItem?>(null) }
+    fileMenu?.let { lastFileMenu = it }
     var infoStat by remember { mutableStateOf<FileStat?>(null) }
     var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
@@ -363,6 +369,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     } + MenuRow(
         text = stringResource(R.string.files_show_hidden),
         selected = showHidden,
+        dividerBefore = true,
         onClick = {
             showHidden = !showHidden
             prefs.edit().putBoolean(KEY_HIDDEN, showHidden).apply()
@@ -406,27 +413,30 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 modifier = Modifier.fillMaxSize().listScrollbar(listState, listBottom),
                                 state = listState,
                                 contentPadding = PaddingValues(
-                                    start = ScreenMargin,
-                                    end = ScreenMargin,
                                     top = topInset + TopAppBarDefaults.CollapsedHeight,
                                     bottom = listBottom,
                                 ),
                             ) {
-                                item(key = "crumbs") { Breadcrumbs(dir, haptic = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }, onGo = go) }
+                                item(key = "crumbs") {
+                                    Box(Modifier.padding(horizontal = ScreenMargin)) {
+                                        Breadcrumbs(dir, haptic = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }, onGo = go)
+                                    }
+                                }
                                 val parent = dir.parentFile
                                 if (parent != null) {
                                     item(key = "up") {
                                       Column {
                                         BasicComponent(
                                             insideMargin = RowMargin,
-                                            modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                 go(parent)
                                             },
                                             title = "..",
                                             startAction = { FileIcon(AppIcons.BarFolder) },
                                         )
-                                        HorizontalDivider()
+                                        HorizontalDivider(Modifier.padding(horizontal = ScreenMargin))
                                       }
                                     }
                                 }
@@ -436,12 +446,21 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                     entries.isEmpty() -> item(key = "note") { Note(stringResource(R.string.path_empty)) }
                                     else -> items(entries, key = { it.path }) { entry ->
                                         val checked = entry.path in selected
+                                        // Hiệu ứng nhấn của Miuix chạy theo nguồn tương tác này; detectTapGestures không tự phát Press nên phát tay trong onPress.
+                                        val pressSource = remember { MutableInteractionSource() }
                                         BasicComponent(
                                             insideMargin = RowMargin,
+                                            interactionSource = pressSource,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .pointerInput(entry.path, selecting) {
                                                     detectTapGestures(
+                                                        onPress = { offset ->
+                                                            val press = PressInteraction.Press(offset)
+                                                            pressSource.emit(press)
+                                                            val released = tryAwaitRelease()
+                                                            pressSource.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                                                        },
                                                         onLongPress = {
                                                             if (!selecting) toggle(entry.path)
                                                         },
@@ -451,6 +470,10 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                                                 entry.isDir -> {
                                                                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                                     go(entry.file)
+                                                                }
+                                                                else -> {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                                    fileMenu = entry
                                                                 }
                                                             }
                                                         },
@@ -529,10 +552,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 }
                                 if (selecting) {
                                     SelectionCard(
-                                        canRename = selected.size == 1,
                                         // Dùng listBackdrop (chỉ ghi danh sách), KHÔNG dùng fullBackdrop: thẻ nằm trong lớp fullBackdrop nên tự làm mờ chính nó sẽ crash.
                                         backdrop = listBackdrop,
-                                        onRename = { selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) } },
                                         onCopy = {
                                             clip = FileClip(selectedItems.map { it.file }, move = false)
                                             selected = emptySet()
@@ -542,7 +563,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             selected = emptySet()
                                         },
                                         onDelete = { pendingDelete = selectedItems },
-                                        onInfo = { infoItems = selectedItems },
+                                        onMore = { moreOpen = true },
                                         modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin / 2, bottom = bottomGap).align(Alignment.CenterHorizontally),
                                     )
                                 } else if (clip != null) {
@@ -667,6 +688,59 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
 
         // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
+        // Chạm một tệp: danh sách hành động. Thêm tính năng mới = thêm một FileAction vào danh sách bên dưới.
+        val fileActions = lastFileMenu?.let { item ->
+            val title = stringResource(R.string.files_open_quick)
+            val editTitle = stringResource(R.string.files_edit)
+            val shareTitle = stringResource(R.string.files_share)
+            val noApp = stringResource(R.string.files_no_app)
+            val tryStart = { ok: Boolean -> if (!ok) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }
+            listOf(
+                FileAction(AppIcons.BarExternal, title) { tryStart(FileIntents.open(context, item.file, title)) },
+                FileAction(AppIcons.BarEdit, editTitle) { tryStart(FileIntents.edit(context, item.file, editTitle)) },
+                FileAction(AppIcons.BarInfo, stringResource(R.string.files_info)) { infoItems = listOf(item) },
+                FileAction(AppIcons.BarShare, shareTitle) { tryStart(FileIntents.share(context, item.file, shareTitle)) },
+                FileAction(AppIcons.BarEdit, stringResource(R.string.files_rename)) { nameDialog = NameDialog(NameKind.Rename, item.name, item.file) },
+                FileAction(AppIcons.BarCheck, stringResource(R.string.files_select_multi)) { toggle(item.path) },
+            )
+        }.orEmpty()
+        BlurDialog(
+            show = fileMenu != null,
+            onDismissRequest = { fileMenu = null },
+            title = lastFileMenu?.name,
+            centered = true,
+            fullScreen = true,
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.5f).dp).verticalScroll(rememberScrollState())) {
+                fileActions.forEach { action ->
+                    MoreRow(action.icon, action.label, true) {
+                        fileMenu = null
+                        action.onClick()
+                    }
+                }
+            }
+        }
+
+        // Mục "Khác" của thẻ hành động: Đổi tên (chỉ khi chọn đúng một mục) và Thông tin.
+        BlurDialog(
+            show = moreOpen,
+            onDismissRequest = { moreOpen = false },
+            title = stringResource(R.string.files_more),
+            centered = true,
+            fullScreen = true,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                MoreRow(AppIcons.BarEdit, stringResource(R.string.files_rename), selected.size == 1) {
+                    moreOpen = false
+                    selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) }
+                }
+                MoreRow(AppIcons.BarInfo, stringResource(R.string.files_info), true) {
+                    moreOpen = false
+                    infoItems = selectedItems
+                }
+            }
+        }
+
         BlurDialog(
             show = task != null,
             onDismissRequest = null,
@@ -794,19 +868,17 @@ private fun Note(text: String) {
 
 
 /**
- * Thẻ hành động nổi ở đáy khi đang chọn mục: một hàng bốn nút (icon trên, nhãn dưới); số mục đã chọn và bỏ chọn nằm ở thanh trên.
+ * Thẻ hành động nổi ở đáy khi đang chọn mục: một hàng bốn nút Sao chép / Di chuyển / Xóa / Khác (icon trên, nhãn dưới); số mục đã chọn và bỏ chọn nằm ở thanh trên.
  * Có [backdrop]: nền kính mờ; không có thì nền đặc surfaceContainer. Rộng tối đa 480dp (màn ngang không kéo giãn bốn nút).
- * Nhãn một dòng, tự co về tối thiểu 10sp khi cỡ chữ hệ thống lớn thay vì bị cắt. Đổi tên chỉ dùng được khi chọn đúng một mục.
+ * Nhãn một dòng, tự co về tối thiểu 10sp khi cỡ chữ hệ thống lớn thay vì bị cắt.
  */
 @Composable
 private fun SelectionCard(
-    canRename: Boolean,
     backdrop: LayerBackdrop?,
-    onRename: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
-    onInfo: () -> Unit,
+    onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(24.dp)
@@ -821,12 +893,38 @@ private fun SelectionCard(
             .clip(shape),
     ) {
         Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp)) {
-            SelectionAction(AppIcons.BarEdit, stringResource(R.string.files_rename), canRename, false, onRename, Modifier.weight(1f))
             SelectionAction(AppIcons.BarCopy, stringResource(R.string.files_copy), true, false, onCopy, Modifier.weight(1f))
             SelectionAction(AppIcons.BarMove, stringResource(R.string.files_move), true, false, onMove, Modifier.weight(1f))
-            SelectionAction(AppIcons.BarInfo, stringResource(R.string.files_info), true, false, onInfo, Modifier.weight(1f))
             SelectionAction(AppIcons.BarDelete, stringResource(R.string.action_delete), true, true, onDelete, Modifier.weight(1f))
+            SelectionAction(AppIcons.BarMore, stringResource(R.string.files_more), true, false, onMore, Modifier.weight(1f))
         }
+    }
+}
+
+/** Một hành động trong hộp thoại chạm tệp. */
+private class FileAction(val icon: String, val label: String, val onClick: () -> Unit)
+
+/** Một dòng trong hộp thoại "Khác": icon + nhãn, hiệu ứng nhấn đầy chiều ngang; mờ và không bấm được khi [enabled] = false. */
+@Composable
+private fun MoreRow(icon: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+        )
+        Spacer(Modifier.width(16.dp))
+        Text(text = label, color = MiuixTheme.colorScheme.onSurface, style = MiuixTheme.textStyles.body1)
     }
 }
 

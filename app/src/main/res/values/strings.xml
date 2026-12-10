@@ -330,6 +330,12 @@
     <string name="files_selected">Selected: %1$d</string>
     <string name="files_select_all">Select all</string>
     <string name="files_info">Info</string>
+    <string name="files_more">More</string>
+    <string name="files_open_quick">Quick open</string>
+    <string name="files_edit">Edit</string>
+    <string name="files_share">Share</string>
+    <string name="files_select_multi">Select multiple</string>
+    <string name="files_no_app">No app can handle this file</string>
     <string name="files_info_many">%1$d items selected</string>
     <string name="files_info_path">Path</string>
     <string name="files_info_location">Location</string>
