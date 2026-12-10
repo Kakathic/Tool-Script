@@ -500,8 +500,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                 }
                 if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
             }
-        }
 
+        // Các hộp thoại nằm TRONG Scaffold gốc: BlurDialog vẽ ở lớp popup của Scaffold, đặt ngoài thì chỉ thấy nền mờ mà không thấy hộp thoại.
         // Tùy chọn: sắp xếp, hiện tệp ẩn, tạo mới.
         BlurDialog(
             show = showOptions,
@@ -639,6 +639,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
         }
     }
 }

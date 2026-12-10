@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
@@ -511,6 +512,8 @@ internal fun SelectFullScreen(
                                         // Bấm cả dòng nhưng không có hiệu ứng nhấn (indication = null, không dùng onClick của BasicComponent).
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                                             .clickable(
                                                 interactionSource = remember { MutableInteractionSource() },
                                                 indication = null,
@@ -519,12 +522,7 @@ internal fun SelectFullScreen(
                                         // applist: icon app bên trái, package name làm dòng phụ.
                                         summary = if (option.app) option.value else null,
                                         startAction = if (option.app) ({ AppIcon(option.value) }) else null,
-                                        // Chọn một: dòng đã chọn đổi chữ sang màu chủ đạo; chọn nhiều giữ nguyên màu chữ.
-                                        titleColor = if (!multi && checked) {
-                                            BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
-                                        } else {
-                                            BasicComponentDefaults.titleColor()
-                                        },
+                                        // Dòng đã chọn (chọn một hoặc nhiều): tô sáng cả khung dòng bằng màu chủ đạo nhạt, không đổi màu chữ.
                                         endActions = {
                                             if (multi) {
                                                 Checkbox(
