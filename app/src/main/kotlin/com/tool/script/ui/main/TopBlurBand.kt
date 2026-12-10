@@ -37,16 +37,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Chiều cao đoạn "end" của dải blur thanh trên: phần mờ giảm dần nằm DƯỚI đáy thanh.
  * 0.dp = blur dừng đúng đáy thanh (mép cắt cứng); tăng số này thì dải mờ dần dài hơn, thẻ cuộn qua bị mờ sâu hơn xuống dưới.
  */
-val TopBlurEnd = 14.dp
+val TopBlurEnd = 24.dp
 
 /** Bán kính blur tối đa của dải (cùng cỡ blur thanh cũ). */
 private const val TopBlurRadius = 25f
 
-/** Độ đục lớp màu nền (surface) phủ lên phần mờ đều ở giao diện kính. */
-const val TopBlurGlassTint = 0.5f
+/** Độ đục lớp màu nền (surface) ở ĐỈNH dải, giao diện kính; giảm dần về 0 ở đáy dải (càng gần đỉnh càng đặc). */
+const val TopBlurGlassTint = 0.9f
 
-/** Độ đục lớp màu nền phủ lên phần mờ đều ở giao diện thường (khớp thanh cũ). */
-const val TopBlurNormalTint = 0.8f
+/** Như [TopBlurGlassTint] cho giao diện thường. */
+const val TopBlurNormalTint = 0.95f
 
 /**
  * Khung thanh trên có dải blur: dải nằm SAU [content] và kéo dài thêm [end] dưới đáy khung nhưng không làm đổi chiều cao khung
@@ -91,16 +91,15 @@ fun TopBlurFrame(
 @Composable
 private fun TopBlurBand(backdrop: LayerBackdrop, shown: Float, barPx: Int, endPx: Int, tint: Float) {
     val surface = MiuixTheme.colorScheme.surface
-    val total = (barPx + endPx).coerceAtLeast(1)
-    // Mờ đủ mạnh tới đáy thanh, giảm về 0 ở đáy dải: đoạn giảm dài đúng [endPx].
-    val full = if (barPx > 0) barPx.toFloat() / total else 0f
-    val gradient = remember(full) { ProgressiveBlur(angle = 90f, startFraction = full, endFraction = 1f, curve = 0.6f) }
+    // Blur và lớp phủ đều đi từ nhẹ ở đáy dải (chỗ bắt đầu mờ) đến đậm / đặc dần về đỉnh; cả dải dài bằng thanh + [endPx].
+    val gradient = remember { ProgressiveBlur(angle = 90f, startFraction = 0f, endFraction = 1f, curve = 0.8f) }
     val colors = BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(surface.copy(alpha = 0.2f))))
-    val scrim = remember(surface, full, tint) {
+    val scrim = remember(surface, tint) {
         Brush.verticalGradient(
             0f to surface.copy(alpha = tint),
-            full to surface.copy(alpha = tint),
-            full + (1f - full) * 0.5f to surface.copy(alpha = tint * 0.4f),
+            0.35f to surface.copy(alpha = tint * 0.85f),
+            0.65f to surface.copy(alpha = tint * 0.45f),
+            0.88f to surface.copy(alpha = tint * 0.12f),
             1f to Color.Transparent,
         )
     }
