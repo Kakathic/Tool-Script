@@ -41,8 +41,11 @@ val DialogGlassBarBandOverhang = GlassBarBandOverhang
 /** Máy có hỗ trợ blur không (Android 13+). Dưới mức này thanh giữ nền đặc như cũ và công tắc "Làm mờ nền" bị ẩn. */
 fun isBlurSupported(): Boolean = isRuntimeShaderSupported()
 
-/** Tăng 1 mỗi lần Activity quay lại từ nền (MainActivity); đổi thì mọi [rememberBarBackdrop] dựng lại lớp đồ họa. */
+/** Tăng khi đổi bố cục (xoay màn hình, đổi cỡ cửa sổ); đổi thì mọi [rememberBarBackdrop] dựng lại lớp đồ họa. */
 val LocalBackdropEpoch = compositionLocalOf { 0 }
+
+/** Tăng (sau 2 frame) mỗi lần app quay lại từ nền; [PageList] dựng lại item theo số này để thẻ không biến mất khi HWUI hủy tài nguyên GPU. */
+val LocalResumeEpoch = compositionLocalOf { 0 }
 
 /**
  * Backdrop ghi lại nội dung để làm mờ; null khi [enabled] = false hoặc máy không hỗ trợ blur.
@@ -54,7 +57,7 @@ val LocalBackdropEpoch = compositionLocalOf { 0 }
 fun rememberBarBackdrop(enabled: Boolean, baseAlpha: Float = 1f): LayerBackdrop? {
     if (!enabled || !isBlurSupported()) return null
     val surface = MiuixTheme.colorScheme.surface
-    // App quay lại từ nền: dựng lớp đồ họa mới để ghi lại nội dung, tránh thẻ không được vẽ khi lớp cũ mất nội dung (xem [LocalBackdropEpoch]).
+    // Đổi bố cục: dựng lớp đồ họa mới để ghi lại nội dung theo kích thước mới (xem [LocalBackdropEpoch]).
     val epoch = LocalBackdropEpoch.current
     val layer = key(epoch) { rememberGraphicsLayer() }
     return rememberLayerBackdrop(graphicsLayer = layer) {

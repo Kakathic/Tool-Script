@@ -1,11 +1,13 @@
 package com.tool.script
 
 import android.content.res.Configuration
+import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.tool.script.crash.PreviousExit
 
@@ -29,6 +31,12 @@ abstract class BaseAppActivity : ComponentActivity() {
     private var lastLayoutKey = ""
 
     /**
+     * Tăng sau mỗi lần app quay lại từ nền (đa nhiệm), chờ 2 frame sau khi RESUMED. HWUI có thể hủy tài nguyên GPU (shader mask bo góc của Card)
+     * sau frame resume đầu tiên làm thẻ biến mất; item được dựng lại theo số này (xem LocalResumeEpoch, PageList).
+     */
+    protected var resumeEpoch by mutableIntStateOf(0)
+
+    /**
      * Activity không dựng lại khi xoay màn hình (xem configChanges trong AndroidManifest, để lệnh shell đang chạy không bị hủy), nên mọi thứ
      * Compose nhớ lại vẫn còn nguyên: các lớp backdrop vẫn giữ nội dung ghi ở kích thước cũ (chế độ dọc), làm thanh tab, thanh mờ... lệch khi
      * sang chế độ ngang. Đổi khóa bố cục thì tăng backdropEpoch để dựng lại toàn bộ lớp backdrop theo kích thước mới (xem LocalBackdropEpoch).
@@ -47,9 +55,11 @@ abstract class BaseAppActivity : ComponentActivity() {
         lastLayoutKey = layoutKey(resources.configuration)
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             private var stopped = false
+            private var resumedFromBackground = false
 
             override fun onStop(owner: LifecycleOwner) {
                 stopped = true
+                resumedFromBackground = true
                 // Chỉ khi không còn Activity nào của app hiện (mở app phụ thì Activity chính dừng sau khi app phụ đã hiện).
                 startedCount--
                 if (startedCount <= 0) {
@@ -63,8 +73,18 @@ abstract class BaseAppActivity : ComponentActivity() {
                 PreviousExit.markForeground(this@BaseAppActivity, true)
                 if (stopped) {
                     stopped = false
-                    backdropEpoch++
                     prefsEpoch++
+                }
+            }
+
+            override fun onResume(owner: LifecycleOwner) {
+                if (!resumedFromBackground) return
+                resumedFromBackground = false
+                val choreographer = Choreographer.getInstance()
+                choreographer.postFrameCallback {
+                    choreographer.postFrameCallback {
+                        if (lifecycle.currentState == Lifecycle.State.RESUMED) resumeEpoch++
+                    }
                 }
             }
         })

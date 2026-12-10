@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Sửa thẻ (Card) đôi khi biến mất, chỉ còn tiêu đề group, khi mở lại app từ đa nhiệm: HWUI hủy tài nguyên GPU (mask bo góc của Card) sau frame resume đầu tiên. Nay sau 2 frame kể từ lúc quay lại từ nền, các item trong trang được dựng lại (`resumeEpoch`, `LocalResumeEpoch`, `PageList`). Gỡ bản dự phòng cũ tăng `backdropEpoch` ở `onStart` (chỉ dựng lại lớp blur, không tác dụng với thẻ); phần dựng lại backdrop khi xoay màn hình vẫn giữ.
 - Quản lý file: mục mới ở đầu menu 3 gạch (màn hình riêng). Duyệt thư mục, sắp xếp, hiện tệp ẩn, chọn nhiều mục (nhấn giữ), đổi tên, xóa, sao chép, di chuyển, tạo thư mục / tệp, xem thông tin (đường dẫn, loại, dung lượng kể cả thư mục, ngày sửa, quyền rwx, chủ sở hữu, sao chép đường dẫn; chọn nhiều mục thì tổng hợp). Chưa xem / mở tệp, chưa vào thư mục cần root.
 - Nhật ký chạy script: lưu 10 log mới nhất và giữ lại sau khi khởi động lại ứng dụng (log khôi phục chỉ còn chữ thuần, mất màu ANSI); log đang chạy lúc app bị tắt thì không được lưu. Menu hiện đủ 10 log.
 - Log shell bắt mã thoát của mọi lệnh trong script (không chỉ lệnh cuối): lệnh nào thoát khác 0 thì log chốt là lỗi và nút cuối hiện "Thoát: 1, 2, 3" (các mã khác 0, theo thứ tự, bỏ trùng). Dựa vào bẫy `ERR` của shell (mksh / bash, theo luật `set -e`); shell không hỗ trợ thì chỉ còn mã cuối.

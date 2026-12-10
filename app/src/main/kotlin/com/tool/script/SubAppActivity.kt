@@ -29,6 +29,7 @@ class SubAppActivity : BaseAppActivity() {
                 activity = this,
                 session = session,
                 backdropEpoch = backdropEpoch,
+                resumeEpoch = resumeEpoch,
                 prefsEpoch = prefsEpoch,
                 openLogId = null,
                 onLogOpened = {},

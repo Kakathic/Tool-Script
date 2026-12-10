@@ -38,6 +38,7 @@ class MainActivity : BaseAppActivity() {
                 activity = this,
                 session = AppSession.MAIN,
                 backdropEpoch = backdropEpoch,
+                resumeEpoch = resumeEpoch,
                 prefsEpoch = prefsEpoch,
                 openLogId = openLogId,
                 onLogOpened = { openLogId = null },

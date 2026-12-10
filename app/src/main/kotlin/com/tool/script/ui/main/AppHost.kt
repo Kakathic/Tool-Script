@@ -42,7 +42,7 @@ import kotlin.concurrent.thread
  * Khung giao diện dùng chung của app chính ([com.tool.script.MainActivity]) và app phụ ([com.tool.script.SubAppActivity]):
  * chủ đề, ngôn ngữ, thanh hệ thống, rồi luồng khởi động tới màn hình chính của [session].
  *
- * @param backdropEpoch xem [LocalBackdropEpoch]; [prefsEpoch] tăng khi app quay lại từ nền, để đọc lại chủ đề / ngôn ngữ đã lưu.
+ * @param backdropEpoch xem [LocalBackdropEpoch]; [resumeEpoch] xem [LocalResumeEpoch]; [prefsEpoch] tăng khi app quay lại từ nền, để đọc lại chủ đề / ngôn ngữ đã lưu.
  * @param onRootBack Back lần hai ở màn hình chính (xem [MainScreen]); [rootBackHint] là toast của lần đầu.
  */
 @Composable
@@ -50,6 +50,7 @@ fun AppHost(
     activity: ComponentActivity,
     session: AppSession,
     backdropEpoch: Int,
+    resumeEpoch: Int,
     prefsEpoch: Int,
     openLogId: Int?,
     onLogOpened: () -> Unit,
@@ -85,7 +86,7 @@ fun AppHost(
     }
     // Miuix (OverlayDialog) cần NavigationEventDispatcher để bắt nút Back. ComponentActivity (activity >= 1.12)
     // chính là NavigationEventDispatcherOwner; cung cấp rõ ràng để không phụ thuộc việc tìm qua view tree.
-    CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch) {
+    CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch, LocalResumeEpoch provides resumeEpoch) {
         ToolScriptTheme(themeMode, hapticEnabled) {
             ProvideCorrectWindowSize {
                 AppRoot(

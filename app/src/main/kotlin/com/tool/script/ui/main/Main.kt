@@ -81,6 +81,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -1266,7 +1267,9 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        items(list) { item -> ItemRenderer(item, env) }
+        // Quay lại từ nền: dựng lại item để Card tạo lại lớp mask bo góc nếu HWUI đã hủy (xem [LocalResumeEpoch]).
+        val resumeEpoch = LocalResumeEpoch.current
+        items(list) { item -> key(resumeEpoch) { ItemRenderer(item, env) } }
     }
 }
 
