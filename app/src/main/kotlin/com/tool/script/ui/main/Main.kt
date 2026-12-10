@@ -1250,6 +1250,8 @@ private fun PageList(
     // Lấy trạng thái cuộn theo file từ MainScreen (lấy một lần cho lần dựng này: trang đang trượt ra không bị nhảy về đầu khi vừa bị quên).
     val scrolls = LocalPageScroll.current
     val listState = if (scrolls != null) remember(file, scrolls) { scrolls.of(file) } else rememberLazyListState()
+    // Quay lại từ nền: dựng lại item để Card tạo lại lớp mask bo góc nếu HWUI đã hủy (xem [LocalResumeEpoch]). Đọc ở đây vì lambda của LazyColumn không phải @Composable.
+    val resumeEpoch = LocalResumeEpoch.current
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
@@ -1267,8 +1269,6 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        // Quay lại từ nền: dựng lại item để Card tạo lại lớp mask bo góc nếu HWUI đã hủy (xem [LocalResumeEpoch]).
-        val resumeEpoch = LocalResumeEpoch.current
         items(list) { item -> key(resumeEpoch) { ItemRenderer(item, env) } }
     }
 }
