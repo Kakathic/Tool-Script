@@ -515,12 +515,7 @@ internal fun FilePicker(
                             BasicComponent(
                                 insideMargin = PICKER_ROW_MARGIN,
                                 // Chạm: mở thư mục / chọn tệp. type = "folder": nhấn giữ một thư mục để chọn hoặc bỏ chọn nó (không mở).
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    // Dòng đã chọn (chọn một hoặc nhiều): tô sáng cả khung dòng bằng màu chủ đạo nhạt.
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                                    .pointerInput(path, selectable, folder) {
+                                modifier = Modifier.fillMaxWidth().pointerInput(path, selectable, folder) {
                                     detectTapGestures(
                                         onLongPress = { if (folder && selectable) toggle(path) },
                                         onTap = {
@@ -535,6 +530,11 @@ internal fun FilePicker(
                                     )
                                 },
                                 title = entry.name,
+                                titleColor = if (!multi && checked) {
+                                    BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
+                                } else {
+                                    BasicComponentDefaults.titleColor()
+                                },
                                 startAction = { PathIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile) },
                                 endActions = {
                                     if (selectable) {
