@@ -1,6 +1,8 @@
 package com.tool.script.ui.files
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import android.os.Environment
 import android.text.format.Formatter
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -106,8 +110,11 @@ import com.tool.script.util.LanguagePrefs
 import com.tool.script.util.Util
 import java.io.File
 import java.text.DateFormat
+import java.text.NumberFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -234,6 +241,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var pendingDelete by remember { mutableStateOf<List<FileItem>?>(null) }
     var lastDelete by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     pendingDelete?.let { lastDelete = it }
+    var infoItems by remember { mutableStateOf<List<FileItem>?>(null) }
+    var lastInfo by remember { mutableStateOf<List<FileItem>>(emptyList()) }
+    infoItems?.let { lastInfo = it }
+    var infoStat by remember { mutableStateOf<FileOps.FileStat?>(null) }
+    var infoDetail by remember { mutableStateOf<FileOps.FileDetail?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     task?.let { lastTask = it }
@@ -248,6 +260,19 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         val present = entries.mapTo(HashSet()) { it.path }
         if (selected.any { it !in present }) selected = selected.filterTo(HashSet()) { it in present }
         loading = false
+    }
+
+    // Hộp thoại Thông tin: đọc quyền và duyệt thư mục (tính dung lượng) ở luồng nền; đóng hộp thoại thì hủy.
+    LaunchedEffect(infoItems) {
+        infoStat = null
+        infoDetail = null
+        val items = infoItems ?: return@LaunchedEffect
+        val (detail, stat) = withContext(Dispatchers.IO) {
+            val d = if (items.size == 1) FileOps.detail(items[0].file) else null
+            d to FileOps.scan(items.map { it.file }) { !isActive }
+        }
+        infoDetail = detail
+        infoStat = stat
     }
 
     val listState = rememberLazyListState()
@@ -302,7 +327,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
     }
 
-    val anyDialog = showOptions || nameDialog != null || pendingDelete != null || task != null
+    val anyDialog = showOptions || nameDialog != null || pendingDelete != null || infoItems != null || task != null
     BackHandler(enabled = !anyDialog) {
         val parent = dir.parentFile
         when {
@@ -469,6 +494,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             selected = emptySet()
                                         },
                                         onDelete = { pendingDelete = selectedItems },
+                                        onInfo = { infoItems = selectedItems },
                                         modifier = Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = ScreenMargin / 2, bottom = bottomGap).align(Alignment.CenterHorizontally),
                                     )
                                 } else if (clip != null) {
@@ -617,6 +643,30 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                     primary = true,
                 )
             }
+        }
+
+        // Thông tin: một mục thì đầy đủ (đường dẫn, loại, dung lượng, ngày sửa, quyền, chủ sở hữu); nhiều mục thì tổng hợp.
+        BlurDialog(
+            show = infoItems != null,
+            onDismissRequest = { infoItems = null },
+            title = if (lastInfo.size == 1) lastInfo.first().name else stringResource(R.string.files_info_many, lastInfo.size),
+            centered = true,
+            fullScreen = true,
+        ) {
+            InfoContent(
+                items = lastInfo,
+                parentDir = dir,
+                stat = infoStat,
+                detail = infoDetail,
+                dateFormat = dateFormat,
+                onCopyPath = {
+                    val text = lastInfo.joinToString("\n") { it.path }
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("path", text))
+                    Toast.makeText(context, R.string.files_path_copied, Toast.LENGTH_SHORT).show()
+                },
+                onClose = { infoItems = null },
+            )
         }
 
         // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
@@ -779,13 +829,14 @@ private fun SelectionCard(
     onCopy: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
+    onInfo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(24.dp)
     val base = MiuixTheme.colorScheme.surfaceContainer
     Column(
         modifier
-            .widthIn(max = 480.dp)
+            .widthIn(max = 560.dp)
             .fillMaxWidth()
             .height(SelectionCardHeight)
             .cardBlur(backdrop, shape, base)
@@ -796,6 +847,7 @@ private fun SelectionCard(
             SelectionAction(AppIcons.BarEdit, stringResource(R.string.files_rename), canRename, false, onRename, Modifier.weight(1f))
             SelectionAction(AppIcons.BarCopy, stringResource(R.string.files_copy), true, false, onCopy, Modifier.weight(1f))
             SelectionAction(AppIcons.BarMove, stringResource(R.string.files_move), true, false, onMove, Modifier.weight(1f))
+            SelectionAction(AppIcons.BarInfo, stringResource(R.string.files_info), true, false, onInfo, Modifier.weight(1f))
             SelectionAction(AppIcons.BarDelete, stringResource(R.string.action_delete), true, true, onDelete, Modifier.weight(1f))
         }
     }
@@ -831,5 +883,97 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
             softWrap = false,
             onTextLayout = { if (it.hasVisualOverflow && size > 10f) size -= 0.5f },
         )
+    }
+}
+
+
+/** Nội dung hộp thoại Thông tin. Một mục: chi tiết; nhiều mục: số mục, vị trí và tổng dung lượng. [stat] / [detail] null nghĩa là đang tính. */
+@Composable
+private fun InfoContent(
+    items: List<FileItem>,
+    parentDir: File,
+    stat: FileOps.FileStat?,
+    detail: FileOps.FileDetail?,
+    dateFormat: DateFormat,
+    onCopyPath: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    val single = items.singleOrNull()
+    val calculating = stringResource(R.string.files_info_calculating)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (single != null) {
+                InfoRow(stringResource(R.string.files_info_path), single.path)
+                val link = detail?.isLink == true
+                InfoRow(
+                    stringResource(R.string.files_info_type),
+                    stringResource(
+                        when {
+                            link -> R.string.files_type_link
+                            single.isDir -> R.string.files_type_folder
+                            else -> R.string.files_type_file
+                        },
+                    ),
+                )
+                detail?.linkTarget?.let { InfoRow(stringResource(R.string.files_info_target), it) }
+            } else {
+                InfoRow(stringResource(R.string.files_info_location), parentDir.absolutePath)
+            }
+            InfoRow(
+                stringResource(R.string.files_info_size),
+                if (stat == null) {
+                    calculating
+                } else {
+                    stringResource(
+                        R.string.files_info_size_value,
+                        Formatter.formatFileSize(context, stat.bytes),
+                        NumberFormat.getIntegerInstance().format(stat.bytes),
+                    )
+                },
+            )
+            // Có thư mục: thêm số tệp / thư mục bên trong (bỏ chính các thư mục gốc được chọn khỏi số thư mục).
+            if (items.any { it.isDir }) {
+                InfoRow(
+                    stringResource(R.string.files_info_contents),
+                    if (stat == null) {
+                        calculating
+                    } else {
+                        stringResource(R.string.files_info_contents_value, stat.files, (stat.dirs - items.count { it.isDir }).coerceAtLeast(0))
+                    },
+                )
+            }
+            if (single != null) {
+                InfoRow(stringResource(R.string.files_info_modified), dateFormat.format(Date(single.modified)))
+                if (detail?.perms != null) InfoRow(stringResource(R.string.files_info_perms), "${detail.perms} (${detail.octal})")
+                if (detail != null && detail.uid >= 0) {
+                    InfoRow(stringResource(R.string.files_info_owner), "uid ${detail.uid} / gid ${detail.gid}")
+                }
+            }
+            if (stat != null && stat.unreadable > 0) {
+                Text(
+                    text = stringResource(R.string.files_info_unreadable, stat.unreadable),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.body2,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.files_info_copy_path), onClick = onCopyPath, modifier = Modifier.weight(1f))
+            DialogButton(text = stringResource(R.string.action_close), onClick = onClose, modifier = Modifier.weight(1f), primary = true)
+        }
+    }
+}
+
+/** Một cặp nhãn nhỏ (màu phụ) và giá trị bên dưới trong hộp thoại Thông tin. */
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(text = label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+        Text(text = value, color = MiuixTheme.colorScheme.onSurface, fontSize = 16.sp)
     }
 }

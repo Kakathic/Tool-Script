@@ -1,5 +1,7 @@
 package com.tool.script.ui.files
 
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
 import java.io.IOException
 
@@ -19,6 +21,12 @@ enum class FileSort(val key: String) {
         fun fromKey(key: String?): FileSort = entries.firstOrNull { it.key == key } ?: Name
     }
 }
+
+/** Thống kê một tập mục (không đi theo liên kết mềm): [files] tệp (kể cả liên kết), [dirs] thư mục (kể cả thư mục gốc được chọn), [bytes] tổng dung lượng, [unreadable] thư mục / mục không đọc được. */
+data class FileStat(val files: Int, val dirs: Int, val bytes: Long, val unreadable: Int, val cancelled: Boolean = false)
+
+/** Thuộc tính của một mục: [perms] dạng rwxr-xr-x, [octal] dạng 0755, chủ sở hữu [uid] / [gid], [linkTarget] nếu là liên kết mềm. Không đọc được thì để null / -1. */
+data class FileDetail(val perms: String?, val octal: String?, val uid: Int, val gid: Int, val linkTarget: String?, val isLink: Boolean)
 
 /** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
 data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
@@ -238,5 +246,47 @@ object FileOps {
         resolved.canonicalFile != resolved.absoluteFile
     } catch (_: IOException) {
         false
+    }
+
+    /** Duyệt [items] (thư mục thì đi sâu, không theo liên kết mềm) để đếm tệp, thư mục và cộng dung lượng; kiểm tra [cancelled] mỗi mục. */
+    fun scan(items: List<File>, cancelled: () -> Boolean): FileStat {
+        var files = 0
+        var dirs = 0
+        var bytes = 0L
+        var bad = 0
+        val stack = ArrayDeque<File>(items)
+        while (stack.isNotEmpty()) {
+            if (cancelled()) return FileStat(files, dirs, bytes, bad, cancelled = true)
+            val f = stack.removeLast()
+            val st = try {
+                Os.lstat(f.absolutePath)
+            } catch (_: Exception) {
+                bad++
+                continue
+            }
+            if (OsConstants.S_ISDIR(st.st_mode)) {
+                dirs++
+                val kids = f.listFiles()
+                if (kids == null) bad++ else stack.addAll(kids)
+            } else {
+                files++
+                bytes += st.st_size
+            }
+        }
+        return FileStat(files, dirs, bytes, bad)
+    }
+
+    /** Quyền, chủ sở hữu và đích liên kết của [file] (đọc bằng lstat, không theo liên kết). */
+    fun detail(file: File): FileDetail = try {
+        val path = file.absolutePath
+        val st = Os.lstat(path)
+        val mode = st.st_mode
+        val letters = "rwxrwxrwx"
+        val perms = buildString { for (i in 0 until 9) append(if ((mode and (1 shl (8 - i))) != 0) letters[i] else '-') }
+        val isLink = OsConstants.S_ISLNK(mode)
+        val target = if (isLink) try { Os.readlink(path) } catch (_: Exception) { null } else null
+        FileDetail(perms, String.format("%04o", mode and 0xFFF), st.st_uid, st.st_gid, target, isLink)
+    } catch (_: Exception) {
+        FileDetail(null, null, -1, -1, null, false)
     }
 }
