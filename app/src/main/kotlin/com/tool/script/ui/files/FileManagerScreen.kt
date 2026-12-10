@@ -111,6 +111,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -127,10 +128,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val ScreenMargin = 16.dp
 private val ControlHeight = 50.dp
 
-/** Chiều cao thẻ hành động khi đang chọn: hàng đầu (số mục + chọn tất cả) cộng hàng bốn nút icon + nhãn. */
-private val SelectionCardHeight = 112.dp
+/** Chiều cao thẻ hành động khi đang chọn: một hàng bốn nút icon + nhãn (số mục đã chọn và bỏ chọn nằm ở thanh trên). */
+private val SelectionCardHeight = 72.dp
 private val RowMargin = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
-private val SelectedRowShape = RoundedCornerShape(12.dp)
 
 /** Tệp tùy chọn của trình (sắp xếp, hiện tệp ẩn). */
 private const val PREFS = "file_manager_prefs"
@@ -380,8 +380,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             insideMargin = RowMargin,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(SelectedRowShape)
-                                                .background(if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                                                 .pointerInput(entry.path, selecting) {
                                                     detectTapGestures(
                                                         onLongPress = {
@@ -399,6 +397,12 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                                     )
                                                 },
                                             title = entry.name,
+                                            // Dòng đã chọn (một hoặc nhiều): chỉ đổi chữ tiêu đề sang màu chủ đạo (giống trình chọn tệp), không tô khung.
+                                            titleColor = if (checked) {
+                                                BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
+                                            } else {
+                                                BasicComponentDefaults.titleColor()
+                                            },
                                             summary = if (entry.isDir) {
                                                 dateFormat.format(Date(entry.modified))
                                             } else {
@@ -452,13 +456,9 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 }
                                 if (selecting) {
                                     SelectionCard(
-                                        count = selected.size,
-                                        total = entries.size,
                                         canRename = selected.size == 1,
                                         // Dùng listBackdrop (chỉ ghi danh sách), KHÔNG dùng fullBackdrop: thẻ nằm trong lớp fullBackdrop nên tự làm mờ chính nó sẽ crash.
                                         backdrop = listBackdrop,
-                                        onClear = { selected = emptySet() },
-                                        onSelectAll = { selected = entries.map { it.path }.toSet() },
                                         onRename = { selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) } },
                                         onCopy = {
                                             clip = FileClip(selectedItems.map { it.file }, move = false)
@@ -767,18 +767,14 @@ private fun Note(text: String) {
 
 
 /**
- * Thẻ hành động nổi ở đáy khi đang chọn mục: hàng đầu gồm nút bỏ chọn, "Đã chọn N" và "Chọn tất cả"; hàng dưới bốn nút (icon trên, nhãn dưới).
+ * Thẻ hành động nổi ở đáy khi đang chọn mục: một hàng bốn nút (icon trên, nhãn dưới); số mục đã chọn và bỏ chọn nằm ở thanh trên.
  * Có [backdrop]: nền kính mờ; không có thì nền đặc surfaceContainer. Rộng tối đa 480dp (màn ngang không kéo giãn bốn nút).
  * Nhãn một dòng, tự co về tối thiểu 10sp khi cỡ chữ hệ thống lớn thay vì bị cắt. Đổi tên chỉ dùng được khi chọn đúng một mục.
  */
 @Composable
 private fun SelectionCard(
-    count: Int,
-    total: Int,
     canRename: Boolean,
     backdrop: LayerBackdrop?,
-    onClear: () -> Unit,
-    onSelectAll: () -> Unit,
     onRename: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
@@ -796,32 +792,6 @@ private fun SelectionCard(
             .then(if (backdrop == null) Modifier.background(base, shape) else Modifier)
             .clip(shape),
     ) {
-        Row(
-            Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onClear)
-            Text(
-                text = stringResource(R.string.files_selected, count),
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            if (count < total) {
-                Text(
-                    text = stringResource(R.string.files_select_all),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onSelectAll)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = MiuixTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
         Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp)) {
             SelectionAction(AppIcons.BarEdit, stringResource(R.string.files_rename), canRename, false, onRename, Modifier.weight(1f))
             SelectionAction(AppIcons.BarCopy, stringResource(R.string.files_copy), true, false, onCopy, Modifier.weight(1f))
