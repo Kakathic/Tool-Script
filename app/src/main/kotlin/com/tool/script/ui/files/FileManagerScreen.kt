@@ -332,7 +332,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         }
                     }
 
-                    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
+                    Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
                         Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize().listScrollbar(listState, listBottom),
@@ -428,7 +428,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         )
 
                         if (bottomVisible) {
-                            BottomFadeBand(height = bandHeight + ScreenMargin, modifier = Modifier.align(Alignment.BottomCenter))
+                            BottomFadeBand(height = bandHeight + ScreenMargin, modifier = Modifier.align(Alignment.BottomCenter), color = MiuixTheme.colorScheme.surface)
                             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
                                 val pending = clip
                                 if (pending != null && !selecting) {
