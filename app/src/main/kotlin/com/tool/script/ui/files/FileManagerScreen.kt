@@ -111,6 +111,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -130,7 +131,6 @@ private val ControlHeight = 50.dp
 /** Chiều cao thẻ hành động khi đang chọn: hàng đầu (số mục + chọn tất cả) cộng hàng bốn nút icon + nhãn. */
 private val SelectionCardHeight = 112.dp
 private val RowMargin = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
-private val SelectedRowShape = RoundedCornerShape(12.dp)
 
 /** Tệp tùy chọn của trình (sắp xếp, hiện tệp ẩn). */
 private const val PREFS = "file_manager_prefs"
@@ -380,8 +380,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             insideMargin = RowMargin,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(SelectedRowShape)
-                                                .background(if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                                                 .pointerInput(entry.path, selecting) {
                                                     detectTapGestures(
                                                         onLongPress = {
@@ -399,6 +397,12 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                                     )
                                                 },
                                             title = entry.name,
+                                            // Dòng đã chọn (một hoặc nhiều): chỉ đổi chữ tiêu đề sang màu chủ đạo, không tô khung.
+                                            titleColor = if (checked) {
+                                                BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary)
+                                            } else {
+                                                BasicComponentDefaults.titleColor()
+                                            },
                                             summary = if (entry.isDir) {
                                                 dateFormat.format(Date(entry.modified))
                                             } else {
@@ -455,7 +459,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                         count = selected.size,
                                         total = entries.size,
                                         canRename = selected.size == 1,
-                                        backdrop = fullBackdrop,
+                                        // Dùng listBackdrop (chỉ ghi danh sách), KHÔNG dùng fullBackdrop: thẻ nằm trong lớp fullBackdrop nên tự làm mờ chính nó sẽ crash.
+                                        backdrop = listBackdrop,
                                         onClear = { selected = emptySet() },
                                         onSelectAll = { selected = entries.map { it.path }.toSet() },
                                         onRename = { selectedItems.singleOrNull()?.let { nameDialog = NameDialog(NameKind.Rename, it.name, it.file) } },
