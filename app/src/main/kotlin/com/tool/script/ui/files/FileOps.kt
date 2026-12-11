@@ -178,7 +178,9 @@ object FileOps {
                         Conflict.Overwrite -> overwrite = true
                         Conflict.OverwriteBackup -> {
                             if (cancelled()) return FileOpResult(done, failed, cancelled = true)
-                            if (!target.renameTo(uniqueTarget(destDir, src.name + ".bak"))) {
+                            // Đã có bản .bak thì bị thay luôn bằng bản cũ này.
+                            val backup = File(destDir, src.name + ".bak")
+                            if ((backup.exists() && !deleteTree(backup, cancelled)) || !target.renameTo(backup)) {
                                 failed += src.name
                                 return@forEachIndexed
                             }
