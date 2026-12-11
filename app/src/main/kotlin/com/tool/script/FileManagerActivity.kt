@@ -10,7 +10,7 @@ import com.tool.script.ui.files.FileManagerHost
 
 /**
  * Quản lý file: mở từ menu 3 gạch của màn hình chính. Màn hình riêng (Activity riêng, không qua luồng khởi động), dùng cùng chủ đề / ngôn ngữ đã lưu;
- * app đã có quyền bộ nhớ từ lúc khởi động. Back lùi từng cấp thư mục rồi đóng.
+ * app đã có quyền bộ nhớ từ lúc khởi động. Back lùi lên thư mục cha tới thư mục mở đầu (hoặc "/") rồi đóng.
  */
 class FileManagerActivity : BaseAppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -342,9 +342,9 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         val parent = dir.parentFile
         when {
             selecting -> selected = emptySet()
-            // Lùi từng cấp trong cây thư mục mở đầu; ra ngoài cây đó (đã tự đi lên bằng "..", đường dẫn) thì Back đóng trình.
-            parent != null && dir.absolutePath.startsWith(startDir.absolutePath + "/") -> go(parent)
-            else -> onClose()
+            // Giống chọn tệp/thư mục: Back luôn lùi lên thư mục cha; tới thư mục mở đầu hoặc "/" thì đóng.
+            parent == null || dir == startDir -> onClose()
+            else -> go(parent)
         }
     }
 

@@ -84,7 +84,7 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
         ListPopupColumn {
             rows.forEachIndexed { index, row ->
                 if (row.dividerBefore && index > 0) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), thickness = 1.5.dp)
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 1.5.dp)
                 }
                 DropdownImpl(
                     text = row.text,
