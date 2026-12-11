@@ -135,6 +135,7 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -272,8 +273,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoSelinux by remember { mutableStateOf<String?>(null) }
     var attrReload by remember { mutableIntStateOf(0) }
     var editAttr by remember { mutableStateOf<AttrEdit?>(null) }
-    var lastEditAttr by remember { mutableStateOf<AttrEdit?>(null) }
-    editAttr?.let { lastEditAttr = it }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     var conflictAsk by remember { mutableStateOf<ConflictAsk?>(null) }
@@ -704,56 +703,54 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             }
         }
 
-        // Thông tin: một mục thì đầy đủ (đường dẫn, loại, dung lượng, ngày sửa, quyền, chủ sở hữu); nhiều mục thì tổng hợp.
+        // Thông tin: một mục thì đầy đủ (đường dẫn, loại, dung lượng, ngày sửa, quyền, chủ sở hữu, SELinux); nhiều mục thì tổng hợp.
+        // Bấm Sửa thì cùng hộp thoại này đổi sang form sửa quyền / chủ sở hữu / SELinux (chmod / chown / chcon qua trình thực thi của app); Hủy hoặc Back quay lại Thông tin.
+        // Không dùng hai BlurDialog cùng lúc: chúng chung một chỗ ở Scaffold gốc nên nội dung bị trộn.
+        val editing = editAttr
         BlurDialog(
             show = infoItems != null,
-            onDismissRequest = { infoItems = null },
-            title = if (lastInfo.size == 1) lastInfo.first().name else stringResource(R.string.files_info_many, lastInfo.size),
-            centered = true,
-            fullScreen = true,
-        ) {
-            InfoContent(
-                items = lastInfo,
-                parentDir = dir,
-                stat = infoStat,
-                detail = infoDetail,
-                selinux = infoSelinux,
-                dateFormat = dateFormat,
-                onCopy = { text ->
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("text", text))
-                    Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
-                },
-                onEdit = { kind -> lastInfo.singleOrNull()?.let { editAttr = AttrEdit(kind, it, infoDetail, infoSelinux) } },
-                onClose = { infoItems = null },
-            )
-        }
-
-        // Sửa quyền / chủ sở hữu / SELinux (mở từ hộp thoại Thông tin): chạy chmod / chown / chcon qua trình thực thi của app.
-        BlurDialog(
-            show = editAttr != null,
-            onDismissRequest = { editAttr = null },
-            title = lastEditAttr?.let {
+            onDismissRequest = { if (editAttr != null) editAttr = null else infoItems = null },
+            title = if (editing != null) {
                 stringResource(
-                    when (it.kind) {
+                    when (editing.kind) {
                         AttrKind.Perms -> R.string.files_edit_perms
                         AttrKind.Owner -> R.string.files_edit_owner
                         AttrKind.Selinux -> R.string.files_edit_selinux
                     },
                 )
+            } else if (lastInfo.size == 1) {
+                lastInfo.first().name
+            } else {
+                stringResource(R.string.files_info_many, lastInfo.size)
             },
-            summary = lastEditAttr?.item?.name,
+            summary = editing?.item?.name,
             centered = true,
             fullScreen = true,
         ) {
-            lastEditAttr?.let { e ->
+            if (editing != null) {
                 AttrEditContent(
-                    edit = e,
+                    edit = editing,
                     onCancel = { editAttr = null },
                     onDone = {
                         editAttr = null
                         attrReload++
                     },
+                )
+            } else {
+                InfoContent(
+                    items = lastInfo,
+                    parentDir = dir,
+                    stat = infoStat,
+                    detail = infoDetail,
+                    selinux = infoSelinux,
+                    dateFormat = dateFormat,
+                    onCopy = { text ->
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("text", text))
+                        Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+                    },
+                    onEdit = { kind -> lastInfo.singleOrNull()?.let { editAttr = AttrEdit(kind, it, infoDetail, infoSelinux) } },
+                    onClose = { infoItems = null },
                 )
             }
         }
@@ -1084,12 +1081,32 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
 }
 
 
-/** Nội dung câu hỏi khi dán gặp mục trùng tên: ô "Áp dụng cho tất cả", Ghi đè, Ghi đè và đổi bản cũ thành .bak, Bỏ qua, Hủy cả thao tác. */
+/** Câu hỏi khi dán gặp mục trùng tên: một hàng radio (Ghi đè / Đổi tên thêm 1 / Bỏ qua), ô "Áp dụng cho tất cả", rồi Hủy | Xác nhận. */
 @Composable
 private fun ConflictContent(ask: ConflictAsk) {
+    var choice by remember(ask) { mutableStateOf(Conflict.Overwrite) }
     var applyAll by remember(ask) { mutableStateOf(false) }
-    val answer = { choice: Conflict? -> ask.reply.complete(ConflictReply(choice, applyAll)); Unit }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val options = listOf(
+        Conflict.Overwrite to R.string.files_conflict_overwrite,
+        Conflict.Rename to R.string.files_conflict_rename,
+        Conflict.Skip to R.string.files_conflict_skip,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (value, label) ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { choice = value }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(selected = choice == value, onClick = { choice = value })
+                Text(stringResource(label), color = MiuixTheme.colorScheme.onSurface)
+            }
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -1107,20 +1124,19 @@ private fun ConflictContent(ask: ConflictAsk) {
             )
             Text(stringResource(R.string.files_conflict_all), color = MiuixTheme.colorScheme.onSurface)
         }
-        DialogButton(
-            text = stringResource(R.string.files_conflict_overwrite),
-            onClick = { answer(Conflict.Overwrite) },
-            modifier = Modifier.fillMaxWidth(),
-            primary = true,
-        )
-        DialogButton(
-            text = stringResource(R.string.files_conflict_backup),
-            onClick = { answer(Conflict.OverwriteBackup) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DialogButton(text = stringResource(R.string.files_conflict_skip), onClick = { answer(Conflict.Skip) }, modifier = Modifier.weight(1f))
-            DialogButton(text = stringResource(R.string.action_cancel), onClick = { answer(null) }, modifier = Modifier.weight(1f))
+            DialogButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = { ask.reply.complete(ConflictReply(null, false)) },
+                modifier = Modifier.weight(1f),
+            )
+            DialogButton(
+                text = stringResource(R.string.action_confirm),
+                onClick = { ask.reply.complete(ConflictReply(choice, applyAll)) },
+                modifier = Modifier.weight(1f),
+                primary = true,
+            )
         }
     }
 }

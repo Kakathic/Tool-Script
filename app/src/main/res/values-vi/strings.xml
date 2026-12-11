@@ -389,7 +389,7 @@
     <string name="files_conflict_file">\"%1$s\" đã có trong thư mục đích.</string>
     <string name="files_conflict_dir">Thư mục \"%1$s\" đã có. Ghi đè sẽ gộp vào, tệp trùng tên bị thay thế.</string>
     <string name="files_conflict_overwrite">Ghi đè</string>
-    <string name="files_conflict_backup">Ghi đè, đổi bản cũ thành .bak</string>
+    <string name="files_conflict_rename">Đổi tên (thêm 1)</string>
     <string name="files_conflict_skip">Bỏ qua</string>
     <string name="files_conflict_all">Áp dụng cho tất cả</string>
 </resources>
