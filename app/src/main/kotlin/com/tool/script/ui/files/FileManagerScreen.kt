@@ -277,8 +277,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     var conflictAsk by remember { mutableStateOf<ConflictAsk?>(null) }
-    var lastConflict by remember { mutableStateOf<ConflictAsk?>(null) }
-    conflictAsk?.let { lastConflict = it }
     // Thoát màn hình khi đang hỏi: trả lời Hủy để luồng nền không chờ mãi.
     DisposableEffect(Unit) { onDispose { conflictAsk?.reply?.complete(ConflictReply(null, false)) } }
     task?.let { lastTask = it }
@@ -348,7 +346,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             // "Áp dụng cho tất cả": lần chọn đó dùng cho mọi mục trùng còn lại của lần dán này.
             var applyAll: Conflict? = null
             val onConflict: (File) -> Conflict = { existing ->
-                applyAll ?: runBlocking {
+                if (t.cancelled) Conflict.Skip else applyAll ?: runBlocking {
                     val ask = ConflictAsk(existing, CompletableDeferred())
                     conflictAsk = ask
                     val reply = ask.reply.await()
@@ -821,75 +819,40 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             }
         }
 
-        // Dán gặp mục trùng tên: Ghi đè (thư mục thì gộp) / Ghi đè và đổi bản cũ thành .bak / Bỏ qua / Hủy cả thao tác. Không đóng được bằng Back hay chạm ra ngoài.
+        // Tiến trình xóa / sao chép / di chuyển; khi dán gặp mục trùng tên thì cùng hộp thoại này đổi sang câu hỏi Ghi đè / Ghi đè và đổi bản cũ thành .bak / Bỏ qua / Hủy
+        // (hai BlurDialog không hiện chồng được: chúng dùng chung một chỗ ở Scaffold gốc nên nội dung bị trộn). Không đóng được bằng Back hay chạm ra ngoài.
+        val asking = conflictAsk
         BlurDialog(
-            show = conflictAsk != null,
+            show = task != null,
             onDismissRequest = null,
-            title = stringResource(R.string.files_conflict_title),
-            summary = lastConflict?.existing?.let {
-                stringResource(if (it.isDirectory) R.string.files_conflict_dir else R.string.files_conflict_file, it.name)
+            title = if (asking != null) {
+                stringResource(R.string.files_conflict_title)
+            } else {
+                lastTask?.let { stringResource(it.kind.titleRes) }
+            },
+            summary = if (asking != null) {
+                stringResource(if (asking.existing.isDirectory) R.string.files_conflict_dir else R.string.files_conflict_file, asking.existing.name)
+            } else {
+                lastTask?.let { "${(it.index + 1).coerceAtMost(it.total)}/${it.total} • ${it.name}" }
             },
             centered = true,
             fullScreen = true,
         ) {
-            var applyAll by remember(lastConflict) { mutableStateOf(false) }
-            val answer = { choice: Conflict? -> lastConflict?.reply?.complete(ConflictReply(choice, applyAll)); Unit }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { applyAll = !applyAll }
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Checkbox(
-                        state = if (applyAll) ToggleableState.On else ToggleableState.Off,
-                        colors = appCheckboxColors(),
-                        onClick = { applyAll = !applyAll },
+            if (asking != null) {
+                ConflictContent(asking)
+            } else {
+                val current = lastTask
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LinearProgressIndicator(
+                        progress = if (current == null || current.total == 0) 0f else (current.index.toFloat() / current.total).coerceIn(0f, 1f),
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(stringResource(R.string.files_conflict_all), color = MiuixTheme.colorScheme.onSurface)
+                    DialogButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { current?.cancelled = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                DialogButton(
-                    text = stringResource(R.string.files_conflict_overwrite),
-                    onClick = { answer(Conflict.Overwrite) },
-                    modifier = Modifier.fillMaxWidth(),
-                    primary = true,
-                )
-                DialogButton(
-                    text = stringResource(R.string.files_conflict_backup),
-                    onClick = { answer(Conflict.OverwriteBackup) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DialogButton(text = stringResource(R.string.files_conflict_skip), onClick = { answer(Conflict.Skip) }, modifier = Modifier.weight(1f))
-                    DialogButton(text = stringResource(R.string.action_cancel), onClick = { answer(null) }, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-
-        // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
-        BlurDialog(
-            show = task != null,
-            onDismissRequest = null,
-            title = lastTask?.let { stringResource(it.kind.titleRes) },
-            summary = lastTask?.let { "${(it.index + 1).coerceAtMost(it.total)}/${it.total} • ${it.name}" },
-            centered = true,
-            fullScreen = true,
-        ) {
-            val current = lastTask
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                LinearProgressIndicator(
-                    progress = if (current == null || current.total == 0) 0f else (current.index.toFloat() / current.total).coerceIn(0f, 1f),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DialogButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { current?.cancelled = true },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
         }
@@ -1120,6 +1083,47 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
     }
 }
 
+
+/** Nội dung câu hỏi khi dán gặp mục trùng tên: ô "Áp dụng cho tất cả", Ghi đè, Ghi đè và đổi bản cũ thành .bak, Bỏ qua, Hủy cả thao tác. */
+@Composable
+private fun ConflictContent(ask: ConflictAsk) {
+    var applyAll by remember(ask) { mutableStateOf(false) }
+    val answer = { choice: Conflict? -> ask.reply.complete(ConflictReply(choice, applyAll)); Unit }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { applyAll = !applyAll }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(
+                state = if (applyAll) ToggleableState.On else ToggleableState.Off,
+                colors = appCheckboxColors(),
+                onClick = { applyAll = !applyAll },
+            )
+            Text(stringResource(R.string.files_conflict_all), color = MiuixTheme.colorScheme.onSurface)
+        }
+        DialogButton(
+            text = stringResource(R.string.files_conflict_overwrite),
+            onClick = { answer(Conflict.Overwrite) },
+            modifier = Modifier.fillMaxWidth(),
+            primary = true,
+        )
+        DialogButton(
+            text = stringResource(R.string.files_conflict_backup),
+            onClick = { answer(Conflict.OverwriteBackup) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.files_conflict_skip), onClick = { answer(Conflict.Skip) }, modifier = Modifier.weight(1f))
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = { answer(null) }, modifier = Modifier.weight(1f))
+        }
+    }
+}
 
 /** Mục thuộc tính có thể sửa trong hộp thoại Thông tin. */
 private enum class AttrKind { Perms, Owner, Selinux }
