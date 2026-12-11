@@ -35,8 +35,8 @@ data class FileChecksums(val md5: String, val sha1: String, val sha256: String)
 /** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
 data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
 
-/** Cách xử lý khi mục đích đã tồn tại: ghi đè (thư mục thì gộp, tệp trùng bị thay), giữ cả hai (mục mới đặt tên "tên (1)"), hoặc bỏ qua mục đó. */
-enum class Conflict { Overwrite, Rename, Skip }
+/** Cách xử lý khi mục đích đã tồn tại: ghi đè (thư mục thì gộp, tệp trùng bị thay), ghi đè nhưng đổi bản cũ thành `.bak` trước (đã có `.bak` thì bị thay), giữ cả hai (mục mới đặt tên "tên (1)"), hoặc bỏ qua mục đó. */
+enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
 
 /**
  * Thao tác tệp bằng `java.io.File` (không qua shell), dùng quyền "Truy cập tất cả tệp" đã xin lúc khởi động. Mọi hàm chạy trên luồng gọi,
@@ -180,6 +180,14 @@ object FileOps {
                             return@forEachIndexed
                         }
                         Conflict.Overwrite -> overwrite = true
+                        Conflict.OverwriteBackup -> {
+                            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                            val backup = File(destDir, src.name + ".bak")
+                            if ((backup.exists() && !deleteTree(backup, cancelled)) || !target.renameTo(backup)) {
+                                failed += src.name
+                                return@forEachIndexed
+                            }
+                        }
                         Conflict.Rename -> target = uniqueTarget(destDir, src.name)
                     }
                 }

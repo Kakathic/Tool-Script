@@ -177,7 +177,7 @@ private class FileTask(val kind: TaskKind, val total: Int) {
 /** Câu hỏi khi dán gặp mục trùng tên: [existing] là mục đã có ở đích; luồng nền chờ [reply]. */
 private class ConflictAsk(val existing: File, val reply: CompletableDeferred<ConflictReply>)
 
-/** Trả lời của người dùng: [choice] null là Hủy cả thao tác; [all] true là áp dụng cho các mục trùng còn lại. */
+/** Trả lời của người dùng: [choice] null là Hủy cả thao tác (Ghi đè kèm ô .bak thì đã đổi thành OverwriteBackup); [all] true là áp dụng cho các mục trùng còn lại. */
 private class ConflictReply(val choice: Conflict?, val all: Boolean)
 
 /** Các mục đã chọn để sao chép / di chuyển, chờ người dùng mở thư mục đích rồi bấm Dán. */
@@ -1081,10 +1081,11 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
 }
 
 
-/** Câu hỏi khi dán gặp mục trùng tên: một hàng radio (Ghi đè / Đổi tên thêm 1 / Bỏ qua), ô "Áp dụng cho tất cả", rồi Hủy | Xác nhận. */
+/** Câu hỏi khi dán gặp mục trùng tên: một hàng radio (Ghi đè / Đổi tên thêm 1 / Bỏ qua), ô ".bak" (đổi bản bị đè thành .bak, chỉ với Ghi đè), ô "Áp dụng cho tất cả", rồi Hủy | Xác nhận. */
 @Composable
 private fun ConflictContent(ask: ConflictAsk) {
     var choice by remember(ask) { mutableStateOf(Conflict.Overwrite) }
+    var backup by remember(ask) { mutableStateOf(false) }
     var applyAll by remember(ask) { mutableStateOf(false) }
     val options = listOf(
         Conflict.Overwrite to R.string.files_conflict_overwrite,
@@ -1106,6 +1107,27 @@ private fun ConflictContent(ask: ConflictAsk) {
                 RadioButton(selected = choice == value, onClick = { choice = value })
                 Text(stringResource(label), color = MiuixTheme.colorScheme.onSurface)
             }
+        }
+        // Chỉ có nghĩa khi chọn Ghi đè: mờ đi và không bấm được với lựa chọn khác.
+        val backupEnabled = choice == Conflict.Overwrite
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .alpha(if (backupEnabled) 1f else 0.38f)
+                .clickable(enabled = backupEnabled) { backup = !backup }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(
+                state = if (backup && backupEnabled) ToggleableState.On else ToggleableState.Off,
+                colors = appCheckboxColors(),
+                onClick = { backup = !backup },
+                enabled = backupEnabled,
+            )
+            Text(stringResource(R.string.files_conflict_backup), color = MiuixTheme.colorScheme.onSurface)
         }
         Row(
             Modifier
@@ -1133,7 +1155,10 @@ private fun ConflictContent(ask: ConflictAsk) {
             )
             DialogButton(
                 text = stringResource(R.string.action_confirm),
-                onClick = { ask.reply.complete(ConflictReply(choice, applyAll)) },
+                onClick = {
+                    val result = if (choice == Conflict.Overwrite && backup) Conflict.OverwriteBackup else choice
+                    ask.reply.complete(ConflictReply(result, applyAll))
+                },
                 modifier = Modifier.weight(1f),
                 primary = true,
             )

@@ -395,6 +395,7 @@
     <string name="files_conflict_dir">Folder \"%1$s\" already exists. Overwriting merges into it; files with the same name are replaced.</string>
     <string name="files_conflict_overwrite">Overwrite</string>
     <string name="files_conflict_rename">Rename (add 1)</string>
+    <string name="files_conflict_backup">Rename overwritten file to .bak</string>
     <string name="files_conflict_skip">Skip</string>
     <string name="files_conflict_all">Apply to all</string>
 </resources>
