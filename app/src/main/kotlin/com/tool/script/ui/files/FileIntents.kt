@@ -51,6 +51,15 @@ object FileIntents {
         return start(context, Intent.createChooser(send, title))
     }
 
+    /** Chia sẻ đường dẫn của thư mục dưới dạng văn bản (Android không gửi thẳng được một thư mục). */
+    fun sharePath(context: Context, dir: File, title: String): Boolean {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, dir.absolutePath)
+        }
+        return start(context, Intent.createChooser(send, title))
+    }
+
     // Context không phải Activity thì bắt buộc cờ NEW_TASK. Lỗi (không có ứng dụng, URI không cấp được, tệp ngoài vùng FileProvider) trả false.
     private fun start(context: Context, intent: Intent): Boolean {
         val hasActivity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.any { it is Activity }

@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -117,10 +118,12 @@ import java.io.File
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -165,6 +168,12 @@ private class FileTask(val kind: TaskKind, val total: Int) {
     @Volatile
     var cancelled = false
 }
+
+/** Câu hỏi khi dán gặp mục trùng tên: [existing] là mục đã có ở đích; luồng nền chờ [reply]. */
+private class ConflictAsk(val existing: File, val reply: CompletableDeferred<ConflictReply>)
+
+/** Trả lời của người dùng: [choice] null là Hủy cả thao tác; [all] true là áp dụng cho các mục trùng còn lại. */
+private class ConflictReply(val choice: Conflict?, val all: Boolean)
 
 /** Các mục đã chọn để sao chép / di chuyển, chờ người dùng mở thư mục đích rồi bấm Dán. */
 private class FileClip(val files: List<File>, val move: Boolean)
@@ -258,6 +267,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
+    var conflictAsk by remember { mutableStateOf<ConflictAsk?>(null) }
+    var lastConflict by remember { mutableStateOf<ConflictAsk?>(null) }
+    conflictAsk?.let { lastConflict = it }
+    // Thoát màn hình khi đang hỏi: trả lời Hủy để luồng nền không chờ mãi.
+    DisposableEffect(Unit) { onDispose { conflictAsk?.reply?.complete(ConflictReply(null, false)) } }
     task?.let { lastTask = it }
 
     // Mở thư mục / đổi cách sắp xếp / sau mỗi thao tác ([tick]) thì đọc lại danh sách ở luồng nền.
@@ -317,11 +331,24 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                 t.name = name
             }
             val cancelled: () -> Boolean = { t.cancelled }
+            // "Áp dụng cho tất cả": lần chọn đó dùng cho mọi mục trùng còn lại của lần dán này.
+            var applyAll: Conflict? = null
+            val onConflict: (File) -> Conflict = { existing ->
+                applyAll ?: runBlocking {
+                    val ask = ConflictAsk(existing, CompletableDeferred())
+                    conflictAsk = ask
+                    val reply = ask.reply.await()
+                    conflictAsk = null
+                    if (reply.choice == null) t.cancelled = true
+                    if (reply.all) applyAll = reply.choice
+                    reply.choice ?: Conflict.Skip
+                }
+            }
             val result = withContext(Dispatchers.IO) {
                 when (kind) {
                     TaskKind.Delete -> FileOps.delete(sources, onItem, cancelled)
-                    TaskKind.Copy -> FileOps.copy(sources, dest, onItem, cancelled)
-                    TaskKind.Move -> FileOps.move(sources, dest, onItem, cancelled)
+                    TaskKind.Copy -> FileOps.copy(sources, dest, onItem, cancelled, onConflict)
+                    TaskKind.Move -> FileOps.move(sources, dest, onItem, cancelled, onConflict)
                 }
             }
             task = null
@@ -337,7 +364,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
     }
 
-    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null
+    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null || conflictAsk != null
     BackHandler(enabled = !anyDialog) {
         val parent = dir.parentFile
         when {
@@ -448,12 +475,14 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                         val checked = entry.path in selected
                                         // Hiệu ứng nhấn của Miuix chạy theo nguồn tương tác này; detectTapGestures không tự phát Press nên phát tay trong onPress.
                                         val pressSource = remember { MutableInteractionSource() }
+                                        // Đọc selecting qua state cập nhật: không đưa vào khóa pointerInput, tránh khởi động lại khối cử chỉ giữa lúc đang nhấn giữ (làm hiệu ứng nhấn kẹt).
+                                        val selectingNow by rememberUpdatedState(selecting)
                                         BasicComponent(
                                             insideMargin = RowMargin,
                                             interactionSource = pressSource,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .pointerInput(entry.path, selecting) {
+                                                .pointerInput(entry.path) {
                                                     detectTapGestures(
                                                         onPress = { offset ->
                                                             val press = PressInteraction.Press(offset)
@@ -462,11 +491,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                                             pressSource.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                                                         },
                                                         onLongPress = {
-                                                            if (!selecting) toggle(entry.path)
+                                                            if (!selectingNow) toggle(entry.path)
                                                         },
                                                         onTap = {
                                                             when {
-                                                                selecting -> toggle(entry.path)
+                                                                selectingNow -> toggle(entry.path)
                                                                 entry.isDir -> {
                                                                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                                     go(entry.file)
@@ -748,6 +777,55 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             }
         }
 
+        // Dán gặp mục trùng tên: Ghi đè (thư mục thì gộp) / Ghi đè và đổi bản cũ thành .bak / Bỏ qua / Hủy cả thao tác. Không đóng được bằng Back hay chạm ra ngoài.
+        BlurDialog(
+            show = conflictAsk != null,
+            onDismissRequest = null,
+            title = stringResource(R.string.files_conflict_title),
+            summary = lastConflict?.existing?.let {
+                stringResource(if (it.isDirectory) R.string.files_conflict_dir else R.string.files_conflict_file, it.name)
+            },
+            centered = true,
+            fullScreen = true,
+        ) {
+            var applyAll by remember(lastConflict) { mutableStateOf(false) }
+            val answer = { choice: Conflict? -> lastConflict?.reply?.complete(ConflictReply(choice, applyAll)); Unit }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { applyAll = !applyAll }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Checkbox(
+                        state = if (applyAll) ToggleableState.On else ToggleableState.Off,
+                        colors = appCheckboxColors(),
+                        onClick = { applyAll = !applyAll },
+                    )
+                    Text(stringResource(R.string.files_conflict_all), color = MiuixTheme.colorScheme.onSurface)
+                }
+                DialogButton(
+                    text = stringResource(R.string.files_conflict_overwrite),
+                    onClick = { answer(Conflict.Overwrite) },
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                )
+                DialogButton(
+                    text = stringResource(R.string.files_conflict_backup),
+                    onClick = { answer(Conflict.OverwriteBackup) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogButton(text = stringResource(R.string.files_conflict_skip), onClick = { answer(Conflict.Skip) }, modifier = Modifier.weight(1f))
+                    DialogButton(text = stringResource(R.string.action_cancel), onClick = { answer(null) }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
         // Tiến trình xóa / sao chép / di chuyển: không đóng được bằng Back hay chạm ra ngoài, chỉ bấm Hủy.
         BlurDialog(
             show = task != null,
@@ -914,7 +992,7 @@ private class FileAction(val icon: String, val label: String, val onClick: () ->
 
 /**
  * Danh sách hành động cho một mục, dùng chung cho hộp thoại chạm tệp và hộp thoại "Khác" (chọn đúng một mục). Thêm tính năng mới = thêm một FileAction ở đây.
- * Mở nhanh / Chỉnh sửa / Chia sẻ chỉ có với tệp (thư mục thì không); [onSelectMulti] null thì bỏ dòng "Chọn nhiều" (mục đã được chọn sẵn).
+ * Mở nhanh / Chỉnh sửa chỉ có với tệp; Chia sẻ tệp thì gửi tệp, thư mục thì gửi đường dẫn dạng văn bản; [onSelectMulti] null thì bỏ dòng "Chọn nhiều" (mục đã được chọn sẵn).
  */
 @Composable
 private fun fileActionsFor(item: FileItem, onInfo: () -> Unit, onRename: () -> Unit, onSelectMulti: (() -> Unit)?): List<FileAction> {
@@ -933,7 +1011,9 @@ private fun fileActionsFor(item: FileItem, onInfo: () -> Unit, onRename: () -> U
             add(FileAction(AppIcons.BarEdit, editTitle) { tryStart(FileIntents.edit(context, item.file, editTitle)) })
         }
         add(FileAction(AppIcons.BarInfo, infoTitle, onInfo))
-        if (!item.isDir) add(FileAction(AppIcons.BarShare, shareTitle) { tryStart(FileIntents.share(context, item.file, shareTitle)) })
+        add(FileAction(AppIcons.BarShare, shareTitle) {
+            tryStart(if (item.isDir) FileIntents.sharePath(context, item.file, shareTitle) else FileIntents.share(context, item.file, shareTitle))
+        })
         add(FileAction(AppIcons.BarEdit, renameTitle, onRename))
         if (onSelectMulti != null) add(FileAction(AppIcons.BarCheck, multiTitle, onSelectMulti))
     }

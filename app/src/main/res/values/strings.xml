@@ -371,4 +371,11 @@
     <string name="files_progress_move">Moving…</string>
     <string name="files_op_failed">%1$d items failed: %2$s</string>
     <string name="files_op_cancelled">Cancelled</string>
+    <string name="files_conflict_title">Item already exists</string>
+    <string name="files_conflict_file">\"%1$s\" already exists in the destination.</string>
+    <string name="files_conflict_dir">Folder \"%1$s\" already exists. Overwriting merges into it; files with the same name are replaced.</string>
+    <string name="files_conflict_overwrite">Overwrite</string>
+    <string name="files_conflict_backup">Overwrite, keep old as .bak</string>
+    <string name="files_conflict_skip">Skip</string>
+    <string name="files_conflict_all">Apply to all</string>
 </resources>

@@ -31,6 +31,9 @@ data class FileDetail(val perms: String?, val octal: String?, val uid: Int, val 
 /** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
 data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
 
+/** Cách xử lý khi mục đích đã tồn tại: ghi đè (thư mục thì gộp, tệp trùng bị thay), ghi đè và đổi bản cũ thành `.bak`, hoặc bỏ qua mục đó. */
+enum class Conflict { Overwrite, OverwriteBackup, Skip }
+
 /**
  * Thao tác tệp bằng `java.io.File` (không qua shell), dùng quyền "Truy cập tất cả tệp" đã xin lúc khởi động. Mọi hàm chạy trên luồng gọi,
  * nơi gọi đưa sang luồng nền. Chưa hỗ trợ thư mục cần root.
@@ -124,16 +127,19 @@ object FileOps {
         return file.delete() && ok
     }
 
-    /** Sao chép các mục vào thư mục [destDir]; trùng tên thì tự đặt tên mới ("tên (1)"). Không chép một thư mục vào chính nó. */
-    fun copy(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult =
-        transfer(items, destDir, move = false, onItem = onItem, cancelled = cancelled)
+    /**
+     * Sao chép các mục vào thư mục [destDir]; mục đích đã có thì hỏi [onConflict] (chép vào chính thư mục chứa nó thì tự đặt tên "tên (1)").
+     * Không chép một thư mục vào chính nó.
+     */
+    fun copy(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean, onConflict: (File) -> Conflict): FileOpResult =
+        transfer(items, destDir, move = false, onItem = onItem, cancelled = cancelled, onConflict = onConflict)
 
     /**
      * Di chuyển các mục vào [destDir]: đổi tên trực tiếp nếu cùng ổ, không được thì chép rồi xóa bản gốc (chỉ xóa khi chép xong hết).
      * Mục đã nằm sẵn trong [destDir] thì bỏ qua (tính là xong).
      */
-    fun move(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult =
-        transfer(items, destDir, move = true, onItem = onItem, cancelled = cancelled)
+    fun move(items: List<File>, destDir: File, onItem: (Int, String) -> Unit, cancelled: () -> Boolean, onConflict: (File) -> Conflict): FileOpResult =
+        transfer(items, destDir, move = true, onItem = onItem, cancelled = cancelled, onConflict = onConflict)
 
     private fun transfer(
         items: List<File>,
@@ -141,6 +147,7 @@ object FileOps {
         move: Boolean,
         onItem: (Int, String) -> Unit,
         cancelled: () -> Boolean,
+        onConflict: (File) -> Conflict,
     ): FileOpResult {
         var done = 0
         val failed = mutableListOf<String>()
@@ -155,22 +162,64 @@ object FileOps {
                 done++
                 return@forEachIndexed
             }
-            val target = uniqueTarget(destDir, src.name)
-            val ok = if (move) {
-                src.renameTo(target) || (copyTree(src, target, cancelled) && deleteTree(src, cancelled))
-            } else {
-                copyTree(src, target, cancelled)
+            var target = File(destDir, src.name)
+            var overwrite = false
+            if (target.exists()) {
+                if (sameFile(src, target)) {
+                    // Chép vào chính thư mục chứa nó: không thể ghi đè lên chính mình, nhân bản với tên mới.
+                    target = uniqueTarget(destDir, src.name)
+                } else {
+                    when (onConflict(target)) {
+                        Conflict.Skip -> {
+                            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                            done++
+                            return@forEachIndexed
+                        }
+                        Conflict.Overwrite -> overwrite = true
+                        Conflict.OverwriteBackup -> {
+                            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                            if (!target.renameTo(uniqueTarget(destDir, src.name + ".bak"))) {
+                                failed += src.name
+                                return@forEachIndexed
+                            }
+                        }
+                    }
+                }
+            }
+            val merge = overwrite && src.isDirectory && !isSymlink(src) && target.isDirectory && !isSymlink(target)
+            val ok = when {
+                // Gộp thư mục: giữ các tệp khác ở đích, chỉ thay tệp trùng tên.
+                merge -> mergeTree(src, target, cancelled) && (!move || deleteTree(src, cancelled))
+                overwrite && target.exists() && !deleteTree(target, cancelled) -> false
+                move -> src.renameTo(target) || (copyTree(src, target, cancelled) && deleteTree(src, cancelled))
+                else -> copyTree(src, target, cancelled)
             }
             if (ok) {
                 done++
             } else {
-                // Chép dở (lỗi hoặc bị hủy) thì dọn phần đã chép; bản gốc còn nguyên vì chỉ xóa sau khi chép xong.
-                if (target.exists()) deleteTree(target) { false }
+                // Chép dở (lỗi hoặc bị hủy) thì dọn phần đã chép (trừ khi đang gộp vào thư mục có sẵn); bản gốc còn nguyên vì chỉ xóa sau khi chép xong.
+                if (!merge && target.exists()) deleteTree(target) { false }
                 if (cancelled()) return FileOpResult(done, failed, cancelled = true)
                 failed += src.name
             }
         }
         return FileOpResult(done, failed)
+    }
+
+    /** Gộp thư mục [src] vào thư mục có sẵn [dest]: thư mục cùng tên thì gộp tiếp, mục trùng tên khác loại hoặc là tệp thì bị thay. */
+    private fun mergeTree(src: File, dest: File, cancelled: () -> Boolean): Boolean {
+        var ok = true
+        src.listFiles()?.forEach { child ->
+            if (cancelled()) return false
+            val target = File(dest, child.name)
+            val childOk = when {
+                !target.exists() -> copyTree(child, target, cancelled)
+                child.isDirectory && !isSymlink(child) && target.isDirectory && !isSymlink(target) -> mergeTree(child, target, cancelled)
+                else -> deleteTree(target, cancelled) && copyTree(child, target, cancelled)
+            }
+            if (!childOk) ok = false
+        } ?: return false
+        return ok
     }
 
     private fun copyTree(src: File, dest: File, cancelled: () -> Boolean): Boolean {

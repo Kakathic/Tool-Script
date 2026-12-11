@@ -366,4 +366,11 @@
     <string name="files_progress_move">Đang di chuyển…</string>
     <string name="files_op_failed">%1$d mục không thực hiện được: %2$s</string>
     <string name="files_op_cancelled">Đã hủy</string>
+    <string name="files_conflict_title">Mục đã tồn tại</string>
+    <string name="files_conflict_file">\"%1$s\" đã có trong thư mục đích.</string>
+    <string name="files_conflict_dir">Thư mục \"%1$s\" đã có. Ghi đè sẽ gộp vào, tệp trùng tên bị thay thế.</string>
+    <string name="files_conflict_overwrite">Ghi đè</string>
+    <string name="files_conflict_backup">Ghi đè, đổi bản cũ thành .bak</string>
+    <string name="files_conflict_skip">Bỏ qua</string>
+    <string name="files_conflict_all">Áp dụng cho tất cả</string>
 </resources>

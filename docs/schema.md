@@ -265,7 +265,7 @@ Mục đầu của ngăn menu 3 gạch mở **Quản lý file** (Activity riêng
 - Mở ở `ToolScript` trong bộ nhớ trong (`@EXT_DIR@`, tự tạo nếu chưa có). Thanh đường dẫn bấm được ở đầu danh sách, dòng `..` để lên thư mục cha. Back lùi từng cấp trong cây thư mục mở đầu rồi đóng.
 - Danh sách: thư mục trước tệp; sắp xếp theo tên / ngày sửa / kích thước (chọn lại mục đang dùng thì đảo chiều), bật tắt hiện tệp ẩn; lựa chọn được nhớ.
 - Nhấn giữ một mục để vào chế độ chọn nhiều (chạm để chọn thêm; X ở góc trái hoặc Back để thoát; nút tích ở góc phải là chọn tất cả). Thanh nút ở đáy: Đổi tên (chỉ khi chọn một mục), Sao chép, Di chuyển, Xóa (hỏi xác nhận, xóa hẳn, không có thùng rác).
-- Sao chép / Di chuyển: mở thư mục đích rồi bấm "Dán vào đây". Trùng tên thì tự đặt tên mới ("tên (1).đuôi"); không chép / chuyển một thư mục vào chính nó. Có hộp thoại tiến trình, bấm Hủy để dừng (phần đã chép dở của mục đang làm bị dọn).
+- Sao chép / Di chuyển: mở thư mục đích rồi bấm "Dán vào đây". Mục đích đã có mục trùng tên thì hỏi từng mục: Ghi đè (thư mục thì gộp, tệp trùng bị thay), Ghi đè và đổi bản cũ thành `tên.bak`, Bỏ qua hoặc Hủy; ô "Áp dụng cho tất cả" dùng lựa chọn đó cho các mục trùng còn lại. Chép vào chính thư mục chứa mục đó thì tự đặt tên mới ("tên (1).đuôi"). Không chép / chuyển một thư mục vào chính nó. Có hộp thoại tiến trình, bấm Hủy để dừng (phần đã chép dở của mục đang làm bị dọn).
 - Menu Tùy chọn (icon ba chấm): sắp xếp, hiện tệp ẩn, tạo thư mục, tạo tệp.
 - Chạm vào tệp chưa làm gì (xem / mở tệp để bản sau). Chưa vào được thư mục cần root (dùng quyền "Truy cập tất cả tệp" của app).
 
