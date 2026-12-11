@@ -80,6 +80,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import coil3.compose.AsyncImage
 import com.tool.script.R
@@ -118,6 +121,7 @@ import java.io.File
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -265,6 +269,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     fileMenu?.let { lastFileMenu = it }
     var infoStat by remember { mutableStateOf<FileStat?>(null) }
     var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
+    var infoSelinux by remember { mutableStateOf<String?>(null) }
+    var attrReload by remember { mutableIntStateOf(0) }
+    var editAttr by remember { mutableStateOf<AttrEdit?>(null) }
+    var lastEditAttr by remember { mutableStateOf<AttrEdit?>(null) }
+    editAttr?.let { lastEditAttr = it }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
     var conflictAsk by remember { mutableStateOf<ConflictAsk?>(null) }
@@ -286,17 +295,22 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         loading = false
     }
 
-    // Hộp thoại Thông tin: đọc quyền và duyệt thư mục (tính dung lượng) ở luồng nền; đóng hộp thoại thì hủy.
+    // Hộp thoại Thông tin: duyệt thư mục (tính dung lượng) ở luồng nền; đóng hộp thoại thì hủy.
     LaunchedEffect(infoItems) {
         infoStat = null
-        infoDetail = null
         val items = infoItems ?: return@LaunchedEffect
-        val (detail, stat) = withContext(Dispatchers.IO) {
-            val d = if (items.size == 1) FileOps.detail(items[0].file) else null
-            d to FileOps.scan(items.map { it.file }) { !isActive }
+        infoStat = withContext(Dispatchers.IO) { FileOps.scan(items.map { it.file }) { !isActive } }
+    }
+    // Quyền, chủ sở hữu, SELinux của một mục; đọc lại sau khi sửa ([attrReload]).
+    LaunchedEffect(infoItems, attrReload) {
+        val single = infoItems?.singleOrNull()
+        if (single == null) {
+            infoDetail = null
+            infoSelinux = null
+            return@LaunchedEffect
         }
-        infoDetail = detail
-        infoStat = stat
+        infoDetail = withContext(Dispatchers.IO) { FileOps.detail(single.file) }
+        infoSelinux = FileAttrs.selinux(single.file)
     }
 
     val listState = rememberLazyListState()
@@ -364,7 +378,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
     }
 
-    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null || conflictAsk != null
+    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null || conflictAsk != null || editAttr != null
     BackHandler(enabled = !anyDialog) {
         val parent = dir.parentFile
         when {
@@ -705,15 +719,45 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                 parentDir = dir,
                 stat = infoStat,
                 detail = infoDetail,
+                selinux = infoSelinux,
                 dateFormat = dateFormat,
-                onCopyPath = {
-                    val text = lastInfo.joinToString("\n") { it.path }
+                onCopy = { text ->
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("path", text))
-                    Toast.makeText(context, R.string.files_path_copied, Toast.LENGTH_SHORT).show()
+                    cm.setPrimaryClip(ClipData.newPlainText("text", text))
+                    Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
                 },
+                onEdit = { kind -> lastInfo.singleOrNull()?.let { editAttr = AttrEdit(kind, it, infoDetail, infoSelinux) } },
                 onClose = { infoItems = null },
             )
+        }
+
+        // Sửa quyền / chủ sở hữu / SELinux (mở từ hộp thoại Thông tin): chạy chmod / chown / chcon qua trình thực thi của app.
+        BlurDialog(
+            show = editAttr != null,
+            onDismissRequest = { editAttr = null },
+            title = lastEditAttr?.let {
+                stringResource(
+                    when (it.kind) {
+                        AttrKind.Perms -> R.string.files_edit_perms
+                        AttrKind.Owner -> R.string.files_edit_owner
+                        AttrKind.Selinux -> R.string.files_edit_selinux
+                    },
+                )
+            },
+            summary = lastEditAttr?.item?.name,
+            centered = true,
+            fullScreen = true,
+        ) {
+            lastEditAttr?.let { e ->
+                AttrEditContent(
+                    edit = e,
+                    onCancel = { editAttr = null },
+                    onDone = {
+                        editAttr = null
+                        attrReload++
+                    },
+                )
+            }
         }
 
         // Chạm một tệp: danh sách hành động. Thêm tính năng mới = thêm một FileAction vào danh sách bên dưới.
@@ -1077,6 +1121,12 @@ private fun SelectionAction(icon: String, label: String, enabled: Boolean, dange
 }
 
 
+/** Mục thuộc tính có thể sửa trong hộp thoại Thông tin. */
+private enum class AttrKind { Perms, Owner, Selinux }
+
+/** Yêu cầu sửa một thuộc tính của [item]; [detail] và [selinux] là giá trị hiện tại (điền sẵn vào ô nhập). */
+private class AttrEdit(val kind: AttrKind, val item: FileItem, val detail: FileDetail?, val selinux: String?)
+
 /** Nội dung hộp thoại Thông tin. Một mục: chi tiết; nhiều mục: số mục, vị trí và tổng dung lượng. [stat] / [detail] null nghĩa là đang tính. */
 @Composable
 private fun InfoContent(
@@ -1084,21 +1134,32 @@ private fun InfoContent(
     parentDir: File,
     stat: FileStat?,
     detail: FileDetail?,
+    selinux: String?,
     dateFormat: DateFormat,
-    onCopyPath: () -> Unit,
+    onCopy: (String) -> Unit,
+    onEdit: (AttrKind) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
     val single = items.singleOrNull()
     val calculating = stringResource(R.string.files_info_calculating)
+    // Checksum chỉ cho một tệp; đổi mục thì bỏ kết quả cũ.
+    val canSum = single != null && !single.isDir
+    var sums by remember(single?.path) { mutableStateOf<FileChecksums?>(null) }
+    var sumsFailed by remember(single?.path) { mutableStateOf(false) }
+    var summing by remember(single?.path) { mutableStateOf(false) }
+    var sumJob by remember(single?.path) { mutableStateOf<Job?>(null) }
+    DisposableEffect(single?.path) { onDispose { sumJob?.cancel() } }
+    val copyAllPaths = { onCopy(items.joinToString("\n") { it.path }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (single != null) {
-                InfoRow(stringResource(R.string.files_info_path), single.path)
+                InfoRow(stringResource(R.string.files_info_path), single.path, onLongClick = copyAllPaths)
                 val link = detail?.isLink == true
                 InfoRow(
                     stringResource(R.string.files_info_type),
@@ -1112,7 +1173,7 @@ private fun InfoContent(
                 )
                 detail?.linkTarget?.let { InfoRow(stringResource(R.string.files_info_target), it) }
             } else {
-                InfoRow(stringResource(R.string.files_info_location), parentDir.absolutePath)
+                InfoRow(stringResource(R.string.files_info_location), parentDir.absolutePath, onLongClick = copyAllPaths)
             }
             InfoRow(
                 stringResource(R.string.files_info_size),
@@ -1139,9 +1200,21 @@ private fun InfoContent(
             }
             if (single != null) {
                 InfoRow(stringResource(R.string.files_info_modified), dateFormat.format(Date(single.modified)))
-                if (detail?.perms != null) InfoRow(stringResource(R.string.files_info_perms), "${detail.perms} (${detail.octal})")
+                if (detail?.perms != null) {
+                    InfoRow(stringResource(R.string.files_info_perms), "${detail.perms} (${detail.octal})", onEdit = { onEdit(AttrKind.Perms) })
+                }
                 if (detail != null && detail.uid >= 0) {
-                    InfoRow(stringResource(R.string.files_info_owner), "uid ${detail.uid} / gid ${detail.gid}")
+                    InfoRow(stringResource(R.string.files_info_owner), "uid ${detail.uid} / gid ${detail.gid}", onEdit = { onEdit(AttrKind.Owner) })
+                }
+                if (selinux != null) {
+                    InfoRow(stringResource(R.string.files_info_selinux), selinux, onEdit = { onEdit(AttrKind.Selinux) })
+                }
+                if (summing) InfoRow(stringResource(R.string.files_info_checksum), calculating)
+                if (sumsFailed) InfoRow(stringResource(R.string.files_info_checksum), stringResource(R.string.files_info_checksum_failed))
+                sums?.let {
+                    InfoRow("MD5", it.md5, onLongClick = { onCopy(it.md5) })
+                    InfoRow("SHA-1", it.sha1, onLongClick = { onCopy(it.sha1) })
+                    InfoRow("SHA-256", it.sha256, onLongClick = { onCopy(it.sha256) })
                 }
             }
             if (stat != null && stat.unreadable > 0) {
@@ -1153,17 +1226,210 @@ private fun InfoContent(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DialogButton(text = stringResource(R.string.files_info_copy_path), onClick = onCopyPath, modifier = Modifier.weight(1f))
+            if (canSum && single != null) {
+                DialogButton(
+                    text = stringResource(if (summing) R.string.action_cancel else R.string.files_info_checksum),
+                    onClick = {
+                        if (summing) {
+                            sumJob?.cancel()
+                        } else {
+                            sums = null
+                            sumsFailed = false
+                            summing = true
+                            sumJob = scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) { FileOps.checksum(single.file) { !isActive } }
+                                    sums = result
+                                    sumsFailed = result == null
+                                } finally {
+                                    summing = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
             DialogButton(text = stringResource(R.string.action_close), onClick = onClose, modifier = Modifier.weight(1f), primary = true)
         }
     }
 }
 
-/** Một cặp nhãn nhỏ (màu phụ) và giá trị bên dưới trong hộp thoại Thông tin. */
+/** Một cặp nhãn nhỏ (màu phụ) và giá trị bên dưới trong hộp thoại Thông tin. [onLongClick] (nhấn giữ giá trị) thường là sao chép; [onEdit] hiện nút Sửa ở cuối dòng. */
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Column(Modifier.fillMaxWidth()) {
-        Text(text = label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
-        Text(text = value, color = MiuixTheme.colorScheme.onSurface, fontSize = 16.sp)
+private fun InfoRow(label: String, value: String, onLongClick: (() -> Unit)? = null, onEdit: (() -> Unit)? = null) {
+    val haptic = LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier
+                .weight(1f)
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.pointerInput(onLongClick) {
+                            detectTapGestures(onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongClick()
+                            })
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            Text(text = label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+            Text(text = value, color = MiuixTheme.colorScheme.onSurface, fontSize = 16.sp)
+        }
+        if (onEdit != null) {
+            Text(
+                text = stringResource(R.string.files_info_edit),
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onEdit)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+private val OCTAL_MODE = Regex("[0-7]{3,4}")
+private val OWNER_NAME = Regex("[A-Za-z0-9_.-]+")
+
+/** Nội dung hộp thoại sửa: quyền (lưới rwx + octal), chủ sở hữu (uid / gid) hoặc ngữ cảnh SELinux; thư mục có thêm ô áp dụng cho cả bên trong. */
+@Composable
+private fun AttrEditContent(edit: AttrEdit, onCancel: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember(edit) { mutableStateOf(false) }
+    var recursive by remember(edit) { mutableStateOf(false) }
+    var octal by remember(edit) { mutableStateOf(edit.detail?.octal ?: "0644") }
+    var uid by remember(edit) { mutableStateOf(edit.detail?.uid?.takeIf { it >= 0 }?.toString().orEmpty()) }
+    var gid by remember(edit) { mutableStateOf(edit.detail?.gid?.takeIf { it >= 0 }?.toString().orEmpty()) }
+    var ctx by remember(edit) { mutableStateOf(edit.selinux.orEmpty()) }
+    val mode = octal.takeIf { OCTAL_MODE.matches(it) }?.toInt(8)
+    val valid = when (edit.kind) {
+        AttrKind.Perms -> mode != null
+        AttrKind.Owner -> OWNER_NAME.matches(uid) && OWNER_NAME.matches(gid)
+        AttrKind.Selinux -> ctx.isNotBlank() && ctx.none { it.isWhitespace() }
+    }
+    val fieldMargin = DpSize(16.dp, 13.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (edit.kind) {
+            AttrKind.Perms -> {
+                val cols = listOf(R.string.files_perm_read to 4, R.string.files_perm_write to 2, R.string.files_perm_exec to 1)
+                val rows = listOf(R.string.files_perm_user to 6, R.string.files_perm_group to 3, R.string.files_perm_other to 0)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1.3f))
+                    cols.forEach { (label, _) ->
+                        Text(
+                            stringResource(label),
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                    }
+                }
+                rows.forEach { (rowLabel, shift) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(rowLabel), modifier = Modifier.weight(1.3f), color = MiuixTheme.colorScheme.onSurface)
+                        cols.forEach { (_, bit) ->
+                            val mask = bit shl shift
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Checkbox(
+                                    state = if (mode != null && (mode and mask) != 0) ToggleableState.On else ToggleableState.Off,
+                                    colors = appCheckboxColors(),
+                                    onClick = {
+                                        val next = (mode ?: 0) xor mask
+                                        octal = String.format(Locale.ROOT, if (octal.length == 4) "%04o" else "%03o", next)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                AppTextField(
+                    value = octal,
+                    onValueChange = { octal = it.filter { c -> c in '0'..'7' }.take(4) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.files_edit_octal),
+                    singleLine = true,
+                    insideMargin = fieldMargin,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            AttrKind.Owner -> {
+                AppTextField(
+                    value = uid,
+                    onValueChange = { uid = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.files_edit_uid),
+                    singleLine = true,
+                    insideMargin = fieldMargin,
+                )
+                AppTextField(
+                    value = gid,
+                    onValueChange = { gid = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.files_edit_gid),
+                    singleLine = true,
+                    insideMargin = fieldMargin,
+                )
+            }
+            AttrKind.Selinux -> AppTextField(
+                value = ctx,
+                onValueChange = { ctx = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.files_edit_context),
+                singleLine = true,
+                insideMargin = fieldMargin,
+            )
+        }
+        if (edit.item.isDir) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { recursive = !recursive }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(
+                    state = if (recursive) ToggleableState.On else ToggleableState.Off,
+                    colors = appCheckboxColors(),
+                    onClick = { recursive = !recursive },
+                )
+                Text(stringResource(R.string.files_edit_recursive), color = MiuixTheme.colorScheme.onSurface)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogButton(text = stringResource(R.string.action_cancel), onClick = onCancel, modifier = Modifier.weight(1f))
+            DialogButton(
+                text = stringResource(R.string.files_edit_apply),
+                onClick = {
+                    if (valid && !busy) {
+                        busy = true
+                        scope.launch {
+                            val file = edit.item.file
+                            val error = when (edit.kind) {
+                                AttrKind.Perms -> FileAttrs.chmod(file, octal, recursive)
+                                AttrKind.Owner -> FileAttrs.chown(file, uid, gid, recursive)
+                                AttrKind.Selinux -> FileAttrs.chcon(file, ctx, recursive)
+                            }
+                            busy = false
+                            if (error == null) {
+                                onDone()
+                            } else {
+                                Toast.makeText(context, context.getString(R.string.files_edit_failed, error), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                primary = true,
+            )
+        }
     }
 }

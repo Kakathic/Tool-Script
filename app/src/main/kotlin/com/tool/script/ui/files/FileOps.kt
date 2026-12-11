@@ -4,6 +4,7 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 
 /** Một dòng trong danh sách của trình Quản lý file. [size] chỉ có nghĩa với tệp (thư mục để 0). */
 data class FileItem(val file: File, val name: String, val isDir: Boolean, val size: Long, val modified: Long) {
@@ -27,6 +28,9 @@ data class FileStat(val files: Int, val dirs: Int, val bytes: Long, val unreadab
 
 /** Thuộc tính của một mục: [perms] dạng rwxr-xr-x, [octal] dạng 0755, chủ sở hữu [uid] / [gid], [linkTarget] nếu là liên kết mềm. Không đọc được thì để null / -1. */
 data class FileDetail(val perms: String?, val octal: String?, val uid: Int, val gid: Int, val linkTarget: String?, val isLink: Boolean)
+
+/** Mã băm của một tệp (chuỗi hex thường). */
+data class FileChecksums(val md5: String, val sha1: String, val sha256: String)
 
 /** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
 data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
@@ -325,6 +329,24 @@ object FileOps {
             }
         }
         return FileStat(files, dirs, bytes, bad)
+    }
+
+    /** MD5, SHA-1 và SHA-256 của tệp [file], tính một lượt đọc; kiểm tra [cancelled] mỗi khối. Lỗi đọc hoặc bị hủy thì trả null. */
+    fun checksum(file: File, cancelled: () -> Boolean): FileChecksums? = try {
+        val digests = listOf("MD5", "SHA-1", "SHA-256").map { MessageDigest.getInstance(it) }
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER_BYTES)
+            while (true) {
+                if (cancelled()) return null
+                val read = input.read(buffer)
+                if (read < 0) break
+                digests.forEach { it.update(buffer, 0, read) }
+            }
+        }
+        val hex = digests.map { d -> d.digest().joinToString("") { "%02x".format(it) } }
+        FileChecksums(hex[0], hex[1], hex[2])
+    } catch (_: Exception) {
+        null
     }
 
     /** Quyền, chủ sở hữu và đích liên kết của [file] (đọc bằng lstat, không theo liên kết). */

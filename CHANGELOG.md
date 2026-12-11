@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Quản lý file, hộp thoại Thông tin: thêm dòng SELinux; nút Sửa cạnh quyền (lưới rwx + octal), chủ sở hữu (uid / gid) và SELinux (chạy chmod / chown / chcon, thư mục có tùy chọn áp dụng cho cả bên trong); nút Checksum (MD5, SHA-1, SHA-256) thay nút Sao chép đường dẫn, nhấn giữ đường dẫn hoặc mã băm để sao chép.
 - Quản lý file: dán gặp mục trùng tên thì hỏi từng mục (Ghi đè / Ghi đè và đổi bản cũ thành `.bak`, đã có `.bak` thì bị thay / Bỏ qua / Hủy, có ô "Áp dụng cho tất cả"); thư mục trùng tên thì gộp, tệp trùng bị thay. Thay cho cách cũ tự đặt "tên (1)" (vẫn giữ khi chép vào chính thư mục chứa mục đó).
 - Quản lý file: chạm một tệp hiện hộp thoại giữa màn hình gồm Mở nhanh, Chỉnh sửa (mở bằng ứng dụng thứ ba), Thông tin, Chia sẻ, Đổi tên và Chọn nhiều (đánh dấu tệp đã chọn như nhấn giữ). Thẻ hành động khi đang chọn gọn lại còn Sao chép / Di chuyển / Xóa / Khác (Khác chứa Đổi tên và Thông tin). FileProvider thêm `root-path` để mở và chia sẻ tệp ở bộ nhớ ngoài. Thêm icon `bar_share.svg`.
 - Quản lý file: menu ba chấm đổi từ hộp thoại sang menu thả xuống (popup; kính thì menu kính phóng ra từ nút) gồm sắp xếp theo tên / ngày / kích thước (mục đang dùng có dấu tick và mũi tên chiều) và Hiện tệp ẩn. "Tạo thư mục" / "Tạo tệp" chuyển sang nút nổi (+) góc dưới phải, bấm hiện menu hai mục; nút ẩn khi đang chọn mục hoặc chờ dán. Thêm icon `fab_add.svg`.
