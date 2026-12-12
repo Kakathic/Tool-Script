@@ -204,6 +204,7 @@
     <string name="cfg_subapp_missing_config">%1$s: sub-app \"%2$s\" is missing config (path to its main.toml), ignored</string>
     <string name="cfg_url_missing">%1$s: url \"%2$s\" is missing url, ignored</string>
     <string name="cfg_url_invalid">%1$s: url \"%2$s\" has an invalid address \"%3$s\" (only http:// or https:// is allowed), ignored</string>
+    <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" has cwd \"%3$s\" that is not an absolute path (must start with /), using the default folder</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" is invalid, using page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" was removed, using live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" is invalid, using live</string>
@@ -316,6 +317,13 @@
 
     <!-- Quản lý file -->
     <string name="files_title">File manager</string>
+    <string name="terminal_title">Terminal</string>
+    <string name="terminal_hint">Enter a command…</string>
+    <string name="terminal_copy">Copy output</string>
+    <string name="terminal_clear">Clear screen</string>
+    <string name="terminal_send">Run</string>
+    <string name="terminal_stop">Stop (Ctrl-C)</string>
+    <string name="terminal_exit">Exit code: %1$d</string>
     <string name="files_options">Options</string>
     <string name="files_sort_name">Sort by name</string>
     <string name="files_sort_date">Sort by date modified</string>

@@ -119,6 +119,12 @@ page  = "pages/types/url.toml"
 
 [[group.item]]
 type  = "link"
+title = "terminal"
+desc  = "Thẻ mở trang Terminal gõ lệnh"
+page  = "pages/types/terminal.toml"
+
+[[group.item]]
+type  = "link"
 title = "subapp"
 desc  = "Thẻ mở app phụ có cấu hình TOML riêng, tạo lối tắt"
 page  = "pages/types/subapp.toml"

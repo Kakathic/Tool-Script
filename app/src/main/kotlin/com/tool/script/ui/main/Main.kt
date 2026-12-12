@@ -2,6 +2,7 @@ package com.tool.script.ui.main
 
 import android.content.Context
 import com.tool.script.FileManagerActivity
+import com.tool.script.TerminalActivity
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import com.tool.script.R
@@ -672,6 +673,7 @@ fun MainScreen(
                     onOpenLog = { feedback.openLog(it) },
                     onDeleteLog = { feedback.deleteLog(it) },
                     onOpenFiles = { FileManagerActivity.open(context) },
+                    onOpenTerminal = { TerminalActivity.open(context) },
                     edge = drawerEdge,
                 )
                 // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.

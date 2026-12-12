@@ -72,6 +72,14 @@
             android:theme="@style/Theme.ToolScript"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Terminal (menu 3 gạch và type terminal): cùng cách xử lý đổi cấu hình như Quản lý file để lệnh đang chạy không bị hủy khi xoay màn hình. exported=false: chỉ mở từ trong app. -->
+        <activity
+            android:name=".TerminalActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|density|fontScale|layoutDirection|locale|colorMode"
+            android:exported="false"
+            android:theme="@style/Theme.ToolScript"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Chia sẻ tệp log đầy đủ (cache/logs) và tệp từ Quản lý file cho ứng dụng khác -->
         <provider
             android:name="androidx.core.content.FileProvider"

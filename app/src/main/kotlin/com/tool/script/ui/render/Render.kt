@@ -2,6 +2,7 @@ package com.tool.script.ui.render
 
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
+import com.tool.script.TerminalActivity
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
 import androidx.compose.animation.animateColorAsState
@@ -338,6 +339,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.Link -> LinkItem(item, env, modifier, enabled, inGroup)
             ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
             ItemType.Url -> UrlItem(item, env, modifier, enabled, inGroup)
+            ItemType.Terminal -> TerminalItem(item, modifier, enabled, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
@@ -1441,6 +1443,34 @@ private fun UrlItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boo
                 } catch (_: ActivityNotFoundException) {
                     env.feedback.toast(R.string.url_open_failed)
                 }
+            },
+        )
+    }
+}
+
+/**
+ * Thẻ `type = "terminal"`: bấm thì mở trang Terminal (Activity riêng). Mỗi thẻ một phiên theo `id` (không có id thì theo tiêu đề), giữ lại khi đóng trang;
+ * `cwd` là thư mục mở đầu, `init` là lệnh chạy sẵn khi mở phiên lần đầu.
+ */
+@Composable
+private fun TerminalItem(item: Item, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val context = LocalContext.current
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_open_in_new),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            onClick = withTapHaptic {
+                TerminalActivity.open(context, key = "type:" + (item.id ?: item.title), title = item.title, cwd = item.cwd, init = item.initCmd)
             },
         )
     }

@@ -29,7 +29,9 @@ enum class ItemType(val key: String) {
     /** Thẻ mở một app phụ có cấu hình TOML riêng (xem docs/schema.md, mục app phụ). Không lưu giá trị. */
     SubApp("subapp"),
     /** Thẻ mở một liên kết web ngay trong app (Custom Tabs) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `url`). */
-    Url("url");
+    Url("url"),
+    /** Thẻ mở trang Terminal (gõ lệnh, chạy bằng trình thực thi của app) khi bấm; mỗi thẻ một phiên theo `id`. Không lưu giá trị (xem docs/schema.md, mục `terminal`). */
+    Terminal("terminal");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -121,6 +123,9 @@ data class Item(
     val config: String? = null,
     // url: địa chỉ http / https mở bằng Custom Tabs khi bấm thẻ
     val url: String? = null,
+    // terminal: thư mục mở đầu (đường dẫn tuyệt đối) và lệnh chạy sẵn khi mở phiên lần đầu
+    val cwd: String? = null,
+    val initCmd: String? = null,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -268,7 +273,7 @@ object TomlParser {
     private val RAW_KEYS = setOf(
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
-        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url",
+        "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url", "cwd",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -286,7 +291,7 @@ object TomlParser {
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
-        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url",
+        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -649,6 +654,12 @@ object TomlParser {
             }
         }
 
+        if (type == ItemType.Terminal) {
+            // cwd phải là đường dẫn tuyệt đối; sai thì bỏ qua cwd (dùng thư mục mặc định) và báo cảnh báo.
+            val rawCwd = t.str("cwd")?.trim().orEmpty()
+            if (rawCwd.isNotEmpty() && !rawCwd.startsWith("/")) warnings += AppText.get(R.string.cfg_terminal_cwd_invalid, label, title, rawCwd)
+        }
+
         if (type == ItemType.AppList) {
             // `get` của applist đã đổi tên thành `options-sh`: báo khóa cũ, và thiếu `options-sh` thì bỏ item.
             if (!t.str("get").isNullOrBlank()) warnings += AppText.get(R.string.cfg_applist_get_renamed, label, title)
@@ -822,6 +833,8 @@ object TomlParser {
             ext = t.str("ext")?.split(",", ";", " ")?.map { it.trim().removePrefix(".").lowercase() }?.filter { it.isNotEmpty() }.orEmpty(),
             config = if (type == ItemType.SubApp) t.str("config")?.trim() else null,
             url = if (type == ItemType.Url) t.str("url")?.trim() else null,
+            cwd = if (type == ItemType.Terminal) t.str("cwd")?.trim()?.takeIf { it.startsWith("/") } else null,
+            initCmd = if (type == ItemType.Terminal) t.str("init")?.trim()?.takeIf { it.isNotEmpty() } else null,
         )
     }
 }
@@ -1055,7 +1068,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }

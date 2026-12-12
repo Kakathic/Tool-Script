@@ -270,6 +270,26 @@ Mục đầu của ngăn menu 3 gạch mở **Quản lý file** (Activity riêng
 - Menu Tùy chọn (icon ba chấm): sắp xếp, hiện tệp ẩn, tạo thư mục, tạo tệp.
 - Chạm vào tệp chưa làm gì (xem / mở tệp để bản sau). Chưa vào được thư mục cần root (dùng quyền "Truy cập tất cả tệp" của app).
 
+### 5.4 Terminal (menu 3 gạch và `type = "terminal"`)
+
+Mục thứ hai của ngăn menu 3 gạch (sau Quản lý file) mở **Terminal** (Activity riêng, `TerminalActivity`, cùng chủ đề / ngôn ngữ / giao diện kính). Thẻ `type = "terminal"` trong TOML mở cùng trang đó.
+
+- Gõ từng lệnh ở ô nhập dưới đáy rồi bấm nút Gửi (hoặc Enter); nút ↑ ↓ duyệt lại lệnh đã gõ. Lệnh chạy bằng trình thực thi của app (su → ROM → adb → thường), đầu ra hiện theo thời gian thực, hiểu màu ANSI, `\r` ghi đè dòng và các mã xóa dòng / xóa màn hình như log. Nút Gửi đổi thành nút Dừng (Ctrl-C, giết cả cây tiến trình) khi đang chạy.
+- Phiên giữ thư mục hiện tại (`cd`), các biến đã đặt (`a=1`, `export B=2`, `unset`) và lịch sử lệnh giữa các lệnh; thư mục hiện tại hiện phía trên ô nhập. Phiên nằm ở bộ nhớ app: đóng trang rồi mở lại vẫn còn, lệnh đang chạy chạy tiếp khi đóng trang; mất khi tắt app. Menu 3 gạch có một phiên riêng; mỗi thẻ `terminal` một phiên riêng theo `id` (không có `id` thì theo `title`).
+- `clear` (hoặc `cls`) xóa màn hình, `exit` đóng trang. Thanh trên có Sao chép đầu ra và Xóa màn hình. Đầu ra chọn được chữ; đang ở cuối thì tự cuộn theo đầu ra mới.
+- Mỗi lệnh là một tiến trình riêng (không có stdin / PTY): chương trình toàn màn hình hoặc đòi nhập tương tác (vim, top, `read`) không dùng được. Việc giữ biến cần `env -0` (toybox, Android 7+ thường có); không có thì chỉ giữ thư mục.
+- Thẻ `terminal`: `cwd` là thư mục mở đầu (phải bắt đầu bằng `/`, sai thì báo cảnh báo và dùng gốc bộ nhớ trong), `init` là lệnh chạy sẵn khi phiên mở lần đầu (hiện trong đầu ra như lệnh gõ tay). Cả hai chỉ dùng khi phiên chưa có. Không lưu giá trị, không dùng được trong dialog.
+
+```toml
+[[item]]
+type  = "terminal"
+id    = "dev_shell"
+title = "Terminal"
+desc  = "Gõ lệnh trực tiếp"
+cwd   = "/storage/emulated/0/ToolScript"
+init  = "echo Xin chào"
+```
+
 ## 6. Các trường chung của item
 
 | Trường | Bắt buộc | Mô tả |
@@ -302,6 +322,7 @@ Mục đầu của ngăn menu 3 gạch mở **Quản lý file** (Activity riêng
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
+| `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
 | `radio` | `options`, `default`, `script` (hiện sẵn mọi lựa chọn, mỗi dòng một nút tròn) |

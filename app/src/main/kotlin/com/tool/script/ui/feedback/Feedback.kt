@@ -402,7 +402,7 @@ private fun ansiColor(c: AnsiTerminal.Color, dark: Boolean): Color {
 }
 
 /** Kiểu Compose của một ô chữ; null khi là chữ thường không cần kiểu riêng. */
-private fun spanOf(style: AnsiTerminal.Style, errorColor: Color, textColor: Color, backgroundColor: Color, dark: Boolean): SpanStyle? {
+internal fun spanOf(style: AnsiTerminal.Style, errorColor: Color, textColor: Color, backgroundColor: Color, dark: Boolean): SpanStyle? {
     if (style == AnsiTerminal.Style.DEFAULT) return null
     var fg = style.fg?.let { ansiColor(it, dark) } ?: if (style.error) errorColor else null
     var bg = style.bg?.let { ansiColor(it, dark) }

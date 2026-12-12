@@ -1,0 +1,15 @@
+# type = "terminal": bấm thẻ mở trang Terminal (gõ lệnh, chạy bằng trình thực thi của app). Mỗi thẻ một phiên theo id, giữ lại khi đóng trang.
+# Trường riêng (đều không bắt buộc): cwd (thư mục mở đầu, đường dẫn tuyệt đối), init (lệnh chạy sẵn khi mở phiên lần đầu).
+
+[[item]]
+type  = "text"
+title = "terminal"
+desc  = "Không lưu giá trị, không có script. Bấm thẻ mở trang Terminal; đóng trang rồi mở lại vẫn giữ thư mục, biến và đầu ra."
+
+[[item]]
+type  = "terminal"
+id    = "demo_terminal"
+title = "Terminal"
+desc  = "Mở ở ToolScript, chạy sẵn một lệnh chào"
+cwd   = "/storage/emulated/0/ToolScript"
+init  = "echo Xin chào từ terminal; pwd"
