@@ -272,6 +272,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var infoDetail by remember { mutableStateOf<FileDetail?>(null) }
     var infoSelinux by remember { mutableStateOf<String?>(null) }
     var attrReload by remember { mutableIntStateOf(0) }
+    var checksumItem by remember { mutableStateOf<FileItem?>(null) }
     var editAttr by remember { mutableStateOf<AttrEdit?>(null) }
     var task by remember { mutableStateOf<FileTask?>(null) }
     var lastTask by remember { mutableStateOf<FileTask?>(null) }
@@ -295,6 +296,8 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     // Hộp thoại Thông tin: duyệt thư mục (tính dung lượng) ở luồng nền; đóng hộp thoại thì hủy.
     LaunchedEffect(infoItems) {
         infoStat = null
+        checksumItem = null
+        editAttr = null
         val items = infoItems ?: return@LaunchedEffect
         infoStat = withContext(Dispatchers.IO) { FileOps.scan(items.map { it.file }) { !isActive } }
     }
@@ -704,12 +707,24 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         }
 
         // Thông tin: một mục thì đầy đủ (đường dẫn, loại, dung lượng, ngày sửa, quyền, chủ sở hữu, SELinux); nhiều mục thì tổng hợp.
-        // Bấm Sửa thì cùng hộp thoại này đổi sang form sửa quyền / chủ sở hữu / SELinux (chmod / chown / chcon qua trình thực thi của app); Hủy hoặc Back quay lại Thông tin.
+        // Bấm Sửa hoặc Checksum thì cùng hộp thoại này đổi sang form sửa (chmod / chown / chcon qua trình thực thi của app) hoặc màn hình mã băm; Hủy / Đóng / Back quay lại Thông tin.
         // Không dùng hai BlurDialog cùng lúc: chúng chung một chỗ ở Scaffold gốc nên nội dung bị trộn.
         val editing = editAttr
+        val summing = checksumItem
+        val copyText: (String) -> Unit = { text ->
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("text", text))
+            Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+        }
         BlurDialog(
             show = infoItems != null,
-            onDismissRequest = { if (editAttr != null) editAttr = null else infoItems = null },
+            onDismissRequest = {
+                when {
+                    editAttr != null -> editAttr = null
+                    checksumItem != null -> checksumItem = null
+                    else -> infoItems = null
+                }
+            },
             title = if (editing != null) {
                 stringResource(
                     when (editing.kind) {
@@ -718,17 +733,19 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         AttrKind.Selinux -> R.string.files_edit_selinux
                     },
                 )
+            } else if (summing != null) {
+                stringResource(R.string.files_info_checksum)
             } else if (lastInfo.size == 1) {
                 lastInfo.first().name
             } else {
                 stringResource(R.string.files_info_many, lastInfo.size)
             },
-            summary = editing?.item?.name,
+            summary = editing?.item?.name ?: summing?.name,
             centered = true,
             fullScreen = true,
         ) {
-            if (editing != null) {
-                AttrEditContent(
+            when {
+                editing != null -> AttrEditContent(
                     edit = editing,
                     onCancel = { editAttr = null },
                     onDone = {
@@ -736,20 +753,17 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         attrReload++
                     },
                 )
-            } else {
-                InfoContent(
+                summing != null -> ChecksumContent(item = summing, onCopy = copyText, onBack = { checksumItem = null })
+                else -> InfoContent(
                     items = lastInfo,
                     parentDir = dir,
                     stat = infoStat,
                     detail = infoDetail,
                     selinux = infoSelinux,
                     dateFormat = dateFormat,
-                    onCopy = { text ->
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("text", text))
-                        Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
-                    },
+                    onCopy = copyText,
                     onEdit = { kind -> lastInfo.singleOrNull()?.let { editAttr = AttrEdit(kind, it, infoDetail, infoSelinux) } },
+                    onChecksum = { lastInfo.singleOrNull()?.let { checksumItem = it } },
                     onClose = { infoItems = null },
                 )
             }
@@ -1166,6 +1180,38 @@ private fun ConflictContent(ask: ConflictAsk) {
     }
 }
 
+/** Màn hình mã băm của một tệp: tự tính MD5, SHA-1, SHA-256 khi mở; nhấn giữ một mã để sao chép; Hủy / Đóng quay lại Thông tin (đang tính thì dừng). */
+@Composable
+private fun ChecksumContent(item: FileItem, onCopy: (String) -> Unit, onBack: () -> Unit) {
+    var sums by remember(item.path) { mutableStateOf<FileChecksums?>(null) }
+    var failed by remember(item.path) { mutableStateOf(false) }
+    var running by remember(item.path) { mutableStateOf(true) }
+    LaunchedEffect(item.path) {
+        running = true
+        val result = withContext(Dispatchers.IO) { FileOps.checksum(item.file) { !isActive } }
+        sums = result
+        failed = result == null
+        running = false
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (running) InfoRow(stringResource(R.string.files_info_checksum), stringResource(R.string.files_info_calculating))
+            if (failed) InfoRow(stringResource(R.string.files_info_checksum), stringResource(R.string.files_info_checksum_failed))
+            sums?.let {
+                InfoRow("MD5", it.md5, onLongClick = { onCopy(it.md5) })
+                InfoRow("SHA-1", it.sha1, onLongClick = { onCopy(it.sha1) })
+                InfoRow("SHA-256", it.sha256, onLongClick = { onCopy(it.sha256) })
+            }
+        }
+        DialogButton(
+            text = stringResource(if (running) R.string.action_cancel else R.string.action_close),
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth(),
+            primary = !running,
+        )
+    }
+}
+
 /** Mục thuộc tính có thể sửa trong hộp thoại Thông tin. */
 private enum class AttrKind { Perms, Owner, Selinux }
 
@@ -1183,20 +1229,15 @@ private fun InfoContent(
     dateFormat: DateFormat,
     onCopy: (String) -> Unit,
     onEdit: (AttrKind) -> Unit,
+    onChecksum: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
     val single = items.singleOrNull()
     val calculating = stringResource(R.string.files_info_calculating)
-    // Checksum chỉ cho một tệp; đổi mục thì bỏ kết quả cũ.
+    // Checksum chỉ cho một tệp.
     val canSum = single != null && !single.isDir
-    var sums by remember(single?.path) { mutableStateOf<FileChecksums?>(null) }
-    var sumsFailed by remember(single?.path) { mutableStateOf(false) }
-    var summing by remember(single?.path) { mutableStateOf(false) }
-    var sumJob by remember(single?.path) { mutableStateOf<Job?>(null) }
-    DisposableEffect(single?.path) { onDispose { sumJob?.cancel() } }
     val copyAllPaths = { onCopy(items.joinToString("\n") { it.path }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(
@@ -1254,13 +1295,6 @@ private fun InfoContent(
                 if (selinux != null) {
                     InfoRow(stringResource(R.string.files_info_selinux), selinux, onEdit = { onEdit(AttrKind.Selinux) })
                 }
-                if (summing) InfoRow(stringResource(R.string.files_info_checksum), calculating)
-                if (sumsFailed) InfoRow(stringResource(R.string.files_info_checksum), stringResource(R.string.files_info_checksum_failed))
-                sums?.let {
-                    InfoRow("MD5", it.md5, onLongClick = { onCopy(it.md5) })
-                    InfoRow("SHA-1", it.sha1, onLongClick = { onCopy(it.sha1) })
-                    InfoRow("SHA-256", it.sha256, onLongClick = { onCopy(it.sha256) })
-                }
             }
             if (stat != null && stat.unreadable > 0) {
                 Text(
@@ -1271,30 +1305,7 @@ private fun InfoContent(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (canSum && single != null) {
-                DialogButton(
-                    text = stringResource(if (summing) R.string.action_cancel else R.string.files_info_checksum),
-                    onClick = {
-                        if (summing) {
-                            sumJob?.cancel()
-                        } else {
-                            sums = null
-                            sumsFailed = false
-                            summing = true
-                            sumJob = scope.launch {
-                                try {
-                                    val result = withContext(Dispatchers.IO) { FileOps.checksum(single.file) { !isActive } }
-                                    sums = result
-                                    sumsFailed = result == null
-                                } finally {
-                                    summing = false
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            if (canSum) DialogButton(text = stringResource(R.string.files_info_checksum), onClick = onChecksum, modifier = Modifier.weight(1f))
             DialogButton(text = stringResource(R.string.action_close), onClick = onClose, modifier = Modifier.weight(1f), primary = true)
         }
     }
