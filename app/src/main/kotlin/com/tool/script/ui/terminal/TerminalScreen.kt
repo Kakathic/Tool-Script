@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -175,6 +176,7 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.isScrollInProgress }.collect { moving -> if (!moving) follow = scroll.value >= scroll.maxValue - 24 }
     }
+    LaunchedEffect(field.text) { follow = true; scroll.scrollTo(scroll.maxValue) }
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.maxValue }.collect { max -> if (follow) scroll.scrollTo(max) }
     }
@@ -318,6 +320,48 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
+                                Text(
+                                    text = session.cwd + " $",
+                                    color = scheme.onSurfaceVariantSummary,
+                                    style = MiuixTheme.textStyles.body2,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.StartEllipsis,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AppTextField(
+                                        value = field,
+                                        onValueChange = { v ->
+                                            val old = field
+                                            val at = v.selection.min - 1
+                                            val inserted = if (v.text.length == old.text.length + 1 && at >= 0 && v.selection.collapsed) v.text[at] else null
+                                            val onlyInsert = inserted != null && StringBuilder(v.text).deleteCharAt(at).toString() == old.text
+                                            when {
+                                                // Enter trên bàn phím mềm thêm một dòng mới: coi là gửi lệnh (dán nhiều dòng thì giữ nguyên).
+                                                onlyInsert && inserted == '\n' -> submit(old.text)
+                                                onlyInsert && ctrl -> {
+                                                    ctrl = false
+                                                    ctrlKey(inserted!!)
+                                                }
+                                                else -> field = v
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        label = stringResource(R.string.terminal_hint),
+                                        maxLines = 4,
+                                        insideMargin = DpSize(16.dp, 12.dp),
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                                    )
+                                    SendButton(running = session.running) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        if (session.running) session.cancel() else submit(field.text)
+                                    }
+                                }
                             }
                         }
 
@@ -344,7 +388,7 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                             },
                         )
 
-                        // Thanh nhập ở đáy: thư mục hiện tại, rồi hàng [↑ ↓] [ô nhập] [Gửi / Dừng]. Nâng lên theo bàn phím.
+                        // Chỉ còn hàng phím phụ ghim ở đáy, nâng lên theo bàn phím; ô nhập nằm cuối vùng đầu ra.
                         Column(
                             Modifier
                                 .align(Alignment.BottomCenter)
@@ -354,52 +398,11 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                                 .imePadding()
                                 .navigationBarsPadding(),
                         ) {
-                            Text(
-                                text = session.cwd,
-                                color = scheme.onSurfaceVariantSummary,
-                                style = MiuixTheme.textStyles.body2,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.StartEllipsis,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                            )
                             ExtraKeys(ctrl = ctrl, onKey = { key ->
                                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onKey(key)
                             })
-                            Row(
-                                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                AppTextField(
-                                    value = field,
-                                    onValueChange = { v ->
-                                        val old = field
-                                        val at = v.selection.min - 1
-                                        val inserted = if (v.text.length == old.text.length + 1 && at >= 0 && v.selection.collapsed) v.text[at] else null
-                                        val onlyInsert = inserted != null && StringBuilder(v.text).deleteCharAt(at).toString() == old.text
-                                        when {
-                                            // Enter trên bàn phím mềm thêm một dòng mới: coi là gửi lệnh (dán nhiều dòng thì giữ nguyên).
-                                            onlyInsert && inserted == '\n' -> submit(old.text)
-                                            onlyInsert && ctrl -> {
-                                                ctrl = false
-                                                ctrlKey(inserted!!)
-                                            }
-                                            else -> field = v
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    label = stringResource(R.string.terminal_hint),
-                                    maxLines = 4,
-                                    insideMargin = DpSize(16.dp, 12.dp),
-                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                                )
-                                SendButton(running = session.running) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    if (session.running) session.cancel() else submit(field.text)
-                                }
-                            }
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
