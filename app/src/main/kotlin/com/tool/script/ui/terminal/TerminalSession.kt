@@ -106,6 +106,52 @@ class TerminalSession(val key: String, startCwd: String) {
         }
     }
 
+    /** Kết quả hoàn tất Tab: thay đoạn [start, end) của dòng lệnh bằng [replacement]. */
+    class Completion(val start: Int, val end: Int, val replacement: String)
+
+    /**
+     * Hoàn tất tên tệp / thư mục (phím Tab) cho từ đang gõ ở vị trí [cursor] của [line]: liệt kê thư mục bằng `ls` qua trình thực thi của app (root đọc được cả thư mục hệ thống).
+     * Một kết quả thì điền hết (thư mục thêm `/`, tệp thêm dấu cách); nhiều kết quả thì điền phần đầu chung và in danh sách vào đầu ra. Không có gì để điền thì trả null.
+     */
+    suspend fun complete(line: String, cursor: Int): Completion? {
+        val before = line.substring(0, cursor.coerceIn(0, line.length))
+        var start = before.length
+        while (start > 0 && !(before[start - 1].isWhitespace() && (start < 2 || before[start - 2] != '\\'))) start--
+        val raw = before.substring(start).replace("\\ ", " ")
+        val slash = raw.lastIndexOf('/')
+        val dirPart = if (slash >= 0) raw.substring(0, slash + 1) else ""
+        val prefix = raw.substring(slash + 1)
+        val dirPath = when {
+            dirPart.startsWith("/") -> dirPart
+            dirPart.isEmpty() -> cwd
+            else -> "$cwd/$dirPart"
+        }
+        val result = try {
+            ExecutorManager.current.exec("ls -1Ap ${ShellText.quote(dirPath)} 2>/dev/null", 5)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        if (!result.ok) return null
+        val names = result.output.lines()
+            .filter { it.isNotEmpty() && it.startsWith(prefix) && (prefix.startsWith(".") || !it.startsWith(".")) }
+            .sorted()
+        if (names.isEmpty()) return null
+        val completed = if (names.size == 1) names[0] else names.reduce { a, b -> a.commonPrefixWith(b) }
+        val tail = if (names.size == 1 && !completed.endsWith("/")) " " else ""
+        if (names.size > 1) {
+            lineBreak()
+            term.write("\u001b[2m" + names.take(MAX_CANDIDATES).joinToString("  ") + (if (names.size > MAX_CANDIDATES) "  …" else "") + "\u001b[0m\n")
+            dirty.set(true)
+        }
+        if (completed.length <= prefix.length && tail.isEmpty()) return null
+        return Completion(start, cursor.coerceIn(0, line.length), dirPart.escapeShell() + completed.escapeShell() + tail)
+    }
+
+    /** Thêm `\` trước ký tự đặc biệt của shell (giữ nguyên `/`). */
+    private fun String.escapeShell(): String = replace(SPECIAL) { "\\" + it.value }
+
     private fun echo(cmd: String) {
         lineBreak()
         term.write("\u001b[2m$cwd\u001b[0m \u001b[1;32m$\u001b[0m $cmd\n")
@@ -185,6 +231,8 @@ class TerminalSession(val key: String, startCwd: String) {
     private companion object {
         const val MAX_LINES = 3000
         const val MAX_HISTORY = 200
+        const val MAX_CANDIDATES = 60
+        val SPECIAL = Regex("[ \"'\\\\&;|<>()$`*?!#\\[\\]{}]")
         val NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
         val SKIP = setOf("_", "PWD", "OLDPWD", "SHLVL", "shell_progres")
     }

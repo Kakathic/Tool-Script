@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -37,12 +39,19 @@ import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
@@ -56,7 +65,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
@@ -152,9 +163,12 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
         }
     }
 
-    var text by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var field by remember { mutableStateOf(TextFieldValue("")) }
     var historyIndex by remember { mutableIntStateOf(-1) }
     var draft by remember { mutableStateOf("") }
+    // CTRL dính như Termux: phím chữ kế tiếp (gõ trên bàn phím mềm) thành Ctrl+chữ.
+    var ctrl by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     var follow by remember { mutableStateOf(true) }
     // Người dùng cuộn xong: ở cuối thì tiếp tục bám theo đầu ra mới, cuộn lên đọc thì thôi bám.
@@ -180,10 +194,16 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
         }
     }
 
+    val setText = { value: String, cursor: Int -> field = TextFieldValue(value, TextRange(cursor.coerceIn(0, value.length))) }
+    val insert = { piece: String ->
+        val sel = field.selection
+        val value = field.text.replaceRange(sel.min, sel.max, piece)
+        setText(value, sel.min + piece.length)
+    }
     val submit: (String) -> Unit = { raw ->
         val cmd = raw.trim()
         if (cmd.isNotEmpty() && !session.running) {
-            text = ""
+            setText("", 0)
             historyIndex = -1
             follow = true
             when (cmd) {
@@ -199,9 +219,9 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
     val historyUp = {
         val history = session.history
         if (history.isNotEmpty()) {
-            if (historyIndex == -1) draft = text
+            if (historyIndex == -1) draft = field.text
             historyIndex = if (historyIndex == -1) history.size - 1 else (historyIndex - 1).coerceAtLeast(0)
-            text = history[historyIndex]
+            setText(history[historyIndex], history[historyIndex].length)
         }
     }
     val historyDown = {
@@ -209,9 +229,57 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
             historyIndex++
             if (historyIndex >= session.history.size) {
                 historyIndex = -1
-                text = draft
+                setText(draft, draft.length)
             } else {
-                text = session.history[historyIndex]
+                setText(session.history[historyIndex], session.history[historyIndex].length)
+            }
+        }
+    }
+    val pageHeight = with(density) { (LocalConfiguration.current.screenHeightDp * 0.6f).dp.toPx() }
+    // Ctrl+chữ như terminal thật (không có PTY nên chỉ các phím hữu ích với ô nhập): C dừng lệnh / xóa ô, L xóa màn hình, D thoát (ô trống), U xóa tới đầu, K xóa tới cuối, A / E về đầu / cuối, W xóa từ trước con trỏ.
+    val ctrlKey = { c: Char ->
+        val cur = field.selection.min
+        when (c.lowercaseChar()) {
+            'c' -> if (session.running) session.cancel() else setText("", 0)
+            'l' -> session.clear()
+            'd' -> if (field.text.isEmpty()) onClose()
+            'u' -> setText(field.text.substring(cur), 0)
+            'k' -> setText(field.text.substring(0, cur), cur)
+            'a' -> setText(field.text, 0)
+            'e' -> setText(field.text, field.text.length)
+            'w' -> {
+                val head = field.text.substring(0, cur).trimEnd()
+                val keep = head.lastIndexOf(' ') + 1
+                setText(field.text.substring(0, keep) + field.text.substring(cur), keep)
+            }
+            else -> Unit
+        }
+    }
+    val onKey: (TermKey) -> Unit = { key ->
+        when (key) {
+            TermKey.Esc -> {
+                ctrl = false
+                historyIndex = -1
+                setText("", 0)
+            }
+            TermKey.Slash -> insert("/")
+            TermKey.Dash -> insert("-")
+            TermKey.Pipe -> insert("|")
+            TermKey.Home -> setText(field.text, 0)
+            TermKey.End -> setText(field.text, field.text.length)
+            TermKey.Left -> setText(field.text, field.selection.min - 1)
+            TermKey.Right -> setText(field.text, field.selection.max + 1)
+            TermKey.Up -> historyUp()
+            TermKey.Down -> historyDown()
+            TermKey.PgUp -> scope.launch { scroll.animateScrollBy(-pageHeight) }
+            TermKey.PgDn -> scope.launch { scroll.animateScrollBy(pageHeight) }
+            TermKey.Ctrl -> ctrl = !ctrl
+            TermKey.Tab -> scope.launch {
+                val done = session.complete(field.text, field.selection.min)
+                if (done != null) {
+                    val value = field.text.replaceRange(done.start, done.end, done.replacement)
+                    setText(value, done.start + done.replacement.length)
+                }
             }
         }
     }
@@ -295,18 +363,31 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                                 overflow = TextOverflow.StartEllipsis,
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                             )
+                            ExtraKeys(ctrl = ctrl, onKey = { key ->
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onKey(key)
+                            })
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                HistoryButton("↑") { historyUp() }
-                                HistoryButton("↓") { historyDown() }
                                 AppTextField(
-                                    value = text,
+                                    value = field,
                                     onValueChange = { v ->
-                                        // Enter trên bàn phím mềm thêm một dòng mới ở cuối: coi là gửi lệnh (dán nhiều dòng thì giữ nguyên).
-                                        if (v.endsWith("\n") && v.length == text.length + 1) submit(text) else text = v
+                                        val old = field
+                                        val at = v.selection.min - 1
+                                        val inserted = if (v.text.length == old.text.length + 1 && at >= 0 && v.selection.collapsed) v.text[at] else null
+                                        val onlyInsert = inserted != null && StringBuilder(v.text).deleteCharAt(at).toString() == old.text
+                                        when {
+                                            // Enter trên bàn phím mềm thêm một dòng mới: coi là gửi lệnh (dán nhiều dòng thì giữ nguyên).
+                                            onlyInsert && inserted == '\n' -> submit(old.text)
+                                            onlyInsert && ctrl -> {
+                                                ctrl = false
+                                                ctrlKey(inserted!!)
+                                            }
+                                            else -> field = v
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                     label = stringResource(R.string.terminal_hint),
@@ -316,7 +397,7 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                                 )
                                 SendButton(running = session.running) {
                                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    if (session.running) session.cancel() else submit(text)
+                                    if (session.running) session.cancel() else submit(field.text)
                                 }
                             }
                         }
@@ -328,16 +409,80 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
     }
 }
 
+/** Phím của hàng phím phụ (giống Termux): [Ctrl] là phím dính, [repeat] là phím giữ để lặp (mũi tên). */
+private enum class TermKey(val label: String, val repeat: Boolean = false) {
+    Esc("ESC"), Slash("/"), Dash("-"), Home("HOME"), Up("↑", true), End("END"), PgUp("PGUP"),
+    Tab("TAB"), Ctrl("CTRL"), Pipe("|"), Left("←", true), Down("↓", true), Right("→", true), PgDn("PGDN"),
+}
+
+private val KEY_ROWS = listOf(
+    listOf(TermKey.Esc, TermKey.Slash, TermKey.Dash, TermKey.Home, TermKey.Up, TermKey.End, TermKey.PgUp),
+    listOf(TermKey.Tab, TermKey.Ctrl, TermKey.Pipe, TermKey.Left, TermKey.Down, TermKey.Right, TermKey.PgDn),
+)
+
+/**
+ * Hàng phím phụ kiểu Termux (hai hàng bảy phím đều nhau) phía trên ô nhập, vì bàn phím điện thoại khó gõ ký hiệu và mũi tên.
+ * ESC xóa ô nhập; ↑ ↓ duyệt lịch sử; ← → HOME END đưa con trỏ; PGUP / PGDN cuộn đầu ra; TAB hoàn tất tên tệp; CTRL dính (sáng khi bật) rồi gõ một chữ (C, L, D, U, K, A, E, W).
+ */
 @Composable
-private fun HistoryButton(label: String, onClick: () -> Unit) {
+private fun ExtraKeys(ctrl: Boolean, onKey: (TermKey) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        KEY_ROWS.forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { key -> ExtraKey(key, active = key == TermKey.Ctrl && ctrl, modifier = Modifier.weight(1f), onKey = onKey) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtraKey(key: TermKey, active: Boolean, modifier: Modifier, onKey: (TermKey) -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    var pressed by remember { mutableStateOf(false) }
+    val currentOnKey by rememberUpdatedState(onKey)
+    val background = when {
+        active -> scheme.primary
+        pressed -> scheme.onSurface.copy(alpha = 0.18f)
+        else -> scheme.onSurface.copy(alpha = 0.08f)
+    }
     Box(
-        Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
+        modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(background)
+            .pointerInput(key) {
+                detectTapGestures(onPress = {
+                    pressed = true
+                    try {
+                        currentOnKey(key)
+                        // Mũi tên: giữ thì lặp sau 400ms, mỗi 60ms.
+                        if (key.repeat) {
+                            coroutineScope {
+                                val repeating = launch {
+                                    delay(400)
+                                    while (true) {
+                                        currentOnKey(key)
+                                        delay(60)
+                                    }
+                                }
+                                tryAwaitRelease()
+                                repeating.cancel()
+                            }
+                        } else {
+                            tryAwaitRelease()
+                        }
+                    } finally {
+                        pressed = false
+                    }
+                })
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = MiuixTheme.colorScheme.onSurfaceVariantActions, fontSize = 18.sp)
+        Text(
+            text = key.label,
+            color = if (active) scheme.onPrimary else scheme.onSurface,
+            fontSize = if (key.label.length > 1 && key.label[0].isLetter()) 12.sp else 16.sp,
+        )
     }
 }
 

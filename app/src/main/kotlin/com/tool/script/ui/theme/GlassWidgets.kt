@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Velocity
@@ -125,6 +126,53 @@ private fun Modifier.guardNestedScroll(): Modifier {
 fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    enabled: Boolean = true,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    cornerRadius: Dp = TextFieldCornerRadius,
+    insideMargin: DpSize,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    trailingIcon: @Composable (() -> Unit)? = null,
+) {
+    if (LocalGlassEnabled.current) {
+        GlassTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier.guardNestedScroll(),
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            label = label,
+            enabled = enabled,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            trailingIcon = trailingIcon,
+        )
+    } else {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier.guardNestedScroll(),
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            label = label,
+            enabled = enabled,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            trailingIcon = trailingIcon,
+        )
+    }
+}
+
+/** Như [AppTextField] bản chuỗi nhưng dùng [TextFieldValue] để đọc / đặt vị trí con trỏ (Terminal: phím ← → HOME END, Tab). */
+@Suppress("DEPRECATION")
+@Composable
+fun AppTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "",
     enabled: Boolean = true,
