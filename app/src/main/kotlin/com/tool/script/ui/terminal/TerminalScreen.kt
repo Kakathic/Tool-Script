@@ -267,7 +267,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var composing by remember { mutableStateOf(false) }
     var composeText by remember { mutableStateOf(TextFieldValue()) }
     var refocus by remember { mutableIntStateOf(0) }
-    // Toàn màn hình (menu): ẩn thanh trên và thanh hệ thống; thoát bằng bấm Back hệ thống hai lần liên tiếp.
+    // Toàn màn hình (menu): ẩn thanh trên và thanh điều hướng (vẫn giữ thanh trạng thái để xem đồng hồ); thoát bằng bấm Back hệ thống hai lần liên tiếp.
     val view = LocalView.current
     var fullscreen by remember { mutableStateOf(false) }
     var lastBack by remember { mutableLongStateOf(0L) }
@@ -278,9 +278,9 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         if (fullscreen && controller != null) {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
         }
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+        onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
     }
     BackHandler(enabled = fullscreen) {
         val now = System.currentTimeMillis()
