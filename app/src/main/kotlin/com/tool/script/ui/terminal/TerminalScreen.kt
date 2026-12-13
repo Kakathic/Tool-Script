@@ -1182,7 +1182,7 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
         Text(
             text = key.label,
             color = if (active) scheme.onPrimary else scheme.onSurface,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
         )
     }
