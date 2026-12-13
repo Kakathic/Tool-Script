@@ -494,6 +494,7 @@ private fun TerminalView(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
@@ -609,6 +610,7 @@ private fun TerminalView(
             .pointerInput(cellW, cellH, session) {
                 detectTapGestures(onLongPress = { p ->
                     if (session.isStarted) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         // Nhấn giữ vào chữ: chọn cả từ; vào chỗ trống: chỉ hiện menu Dán.
                         val (line, c) = cellAt(p)
                         val emu = session.emu
@@ -854,14 +856,17 @@ private fun TerminalView(
             }
             val barY = if (startRow >= 2) startRow * cellH - with(density) { 52.dp.toPx() } else (endRow + 1) * cellH + handlePx
             FloatingBar(
-                at = Offset((selNow[1] * cellW).coerceAtLeast(0f), barY.coerceAtLeast(0f)),
+                at = Offset(selNow[1] * cellW, barY),
+                bounds = size,
                 labels = listOf(stringResource(R.string.terminal_copy_sel) to doCopy, stringResource(R.string.terminal_paste) to { sel = null; onPaste() }),
             )
         }
         val pasteNow = pasteAt
         if (pasteNow != null && selNow == null) {
             FloatingBar(
-                at = Offset(pasteNow.x, (pasteNow.y - with(density) { 64.dp.toPx() }).coerceAtLeast(0f)),
+                at = Offset(pasteNow.x, pasteNow.y - with(density) { 64.dp.toPx() }),
+                bounds = size,
+                center = true,
                 labels = listOf(stringResource(R.string.terminal_paste) to { pasteAt = null; onPaste() }),
             )
         }
@@ -944,13 +949,24 @@ private fun SelectionHandle(pos: Offset, sizePx: Float, onDrag: (Offset) -> Unit
     }
 }
 
-/** Thanh nổi nhỏ (Sao chép / Dán) đặt tại [at] của vùng terminal. */
+/**
+ * Thanh nổi nhỏ (Sao chép / Dán) đặt gần [at] của vùng terminal. Đo kích thước thật của thanh rồi kẹp vào trong [bounds]
+ * (không tràn ra mép trái / phải / trên / dưới); [center] căn giữa thanh theo [at].x.
+ */
 @Composable
-private fun FloatingBar(at: Offset, labels: List<Pair<String, () -> Unit>>) {
+private fun FloatingBar(at: Offset, bounds: IntSize, labels: List<Pair<String, () -> Unit>>, center: Boolean = false) {
     val scheme = MiuixTheme.colorScheme
+    val margin = with(LocalDensity.current) { 8.dp.toPx() }
+    var barSize by remember { mutableStateOf(IntSize.Zero) }
+    val measured = barSize.width > 0
+    val rawX = if (center) at.x - barSize.width / 2f else at.x
+    val x = rawX.coerceIn(margin, (bounds.width - barSize.width - margin).coerceAtLeast(margin))
+    val y = at.y.coerceIn(margin, (bounds.height - barSize.height - margin).coerceAtLeast(margin))
     Row(
         Modifier
-            .offset { IntOffset(at.x.toInt(), at.y.toInt()) }
+            .onSizeChanged { barSize = it }
+            .offset { IntOffset(x.toInt(), y.toInt()) }
+            .alpha(if (measured) 1f else 0f)
             .shadow(6.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.surfaceContainer),
