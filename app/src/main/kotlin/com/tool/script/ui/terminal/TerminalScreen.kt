@@ -269,6 +269,10 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var composing by remember { mutableStateOf(false) }
     var composeText by remember { mutableStateOf(TextFieldValue()) }
     var refocus by remember { mutableIntStateOf(0) }
+    // Trang SYM của hàng phím phụ đang bật: lúc đó ô nhập ẩn của terminal mới bật gợi ý / soạn chữ của bàn phím (xem TerminalView.suggestions).
+    var symPage by remember { mutableStateOf(false) }
+    // Hàng phím bị ẩn, hoặc đang mở thanh soạn MSG (thay hàng phím): SYM tự tắt như khi trang phím biến mất.
+    LaunchedEffect(showKeys, composing) { if (!showKeys || composing) symPage = false }
     // Toàn màn hình (menu): ẩn thanh trên và thanh điều hướng (vẫn giữ thanh trạng thái để xem đồng hồ); thoát bằng bấm Back hệ thống hai lần liên tiếp.
     val view = LocalView.current
     var fullscreen by remember { mutableStateOf(false) }
@@ -422,6 +426,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     onCtrl = { ctrl = !ctrl },
                                     onPaste = paste,
                                     refocus = refocus,
+                                    suggestions = symPage,
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
                                 if (composing) {
@@ -439,11 +444,11 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                         },
                                     )
                                 } else if (showKeys) {
-                                    ExtraKeys(ctrl = ctrl, alt = alt) { key ->
+                                    ExtraKeys(ctrl = ctrl, alt = alt, symPage = symPage, onSym = { symPage = !symPage }) { key ->
                                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         when (key.kind) {
-                                            KeyKind.Code -> sendKey(key.code!!, 0)
-                                            KeyKind.Text -> sendText(key.text)
+                                            KeyKind.Code -> { sendKey(key.code!!, 0); refocus++ }
+                                            KeyKind.Text -> { sendText(key.text); refocus++ }
                                             KeyKind.Ctrl -> ctrl = !ctrl
                                             KeyKind.Alt -> alt = !alt
                                             KeyKind.Msg -> composing = true
@@ -536,6 +541,32 @@ private fun volumeUpCombo(ch: Int): Pair<TermKeyCode?, String?>? = when (ch.toCh
 
 private const val SENTINEL = " "
 
+/** Ô nhập ẩn đang soạn dở dài quá mức này thì đặt lại (tránh bộ đệm phình mãi khi bàn phím không chốt từ). */
+private const val SINK_MAX = 64
+
+/**
+ * Phần thay đổi của ô nhập ẩn so với [old]: (số Backspace cần gửi, chữ cần gõ).
+ * Bộ đệm chỉ là [SENTINEL] (vừa đặt lại): cách đơn giản, chữ thêm sau ký tự mẫu là chữ mới, mất ký tự mẫu là một Backspace.
+ * Đang soạn dở (bộ đệm còn chữ): bàn phím có thể sửa giữa chừng (chọn gợi ý, sửa chính tả), nên so khớp phần đầu chung rồi
+ * xóa phần lệch của chữ cũ và gõ phần mới; đếm theo điểm mã để emoji (cặp thay thế UTF-16) chỉ tính một Backspace.
+ */
+private fun sinkDelta(old: String, new: String): Pair<Int, String> {
+    if (old == SENTINEL) {
+        return when {
+            new.length > SENTINEL.length -> 0 to (if (new.startsWith(SENTINEL)) new.substring(SENTINEL.length) else new)
+            new.length < SENTINEL.length -> (SENTINEL.length - new.length) to ""
+            new != SENTINEL -> 0 to new
+            else -> 0 to ""
+        }
+    }
+    var p = 0
+    val n = minOf(old.length, new.length)
+    while (p < n && old[p] == new[p]) p++
+    // Không cắt đôi cặp thay thế (emoji...).
+    if (p > 0 && ((p < old.length && Character.isLowSurrogate(old[p])) || (p < new.length && Character.isLowSurrogate(new[p])))) p--
+    return old.codePointCount(p, old.length) to new.substring(p)
+}
+
 /**
  * Vùng terminal: vẽ lưới ký tự, nhận bàn phím (ô nhập ẩn bắt chữ từ bàn phím mềm, phím cứng qua onPreviewKeyEvent), cử chỉ chạm.
  * Ô nhập ẩn luôn giữ đúng một ký tự mồi: chữ thêm vào được gửi đi rồi ô được đặt lại; bị xóa bớt thì gửi Backspace.
@@ -553,6 +584,7 @@ private fun TerminalView(
     onCtrl: () -> Unit,
     onPaste: () -> Unit,
     refocus: Int,
+    suggestions: Boolean,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -570,6 +602,9 @@ private fun TerminalView(
     var tick by remember { mutableIntStateOf(0) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
+    fun resetSink() {
+        sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
+    }
     // Vùng chọn: [dòng đầu, cột đầu, dòng cuối, cột cuối] theo chỉ số dòng toàn cục.
     var sel by remember(session) { mutableStateOf<IntArray?>(null) }
     // Menu Dán nổi khi nhấn giữ vào chỗ trống (vị trí chạm).
@@ -621,7 +656,10 @@ private fun TerminalView(
             if (!pinching) zoomShow = false
         }
     }
+    LaunchedEffect(suggestions) { resetSink() }
     LaunchedEffect(refocus, session) {
+        // Phím bấm từ hàng phím phụ (mũi tên, Tab, Ctrl+C...) hoặc đổi phiên làm dòng lệnh khác đi: bộ đệm đang soạn không còn khớp.
+        resetSink()
         runCatching {
             focus.requestFocus()
             keyboard?.show()
@@ -941,16 +979,13 @@ private fun TerminalView(
         BasicTextField(
             value = sink,
             onValueChange = { v ->
-                val t = v.text
-                when {
-                    t.length > SENTINEL.length -> {
-                        val added = if (t.startsWith(SENTINEL)) t.substring(SENTINEL.length) else t
-                        if (added.isNotEmpty()) curOnText(added)
-                    }
-                    t.length < SENTINEL.length -> repeat(SENTINEL.length - t.length) { curOnKey(TermKeyCode.Backspace, 0) }
-                    t != SENTINEL -> curOnText(t)
-                }
-                sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
+                val (back, added) = sinkDelta(sink.text, v.text)
+                repeat(back) { curOnKey(TermKeyCode.Backspace, 0) }
+                if (added.isNotEmpty()) curOnText(added)
+                // Chữ vẫn được gửi cho shell ngay từng ký tự. Còn đang soạn một từ (con trỏ ở cuối) thì giữ nguyên bộ đệm để bàn phím
+                // không mất ngữ cảnh: đặt lại sau MỖI ký tự làm dải gợi ý bị xóa rồi dựng lại, nhìn như nháy khi gõ. Chốt từ (dấu cách, chọn gợi ý...) thì đặt lại.
+                val keep = v.composition != null && v.selection.collapsed && v.selection.end == v.text.length && v.text.length <= SINK_MAX
+                if (keep) sink = v else resetSink()
             },
             modifier = Modifier
                 .size(1.dp)
@@ -969,13 +1004,15 @@ private fun TerminalView(
                     val m = (if (e.isShiftPressed) KeyEncoder.SHIFT else 0) or (if (e.isAltPressed) KeyEncoder.ALT else 0) or (if (e.isCtrlPressed) KeyEncoder.CTRL else 0)
                     val code = mapKey(e.key)
                     when {
-                        code != null -> { curOnKey(code, m); true }
+                        code != null -> { resetSink(); curOnKey(code, m); true }
                         volUpHeld && e.utf16CodePoint > 0 -> {
+                            resetSink()
                             val combo = volumeUpCombo(e.utf16CodePoint)
                             if (combo?.first != null) curOnKey(combo.first!!, 0) else if (combo?.second != null) curOnText(combo.second!!)
                             true
                         }
                         m and (KeyEncoder.CTRL or KeyEncoder.ALT) != 0 && e.utf16CodePoint > 0 -> {
+                            resetSink()
                             curOnText(KeyEncoder.text(String(Character.toChars(e.utf16CodePoint)), m and KeyEncoder.SHIFT.inv()))
                             true
                         }
@@ -984,10 +1021,13 @@ private fun TerminalView(
                 },
             textStyle = TextStyle(color = Color.Transparent),
             cursorBrush = SolidColor(Color.Transparent),
+            // Mặc định tắt hẳn gợi ý / soạn chữ: autoCorrectEnabled = false của Compose không thêm cờ NO_SUGGESTIONS nên dải gợi ý vẫn hiện;
+            // kiểu Password thì bàn phím không gợi ý, không học từ, gõ tới đâu gửi tới đó (như Termux). Bật SYM (suggestions) thì dùng kiểu Text
+            // để có gợi ý và gõ có dấu (Telex / VNI).
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii,
+                keyboardType = if (suggestions) KeyboardType.Text else KeyboardType.Password,
             ),
         )
     }
@@ -1094,8 +1134,7 @@ private val KEYS_MAIN = listOf(
  * CTRL, ALT là phím dính (sáng khi bật, áp cho chữ / phím kế tiếp); mũi tên giữ để lặp.
  */
 @Composable
-private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
-    var symPage by remember { mutableStateOf(false) }
+private fun ExtraKeys(ctrl: Boolean, alt: Boolean, symPage: Boolean, onSym: () -> Unit, onKey: (XKey) -> Unit) {
     val rows = if (symPage) KEYS_SYM else KEYS_MAIN
     Column(
         Modifier.fillMaxWidth().background(TermBg).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
@@ -1110,7 +1149,7 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
                         modifier = Modifier.weight(1f),
                         onKey = {
                             when (it.kind) {
-                                KeyKind.Sym -> symPage = !symPage
+                                KeyKind.Sym -> onSym()
                                 else -> onKey(it)
                             }
                         },
