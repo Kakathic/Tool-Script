@@ -15,6 +15,28 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
+ * Lời nhắc kiểu Termux (ký tự @ được đổi thành dấu đô la khi ghi tệp): `~` ở thư mục home, `~/a/b` trong home, ngoài home thì đường dẫn đầy đủ;
+ * sâu quá hai cấp thì rút còn `.../cha/con`. Dùng ba dấu chấm ASCII (không phải ký tự …) để shell tính đúng độ rộng lời nhắc khi sửa dòng lệnh.
+ * Dấu `#` khi chạy root, `$` khi thường. Chạy lại mỗi lần hiện lời nhắc nên `cd` thế nào cũng cập nhật.
+ */
+private const val PROMPT_SCRIPT = """__ts_ps() {
+    typeset p="@PWD" pre rest par
+    case "@p" in
+        "@HOME") echo '~'; return ;;
+        "@HOME"/*) pre='~/'; rest="@{p#"@HOME"/}" ;;
+        /) echo /; return ;;
+        *) pre=/; rest="@{p#/}" ;;
+    esac
+    case "@rest" in
+        */*/*) par="@{rest%/*}"; par="@{par##*/}"; echo ".../@par/@{rest##*/}" ;;
+        *) echo "@pre@rest" ;;
+    esac
+}
+case "@(id -u)" in 0) __ts_c='#' ;; *) __ts_c='@' ;; esac
+PS1='@(__ts_ps) '"@__ts_c "
+"""
+
+/**
  * Một phiên Terminal: shell thật chạy trong PTY (root nếu có su, không thì sh thường), đầu ra đi qua [TerminalEmulator].
  * Sống ở bộ nhớ app: đóng màn hình rồi mở lại vẫn còn, mất khi tắt app.
  */
@@ -110,7 +132,7 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
         if (envFile != null) sb.append("[ -r ${ShellText.quote(envFile)} ] && . ${ShellText.quote(envFile)} \$\$\n")
         if (!ctx.prelude.isNullOrBlank()) sb.append(ctx.prelude).append('\n')
         sb.append("set +a\n")
-        sb.append("PS1='\$PWD \$ '\n")
+        sb.append(PROMPT_SCRIPT.replace('@', '$'))
         if (!initCmd.isNullOrBlank()) sb.append(initCmd).append('\n')
         return sb.toString()
     }

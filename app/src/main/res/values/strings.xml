@@ -325,9 +325,6 @@
     <string name="terminal_copy_sel">Copy</string>
     <string name="terminal_share">Share output</string>
     <string name="terminal_reset">Clear screen</string>
-    <string name="terminal_font_up">Larger text</string>
-    <string name="terminal_font_down">Smaller text</string>
-    <string name="terminal_font_reset">Default text size</string>
     <string name="terminal_keep_on">Keep screen on</string>
     <string name="terminal_show_keys">Extra keys</string>
     <string name="terminal_interrupt">Stop process (Ctrl+C)</string>

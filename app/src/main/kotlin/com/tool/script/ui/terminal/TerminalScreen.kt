@@ -148,6 +148,8 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import kotlin.math.roundToInt
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -288,10 +290,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             session.write(KeyEncoder.paste(text, session.emu.bracketedPaste))
         }
     }
-    val setFont = { v: Float ->
-        fontSp = v.coerceIn(6f, 30f)
-        prefs.edit().putFloat("font", fontSp).apply()
-    }
 
     val tabState = rememberPageMenuState()
     val moreState = rememberPageMenuState()
@@ -314,9 +312,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             }
         },
         MenuRow(stringResource(R.string.terminal_reset)) { session.clearScreen() },
-        MenuRow(stringResource(R.string.terminal_font_up), dividerBefore = true) { setFont(fontSp + 1f) },
-        MenuRow(stringResource(R.string.terminal_font_down)) { setFont(fontSp - 1f) },
-        MenuRow(stringResource(R.string.terminal_font_reset)) { setFont(DEFAULT_FONT_SP) },
         MenuRow(stringResource(R.string.terminal_keep_on), selected = keepOn, dividerBefore = true) {
             keepOn = !keepOn
             prefs.edit().putBoolean("keep_on", keepOn).apply()
@@ -512,6 +507,9 @@ private fun TerminalView(
     // Menu Dán nổi khi nhấn giữ vào chỗ trống (vị trí chạm).
     var pasteAt by remember(session) { mutableStateOf<Offset?>(null) }
     var volUpHeld by remember { mutableStateOf(false) }
+    var pinching by remember { mutableStateOf(false) }
+    var zoomShow by remember { mutableStateOf(false) }
+    var zoomTick by remember { mutableIntStateOf(0) }
     var lastAdded by remember(session) { mutableLongStateOf(0L) }
 
     val curOffset by rememberUpdatedState(offset)
@@ -540,6 +538,12 @@ private fun TerminalView(
             lastAdded = added
             val max = (session.emu.totalLines - session.emu.rows).coerceAtLeast(0)
             if (curOffset > max) curOnOffset(max)
+        }
+    }
+    LaunchedEffect(zoomTick) {
+        if (zoomTick > 0) {
+            delay(1000)
+            if (!pinching) zoomShow = false
         }
     }
     LaunchedEffect(tick) {
@@ -612,7 +616,7 @@ private fun TerminalView(
                 detectVerticalDragGestures(
                     onDragStart = { p -> acc = 0f; fromTop = p.y < edge },
                     onVerticalDrag = { change, dy ->
-                        if (session.isStarted) {
+                        if (session.isStarted && !pinching) {
                             change.consume()
                             val emu = session.emu
                             val special = emu.altActive || emu.mouseMode != 0
@@ -641,16 +645,18 @@ private fun TerminalView(
                 )
             }
             .pointerInput(Unit) {
-                // Chụm hai ngón đổi cỡ chữ (không chặn các cử chỉ khác).
+                // Chụm hai ngón đổi cỡ chữ: đọc ở lượt Initial và chặn các cử chỉ khác (cuộn, chạm) trong lúc chụm.
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var last = 0f
                     var base = curFontSp
                     var changed = false
                     do {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         val down = event.changes.filter { it.pressed }
                         if (down.size >= 2) {
+                            pinching = true
+                            zoomShow = true
                             val d = (down[0].position - down[1].position).getDistance()
                             if (last > 0f && d > 0f) {
                                 base = (base * d / last).coerceIn(6f, 30f)
@@ -658,11 +664,14 @@ private fun TerminalView(
                                 changed = true
                             }
                             last = d
+                            event.changes.forEach { it.consume() }
                         } else {
                             last = 0f
                         }
                     } while (event.changes.any { it.pressed })
+                    pinching = false
                     if (changed) onFontCommit()
+                    zoomTick++
                 }
             },
     ) {
@@ -754,6 +763,19 @@ private fun TerminalView(
                     paint.isFakeBoldText = false
                     paint.textSkewX = 0f
                 }
+            }
+        }
+
+        if (zoomShow) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xCC303030))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Text(text = "${(fontSp / DEFAULT_FONT_SP * 100f).roundToInt()}%", color = Color.White, fontSize = 15.sp)
             }
         }
 
