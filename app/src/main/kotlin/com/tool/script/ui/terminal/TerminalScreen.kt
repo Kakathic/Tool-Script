@@ -308,7 +308,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         MenuRow(s.title.ifBlank { stringResource(R.string.terminal_tab, s.id) }.take(28), selected = i == group.selected) { group.selected = i }
     } + MenuRow(stringResource(R.string.terminal_new_tab), dividerBefore = true) { group.add() }
     val moreRows = listOf(
-        MenuRow(stringResource(R.string.terminal_paste)) { paste() },
         MenuRow(stringResource(R.string.terminal_copy)) {
             if (session.isStarted) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -561,7 +560,7 @@ private fun TerminalView(
             delay(16)
         }
     }
-    LaunchedEffect(size, cellW, cellH) {
+    LaunchedEffect(session, size, cellW, cellH) {
         if (size.width > 0 && size.height > 0) {
             session.attach((size.height / cellH).toInt().coerceAtLeast(1), (size.width / cellW).toInt().coerceAtLeast(2))
         }
@@ -585,7 +584,7 @@ private fun TerminalView(
     LaunchedEffect(tick) {
         if (session.isStarted) onContentLong(session.emu.altActive || session.emu.totalLines > session.emu.rows)
     }
-    LaunchedEffect(refocus) {
+    LaunchedEffect(refocus, session) {
         runCatching {
             focus.requestFocus()
             keyboard?.show()
