@@ -71,9 +71,19 @@ object KeyEncoder {
         return sb.toString()
     }
 
-    /** Dán: bọc trong dấu hiệu dán an toàn nếu chương trình bật chế độ đó. */
+    /**
+     * Dán: không bao giờ tự chạy lệnh, phải bấm Enter.
+     * Chương trình bật dán an toàn (vim, nano...): bọc trong dấu hiệu dán an toàn. Còn lại (shell thường): bỏ các ký tự điều khiển (ESC...)
+     * và bỏ xuống dòng cuối; mỗi xuống dòng ở giữa được gửi kèm Ctrl+V (nhập nguyên văn) để shell giữ nó trong dòng lệnh,
+     * nhờ đó cả đoạn chạy như một lệnh khi bấm Enter thay vì từng dòng một.
+     */
     fun paste(text: String, bracketed: Boolean): String {
-        val t = text.replace("\r\n", "\r").replace('\n', '\r')
-        return if (bracketed) "\u001b[200~$t\u001b[201~" else t
+        val unified = text.replace("\r\n", "\n").replace('\r', '\n')
+        val clean = buildString { for (ch in unified) if (ch == '\n' || ch == '\t' || ch >= ' ' && ch != '\u007f') append(ch) }
+        return if (bracketed) {
+            "\u001b[200~" + clean.replace("\n", "\r") + "\u001b[201~"
+        } else {
+            clean.trimEnd('\n').replace("\n", "\u0016\n")
+        }
     }
 }
