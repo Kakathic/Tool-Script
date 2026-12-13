@@ -176,9 +176,76 @@ internal fun FileFab(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdr
     }
 }
 
+/** Cỡ nút nổi nhỏ [FileFloatingButton]. */
+internal val FloatButtonSize = 44.dp
+
+/**
+ * Nút tròn nổi nhỏ (cùng kiểu với [FileFab] nhưng gọn hơn, icon tùy chọn), dùng cho Terminal thay cho thanh trên.
+ * [state] != null: bấm mở menu [rows] (kính: menu kính vẽ ở [FileGlassMenuHost] với `onPrimary = true`; thường: popup neo theo nút);
+ * [state] == null: bấm chạy [onClick]. Kính: viên kính Miuix làm mờ nội dung phía sau qua [backdrop]; thường: nút tròn màu chính có bóng.
+ */
+@Composable
+internal fun FileFloatingButton(
+    icon: String,
+    description: String,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    rows: List<MenuRow> = emptyList(),
+    state: PageMenuState? = null,
+    onClick: () -> Unit = {},
+) {
+    val haptic = LocalHapticFeedback.current
+    val click: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        if (state != null) state.open = !state.open else onClick()
+    }
+    Box(modifier) {
+        if (LocalGlassEnabled.current) {
+            GlassFloatingActionButton(
+                onClick = click,
+                modifier = if (state != null) Modifier.glassPopupAnchor(state.anchor, FloatButtonSize / 2, floating = true) else Modifier,
+                backdrop = backdrop,
+                size = FloatButtonSize,
+            ) {
+                AsyncImage(
+                    model = Util.iconModel(icon),
+                    contentDescription = description,
+                    modifier = Modifier.size(22.dp).then(if (state != null) Modifier.glassPopupAnchorContent(state.anchor) else Modifier),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(FloatButtonSize)
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = click),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = Util.iconModel(icon),
+                    contentDescription = description,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
+                )
+            }
+            if (state != null) RowsPopup(rows, state)
+        }
+    }
+}
+
 /** Menu kính phóng ra từ nút neo [state]; chỉ vẽ khi bật giao diện kính. Đặt ở Box gốc, cùng chỗ với nút, ngoài vùng ghi [backdrop]. */
 @Composable
-internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdrop?, icon: String, iconSize: Dp) {
+internal fun BoxScope.FileGlassMenuHost(
+    rows: List<MenuRow>,
+    state: PageMenuState,
+    backdrop: Backdrop?,
+    icon: String,
+    iconSize: Dp,
+    onPrimary: Boolean = icon == AppIcons.FabAdd,
+) {
     if (!LocalGlassEnabled.current) return
     GlassIconDropdownMenu(
         show = state.open,
@@ -190,7 +257,7 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
                 colorFilter = ColorFilter.tint(
-                    if (icon == AppIcons.FabAdd) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                    if (onPrimary) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
                 ),
             )
         },

@@ -78,14 +78,12 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import coil3.compose.AsyncImage
 import com.tool.script.R
 import com.tool.script.ui.feedback.spanOf
-import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurRequests
 import com.tool.script.ui.main.DialogBlurScrim
 import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.LocalBlurRequests
 import com.tool.script.ui.main.LocalGlassBackdrop
 import com.tool.script.ui.main.ProvideCorrectWindowSize
-import com.tool.script.ui.main.TopBarIcon
 import com.tool.script.ui.main.isBlurSupported
 import com.tool.script.ui.main.rememberBarBackdrop
 import com.tool.script.ui.theme.AppTextField
@@ -99,7 +97,6 @@ import com.tool.script.util.Util
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.graphics.Paint
@@ -171,7 +168,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalView
 import android.content.Intent
 import com.tool.script.ui.files.FileGlassMenuHost
-import com.tool.script.ui.files.FileMenuButton
+import com.tool.script.ui.files.FileFloatingButton
 import com.tool.script.ui.files.MenuRow
 import com.tool.script.ui.main.rememberPageMenuState
 
@@ -244,7 +241,7 @@ private fun resolve(c: Int, default: Int): Int = when {
  * Màn hình Terminal kiểu Termux: lưới ký tự vẽ bằng Canvas, shell thật trong PTY, bàn phím mềm gõ thẳng vào shell,
  * hàng phím phụ (ESC, CTRL, ALT, mũi tên, F1-F12...), nhiều phiên, chụm hai ngón đổi cỡ chữ, vuốt để cuộn,
  * nhấn giữ để chọn chữ (hai tay cầm + thanh Sao chép / Dán).
- * Thanh trên có nút + (từ hai phiên thì thành nút chọn phiên) và menu ba chấm; nội dung dài hơn màn hình thì thanh trên ẩn, vuốt xuống để hiện lại.
+ * Không có thanh trên: hai nút tròn nổi ở góc trên phải là nút + (từ hai phiên thì thành nút chọn phiên) và menu ba chấm; thoát bằng nút Back hệ thống.
  */
 @Composable
 private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
@@ -395,7 +392,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                 Modifier
                                     .fillMaxSize()
                                     .background(TermBg)
-                                    .padding(top = if (barVisible) topInset + TopAppBarDefaults.CollapsedHeight else topInset)
+                                    .padding(top = topInset)
                                     .imePadding()
                                     .navigationBarsPadding(),
                             ) {
@@ -444,22 +441,37 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                         }
 
                         if (barVisible) {
-                            AppTopBar(
-                                title = title,
-                                onBack = onClose,
-                                backdrop = listBackdrop,
-                                scrolled = false,
-                                actions = {
-                                    if (group.sessions.size > 1) {
-                                        FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
-                                    } else {
-                                        TopBarIcon(icon = AppIcons.BarAdd, description = stringResource(R.string.terminal_new_tab), onClick = { group.add() })
-                                    }
-                                    FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
-                                },
-                            )
-                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
-                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                            // Không còn thanh trên (mũi tên + tiêu đề): hai nút menu nổi ở góc trên phải, dưới thanh trạng thái.
+                            Row(
+                                Modifier.align(Alignment.TopEnd).padding(top = topInset + 8.dp, end = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (group.sessions.size > 1) {
+                                    FileFloatingButton(
+                                        icon = AppIcons.BarTabs,
+                                        description = stringResource(R.string.terminal_sessions),
+                                        backdrop = listBackdrop,
+                                        rows = tabRows,
+                                        state = tabState,
+                                    )
+                                } else {
+                                    FileFloatingButton(
+                                        icon = AppIcons.BarAdd,
+                                        description = stringResource(R.string.terminal_new_tab),
+                                        backdrop = listBackdrop,
+                                        onClick = { group.add() },
+                                    )
+                                }
+                                FileFloatingButton(
+                                    icon = AppIcons.FabMenu,
+                                    description = stringResource(R.string.terminal_more),
+                                    backdrop = listBackdrop,
+                                    rows = moreRows,
+                                    state = moreState,
+                                )
+                            }
+                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp, onPrimary = true)
+                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp, onPrimary = true)
                         }
                     }
                 }
