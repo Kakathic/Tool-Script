@@ -589,7 +589,14 @@ private fun TerminalView(
     }
     LaunchedEffect(session, size, cellW, cellH) {
         if (size.width > 0 && size.height > 0) {
-            session.attach((size.height / cellH).toInt().coerceAtLeast(1), (size.width / cellW).toInt().coerceAtLeast(2))
+            val r = (size.height / cellH).toInt().coerceAtLeast(1)
+            val c = (size.width / cellW).toInt().coerceAtLeast(2)
+            // Đổi số cột làm chữ xếp lại, chỉ số dòng/cột của vùng chọn cũ không còn đúng nữa.
+            if (session.isStarted && (session.emu.rows != r || session.emu.cols != c)) {
+                sel = null
+                pasteAt = null
+            }
+            session.attach(r, c)
         }
     }
     // Giữ nguyên chỗ đang đọc khi có dòng mới đẩy vào scrollback; màn hình phụ thì không có scrollback.

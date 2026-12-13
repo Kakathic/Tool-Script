@@ -698,8 +698,12 @@ class TerminalEmulator(
     fun resize(newRows: Int, newCols: Int) {
         synchronized(lock) {
             if (newRows < 1 || newCols < 1 || (newRows == rows && newCols == cols)) return
-            // Màn hình chính: giữ nội dung quanh con trỏ, thiếu chỗ thì đẩy dòng đầu vào scrollback, dư chỗ thì kéo lại từ scrollback.
-            if (!altActive) {
+            val reflow = newCols != cols
+            if (reflow) {
+                // Đổi số cột (vd. phóng to/thu nhỏ chữ): xếp lại chữ theo chiều rộng mới thay vì cắt bỏ phần dư.
+                reflowMain(newRows, newCols)
+            } else if (!altActive) {
+                // Màn hình chính: giữ nội dung quanh con trỏ, thiếu chỗ thì đẩy dòng đầu vào scrollback, dư chỗ thì kéo lại từ scrollback.
                 var cyNow = cy
                 while (mainScreen.size > newRows) {
                     // Bớt dòng trống phía dưới con trỏ trước; chỉ khi con trỏ sắp ra khỏi màn hình mới đẩy dòng đầu vào scrollback.
@@ -726,6 +730,7 @@ class TerminalEmulator(
                 while (mainScreen.size > newRows) mainScreen.removeAt(mainScreen.size - 1)
                 while (mainScreen.size < newRows) mainScreen.add(Row(cols))
             }
+            // Màn hình phụ (vim, htop...) không xếp lại chữ: chương trình tự vẽ lại khi nhận SIGWINCH.
             while (altScreen.size > newRows) altScreen.removeAt(altScreen.size - 1)
             while (altScreen.size < newRows) altScreen.add(Row(cols))
             for (r in mainScreen) r.resize(newCols)
@@ -740,6 +745,157 @@ class TerminalEmulator(
             cx = cx.coerceIn(0, cols - 1)
             wrapPending = false
             tabs = BooleanArray(cols).also { for (i in 8 until cols step 8) it[i] = true }
+        }
+    }
+
+    // ------------------------------------------------------------------ xếp lại chữ khi đổi số cột
+
+    private fun isBlankCell(r: Row, i: Int) = r.chars[i] == 0 && r.bg[i] == COLOR_DEFAULT && r.attr[i] == 0
+
+    private fun isBlankRow(r: Row): Boolean {
+        for (i in 0 until r.size) if (!isBlankCell(r, i)) return false
+        return true
+    }
+
+    private fun isWideHead(cp: Int) = cp > 0 && cpWidth(cp) == 2
+
+    /** Bộ đệm ô tăng dần dùng để ghép các dòng bị tự xuống dòng thành một dòng logic. */
+    private class CellBuf {
+        var ch = IntArray(256)
+        var fg = IntArray(256)
+        var bg = IntArray(256)
+        var at = IntArray(256)
+        var len = 0
+
+        private fun ensure(n: Int) {
+            if (n <= ch.size) return
+            val m = maxOf(n, ch.size * 2)
+            ch = ch.copyOf(m)
+            fg = fg.copyOf(m)
+            bg = bg.copyOf(m)
+            at = at.copyOf(m)
+        }
+
+        fun append(r: Row, n: Int) {
+            ensure(len + n)
+            System.arraycopy(r.chars, 0, ch, len, n)
+            System.arraycopy(r.fg, 0, fg, len, n)
+            System.arraycopy(r.bg, 0, bg, len, n)
+            System.arraycopy(r.attr, 0, at, len, n)
+            len += n
+        }
+
+        fun padTo(n: Int) {
+            if (n <= len) return
+            ensure(n)
+            for (k in len until n) {
+                ch[k] = 0
+                fg[k] = COLOR_DEFAULT
+                bg[k] = COLOR_DEFAULT
+                at[k] = 0
+            }
+            len = n
+        }
+    }
+
+    /**
+     * Xếp lại toàn bộ màn hình chính và scrollback theo [newCols] cột: các dòng bị tự xuống dòng (Row.wrapped) được nối lại
+     * thành dòng logic rồi cắt lại theo chiều rộng mới, nên thu hẹp thì chữ xuống dòng, nới rộng thì chữ nối lại.
+     * Con trỏ được đưa theo đúng ký tự cũ. Dòng trống dưới cùng bị bỏ, phần thừa phía trên chuyển vào scrollback.
+     */
+    private fun reflowMain(newRows: Int, newCols: Int) {
+        val oldCols = cols
+        // Khi đang ở màn hình phụ, con trỏ của màn hình chính nằm trong savedMain.
+        val sv = if (altActive) savedMain else null
+        val curX = if (altActive) (sv?.cx ?: 0) else cx
+        val curY = if (altActive) (sv?.cy ?: 0) else cy
+        val pend = if (altActive) (sv?.wrap ?: false) else wrapPending
+
+        val old = ArrayList<Row>(scrollback.size + mainScreen.size)
+        old.addAll(scrollback)
+        old.addAll(mainScreen)
+        val curRow = scrollback.size + curY.coerceIn(0, mainScreen.size - 1)
+        val curCol = curX.coerceIn(0, oldCols - 1) + if (pend) 1 else 0
+
+        // Dòng cuối có nội dung (hoặc chứa con trỏ); các dòng trống phía dưới bị bỏ.
+        var last = curRow
+        for (i in old.size - 1 downTo curRow + 1) {
+            if (!isBlankRow(old[i])) {
+                last = i
+                break
+            }
+        }
+
+        val out = ArrayList<Row>()
+        val buf = CellBuf()
+        var newCurRow = 0
+        var newCurCol = 0
+        var i = 0
+        while (i <= last) {
+            var j = i
+            while (j < old.size - 1 && old[j].wrapped) j++
+            buf.len = 0
+            var cursorPos = -1
+            for (k in i..j) {
+                val r = old[k]
+                var n = r.size
+                if (k < j) {
+                    // Dòng bị tự xuống dòng: bỏ ô đệm trống ở cuối nếu ký tự rộng bị đẩy xuống dòng sau.
+                    if (n > 0 && r.chars[n - 1] == 0 && isWideHead(old[k + 1].chars[0])) n--
+                } else {
+                    while (n > 0 && isBlankCell(r, n - 1)) n--
+                }
+                if (k == curRow) cursorPos = buf.len + curCol
+                buf.append(r, n)
+            }
+            if (cursorPos >= 0) buf.padTo(cursorPos + 1)
+
+            val len = buf.len
+            if (len == 0) {
+                out.add(Row(newCols))
+            } else {
+                var start = 0
+                while (start < len) {
+                    var end = minOf(start + newCols, len)
+                    // Không tách đôi ký tự rộng: nửa đầu ở cuối dòng thì đẩy cả ký tự xuống dòng sau.
+                    if (end < len && end - start > 1 && buf.ch[end] == WIDE_TAIL) end--
+                    val row = Row(newCols)
+                    val n = end - start
+                    System.arraycopy(buf.ch, start, row.chars, 0, n)
+                    System.arraycopy(buf.fg, start, row.fg, 0, n)
+                    System.arraycopy(buf.bg, start, row.bg, 0, n)
+                    System.arraycopy(buf.at, start, row.attr, 0, n)
+                    row.wrapped = end < len
+                    if (cursorPos in start until end) {
+                        newCurRow = out.size
+                        newCurCol = cursorPos - start
+                    }
+                    out.add(row)
+                    start = end
+                }
+            }
+            i = j + 1
+        }
+
+        // Neo phần dưới cùng của nội dung vào đáy màn hình, nhưng luôn giữ con trỏ trong màn hình.
+        val total = out.size
+        val firstShown = (total - newRows).coerceAtLeast(0).coerceAtMost(newCurRow)
+        val newScroll = ArrayList<Row>(out.subList(0, firstShown))
+        if (newScroll.size > maxScrollback) newScroll.subList(0, newScroll.size - maxScrollback).clear()
+        val newScreen = ArrayList<Row>(out.subList(firstShown, minOf(total, firstShown + newRows)))
+        while (newScreen.size < newRows) newScreen.add(Row(newCols))
+
+        scrollback.clear()
+        scrollback.addAll(newScroll)
+        mainScreen = newScreen
+
+        val newCy = (newCurRow - firstShown).coerceIn(0, newRows - 1)
+        val newCx = newCurCol.coerceIn(0, newCols - 1)
+        if (altActive) {
+            if (sv != null) savedMain = Saved(newCx, newCy, sv.fg, sv.bg, sv.attr, false, sv.origin, sv.g0, sv.g1, sv.shift)
+        } else {
+            cy = newCy
+            cx = newCx
         }
     }
 
