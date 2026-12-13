@@ -214,6 +214,9 @@ fun TerminalHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: In
 }
 
 private val TermBg = Color(0xFF000000)
+
+/** Màu chữ / icon trên nền đen của thanh phím phụ và thanh soạn văn bản (không đổi theo chủ đề sáng / màu động). */
+private val TermFg = Color(0xFFE6E6E6)
 private val TermFgInt = 0xFFE5E5E5.toInt()
 private val TermBgInt = 0xFF000000.toInt()
 private const val SelInt = 0x663B82F6
@@ -1095,7 +1098,7 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
     var symPage by remember { mutableStateOf(false) }
     val rows = if (symPage) KEYS_SYM else KEYS_MAIN
     Column(
-        Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().background(TermBg).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         rows.forEach { row ->
@@ -1126,7 +1129,7 @@ private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val canSend = value.text.isNotBlank()
     Row(
-        Modifier.fillMaxWidth().background(scheme.surface).padding(6.dp),
+        Modifier.fillMaxWidth().background(TermBg).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -1134,7 +1137,7 @@ private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
             Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(scheme.onSurface.copy(alpha = 0.08f))
+                .background(TermFg.copy(alpha = 0.12f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
@@ -1142,7 +1145,7 @@ private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
                 model = Util.iconModel(AppIcons.BarClose),
                 contentDescription = stringResource(R.string.terminal_compose_close),
                 modifier = Modifier.size(20.dp),
-                colorFilter = ColorFilter.tint(scheme.onSurface),
+                colorFilter = ColorFilter.tint(TermFg),
             )
         }
         Box(
@@ -1150,7 +1153,7 @@ private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
                 .weight(1f)
                 .heightIn(min = 40.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(scheme.onSurface.copy(alpha = 0.08f))
+                .background(TermFg.copy(alpha = 0.12f))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -1158,12 +1161,12 @@ private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
                 value = value,
                 onValueChange = onValue,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                textStyle = TextStyle(color = scheme.onSurface, fontSize = 15.sp),
+                textStyle = TextStyle(color = TermFg, fontSize = 15.sp),
                 cursorBrush = SolidColor(scheme.primary),
                 maxLines = 6,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                 decorationBox = { inner ->
-                    if (value.text.isEmpty()) Text(text = stringResource(R.string.terminal_compose_hint), color = scheme.onSurface.copy(alpha = 0.4f), fontSize = 15.sp)
+                    if (value.text.isEmpty()) Text(text = stringResource(R.string.terminal_compose_hint), color = TermFg.copy(alpha = 0.4f), fontSize = 15.sp)
                     inner()
                 },
             )
@@ -1193,7 +1196,7 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
     val currentOnKey by rememberUpdatedState(onKey)
     val background = when {
         active -> scheme.primary
-        pressed -> scheme.onSurface.copy(alpha = 0.18f)
+        pressed -> TermFg.copy(alpha = 0.18f)
         else -> Color.Transparent
     }
     Box(
@@ -1231,7 +1234,7 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
     ) {
         Text(
             text = key.label,
-            color = if (active) scheme.onPrimary else scheme.onSurface,
+            color = if (active) scheme.onPrimary else TermFg,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
         )
