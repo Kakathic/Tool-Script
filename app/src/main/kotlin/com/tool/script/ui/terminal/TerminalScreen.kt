@@ -148,6 +148,12 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
 import kotlin.math.roundToInt
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.offset
@@ -374,7 +380,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                             KeyKind.Text -> sendText(key.text)
                                             KeyKind.Ctrl -> ctrl = !ctrl
                                             KeyKind.Alt -> alt = !alt
-                                            KeyKind.Fn -> Unit
                                         }
                                     }
                                 }
@@ -571,6 +576,32 @@ private fun TerminalView(
         return (first + r) to c
     }
 
+    val scope = rememberCoroutineScope()
+    var flingJob by remember { mutableStateOf<Job?>(null) }
+    var scrollAcc by remember { mutableFloatStateOf(0f) }
+
+    // Áp một đoạn cuộn [dy] (px): màn hình chính cuộn scrollback, màn hình phụ gửi mũi tên, chương trình bật chuột nhận lăn chuột.
+    fun scrollBy(dy: Float, pos: Offset) {
+        if (!session.isStarted) return
+        scrollAcc += dy
+        val lines = (scrollAcc / cellH).toInt()
+        if (lines == 0) return
+        scrollAcc -= lines * cellH
+        val emu = session.emu
+        when {
+            emu.mouseMode != 0 -> {
+                val c = (pos.x / cellW).toInt().coerceIn(0, emu.cols - 1)
+                val r = (pos.y / cellH).toInt().coerceIn(0, emu.rows - 1)
+                repeat(kotlin.math.abs(lines).coerceAtMost(5)) { emu.sendMouse(if (lines > 0) 64 else 65, c, r, true) }
+            }
+            emu.altActive -> repeat(kotlin.math.abs(lines).coerceAtMost(10)) { curOnKey(if (lines > 0) TermKeyCode.Up else TermKeyCode.Down, 0) }
+            else -> {
+                val max = (emu.totalLines - emu.rows).coerceAtLeast(0)
+                curOnOffset((curOffset + lines).coerceIn(0, max))
+            }
+        }
+    }
+
     Box(
         modifier
             .background(TermBg)
@@ -597,6 +628,7 @@ private fun TerminalView(
                         tick++
                     }
                 }, onTap = { p ->
+                    flingJob?.cancel()
                     sel = null
                     pasteAt = null
                     showKeyboard()
@@ -610,34 +642,42 @@ private fun TerminalView(
                 })
             }
             .pointerInput(cellW, cellH, session) {
-                var acc = 0f
                 var fromTop = false
                 val edge = 40.dp.toPx()
+                val tracker = VelocityTracker()
                 detectVerticalDragGestures(
-                    onDragStart = { p -> acc = 0f; fromTop = p.y < edge },
+                    onDragStart = { p ->
+                        flingJob?.cancel()
+                        scrollAcc = 0f
+                        fromTop = p.y < edge
+                        tracker.resetTracking()
+                    },
                     onVerticalDrag = { change, dy ->
                         if (session.isStarted && !pinching) {
                             change.consume()
+                            tracker.addPosition(change.uptimeMillis, change.position)
                             val emu = session.emu
                             val special = emu.altActive || emu.mouseMode != 0
                             // Màn hình phụ / chuột: chỉ vuốt xuống từ mép trên mới hiện thanh trên (không gửi phím).
                             if (!special || fromTop) onSwipe(dy)
-                            if (special && fromTop && dy > 0f) return@detectVerticalDragGestures
-                            acc += dy
-                            val lines = (acc / cellH).toInt()
-                            if (lines != 0) {
-                                acc -= lines * cellH
-                                when {
-                                    emu.mouseMode != 0 -> {
-                                        val (_, c) = cellAt(change.position)
-                                        val r = (change.position.y / cellH).toInt().coerceIn(0, emu.rows - 1)
-                                        repeat(kotlin.math.abs(lines).coerceAtMost(5)) { emu.sendMouse(if (lines > 0) 64 else 65, c, r, true) }
-                                    }
-                                    emu.altActive -> repeat(kotlin.math.abs(lines).coerceAtMost(10)) { curOnKey(if (lines > 0) TermKeyCode.Up else TermKeyCode.Down, 0) }
-                                    else -> {
-                                        val max = (emu.totalLines - emu.rows).coerceAtLeast(0)
-                                        curOnOffset((curOffset + lines).coerceIn(0, max))
-                                    }
+                            if (!(special && fromTop && dy > 0f)) scrollBy(dy, change.position)
+                        }
+                    },
+                    onDragEnd = {
+                        // Vuốt có đà: sau khi nhấc tay, cuộn tiếp và giảm dần theo vận tốc ngón tay.
+                        val v = tracker.calculateVelocity().y
+                        val emu = if (session.isStarted) session.emu else null
+                        val special = emu != null && (emu.altActive || emu.mouseMode != 0)
+                        if (emu != null && !pinching && kotlin.math.abs(v) > 200f && !(special && fromTop)) {
+                            val pos = Offset(size.width / 2f, size.height / 2f)
+                            flingJob = scope.launch {
+                                var last = 0f
+                                AnimationState(initialValue = 0f, initialVelocity = v).animateDecay(exponentialDecay(frictionMultiplier = 0.7f)) {
+                                    val d = value - last
+                                    last = value
+                                    scrollBy(d, pos)
+                                    val atEnd = !special && ((velocity > 0f && curOffset >= (emu.totalLines - emu.rows).coerceAtLeast(0)) || (velocity < 0f && curOffset <= 0))
+                                    if (atEnd) cancelAnimation()
                                 }
                             }
                         }
@@ -927,33 +967,25 @@ private fun FloatingBar(at: Offset, labels: List<Pair<String, () -> Unit>>) {
     }
 }
 
-private enum class KeyKind { Code, Text, Ctrl, Alt, Fn }
+private enum class KeyKind { Code, Text, Ctrl, Alt }
 
 private class XKey(val label: String, val kind: KeyKind, val code: TermKeyCode? = null, val text: String = "", val repeat: Boolean = false)
 
 private fun code(label: String, c: TermKeyCode, repeat: Boolean = false) = XKey(label, KeyKind.Code, c, repeat = repeat)
 private fun txt(label: String, text: String = label) = XKey(label, KeyKind.Text, text = text)
 
-private val FN_KEY = XKey("FN", KeyKind.Fn)
-
 private val KEYS_MAIN = listOf(
-    listOf(code("ESC", TermKeyCode.Escape), txt("/"), txt("-"), code("HOME", TermKeyCode.Home), code("↑", TermKeyCode.Up, true), code("END", TermKeyCode.End), code("PGUP", TermKeyCode.PageUp), FN_KEY),
-    listOf(code("TAB", TermKeyCode.Tab), XKey("CTRL", KeyKind.Ctrl), XKey("ALT", KeyKind.Alt), code("←", TermKeyCode.Left, true), code("↓", TermKeyCode.Down, true), code("→", TermKeyCode.Right, true), code("PGDN", TermKeyCode.PageDown), txt("|")),
-)
-
-private val KEYS_FN = listOf(
-    listOf(code("F1", TermKeyCode.F1), code("F2", TermKeyCode.F2), code("F3", TermKeyCode.F3), code("F4", TermKeyCode.F4), code("F5", TermKeyCode.F5), code("F6", TermKeyCode.F6), code("F7", TermKeyCode.F7), FN_KEY),
-    listOf(code("F8", TermKeyCode.F8), code("F9", TermKeyCode.F9), code("F10", TermKeyCode.F10), code("F11", TermKeyCode.F11), code("F12", TermKeyCode.F12), txt("~"), txt("\\"), txt("_")),
+    listOf(code("ESC", TermKeyCode.Escape), txt("/"), txt("-"), code("HOME", TermKeyCode.Home), code("↑", TermKeyCode.Up, true), code("END", TermKeyCode.End), code("PGUP", TermKeyCode.PageUp)),
+    listOf(code("TAB", TermKeyCode.Tab), XKey("CTRL", KeyKind.Ctrl), XKey("ALT", KeyKind.Alt), code("←", TermKeyCode.Left, true), code("↓", TermKeyCode.Down, true), code("→", TermKeyCode.Right, true), code("PGDN", TermKeyCode.PageDown)),
 )
 
 /**
- * Hàng phím phụ kiểu Termux (hai hàng tám phím): ESC / - HOME ↑ END PGUP và TAB CTRL ALT ← ↓ → PGDN |.
- * CTRL, ALT là phím dính (sáng khi bật, áp cho chữ / phím kế tiếp). FN đổi sang trang F1-F12 và các ký hiệu ~ \ _.
+ * Hàng phím phụ kiểu Termux (hai hàng bảy phím): ESC / - HOME ↑ END PGUP và TAB CTRL ALT ← ↓ → PGDN.
+ * CTRL, ALT là phím dính (sáng khi bật, áp cho chữ / phím kế tiếp); mũi tên giữ để lặp.
  */
 @Composable
 private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
-    var fnPage by remember { mutableStateOf(false) }
-    val rows = if (fnPage) KEYS_FN else KEYS_MAIN
+    val rows = KEYS_MAIN
     Column(
         Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -963,9 +995,9 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
                 row.forEach { key ->
                     ExtraKey(
                         key = key,
-                        active = (key.kind == KeyKind.Ctrl && ctrl) || (key.kind == KeyKind.Alt && alt) || (key.kind == KeyKind.Fn && fnPage),
+                        active = (key.kind == KeyKind.Ctrl && ctrl) || (key.kind == KeyKind.Alt && alt),
                         modifier = Modifier.weight(1f),
-                        onKey = { if (it.kind == KeyKind.Fn) fnPage = !fnPage else onKey(it) },
+                        onKey = onKey,
                     )
                 }
             }
