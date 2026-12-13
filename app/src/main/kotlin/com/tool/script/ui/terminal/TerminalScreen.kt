@@ -148,6 +148,7 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.exponentialDecay
@@ -256,6 +257,9 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var offset by remember(session) { mutableIntStateOf(0) }
     var ctrl by remember { mutableStateOf(false) }
     var alt by remember { mutableStateOf(false) }
+    var composing by remember { mutableStateOf(false) }
+    var composeText by remember { mutableStateOf(TextFieldValue()) }
+    var refocus by remember { mutableIntStateOf(0) }
     // Thanh trên: nội dung dài hơn màn hình (hoặc đang ở màn hình phụ) thì ẩn; vuốt xuống hiện lại, vuốt lên / gõ phím thì ẩn tiếp.
     var contentLong by remember(session) { mutableStateOf(false) }
     var forceShow by remember(session) { mutableStateOf(true) }
@@ -363,6 +367,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     onKey = sendKey,
                                     onCtrl = { ctrl = !ctrl },
                                     onPaste = paste,
+                                    refocus = refocus,
                                     onSwipe = { dy ->
                                         if (dy > 0f) forceShow = true else if (dy < 0f) forceShow = false
                                     },
@@ -372,7 +377,21 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     },
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
-                                if (showKeys) {
+                                if (composing) {
+                                    ComposeBar(
+                                        value = composeText,
+                                        onValue = { composeText = it },
+                                        onSend = {
+                                            // Mỗi dòng được gửi như gõ Enter; Enter cuối để chạy luôn. Thanh vẫn mở để trả lời tiếp.
+                                            sendText(composeText.text.trimEnd('\n', '\r') + "\n")
+                                            composeText = TextFieldValue()
+                                        },
+                                        onClose = {
+                                            composing = false
+                                            refocus++
+                                        },
+                                    )
+                                } else if (showKeys) {
                                     ExtraKeys(ctrl = ctrl, alt = alt) { key ->
                                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         when (key.kind) {
@@ -380,6 +399,8 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                             KeyKind.Text -> sendText(key.text)
                                             KeyKind.Ctrl -> ctrl = !ctrl
                                             KeyKind.Alt -> alt = !alt
+                                            KeyKind.Msg -> composing = true
+                                            KeyKind.Sym -> Unit
                                         }
                                     }
                                 }
@@ -489,6 +510,7 @@ private fun TerminalView(
     onKey: (TermKeyCode, Int) -> Unit,
     onCtrl: () -> Unit,
     onPaste: () -> Unit,
+    refocus: Int,
     onSwipe: (Float) -> Unit,
     onContentLong: (Boolean) -> Unit,
     modifier: Modifier,
@@ -555,7 +577,7 @@ private fun TerminalView(
     LaunchedEffect(tick) {
         if (session.isStarted) onContentLong(session.emu.altActive || session.emu.totalLines > session.emu.rows)
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(refocus) {
         runCatching {
             focus.requestFocus()
             keyboard?.show()
@@ -983,15 +1005,23 @@ private fun FloatingBar(at: Offset, bounds: IntSize, labels: List<Pair<String, (
     }
 }
 
-private enum class KeyKind { Code, Text, Ctrl, Alt }
+private enum class KeyKind { Code, Text, Ctrl, Alt, Sym, Msg }
 
 private class XKey(val label: String, val kind: KeyKind, val code: TermKeyCode? = null, val text: String = "", val repeat: Boolean = false)
 
 private fun code(label: String, c: TermKeyCode, repeat: Boolean = false) = XKey(label, KeyKind.Code, c, repeat = repeat)
 private fun txt(label: String, text: String = label) = XKey(label, KeyKind.Text, text = text)
 
+private val SYM_KEY = XKey("SYM", KeyKind.Sym)
+
+/** Trang ký tự đặc biệt (nút SYM): bấm một ký tự thì gõ vào shell rồi quay về trang chính. */
+private val KEYS_SYM = listOf(
+    listOf(txt("/"), txt("-"), txt("|"), txt("~"), txt("\\"), txt("_"), txt("\"")),
+    listOf(txt("'"), txt("&"), txt("*"), txt(";"), txt("$"), txt(">"), SYM_KEY),
+)
+
 private val KEYS_MAIN = listOf(
-    listOf(code("ESC", TermKeyCode.Escape), txt("/"), txt("-"), code("HOME", TermKeyCode.Home), code("↑", TermKeyCode.Up, true), code("END", TermKeyCode.End), code("PGUP", TermKeyCode.PageUp)),
+    listOf(code("ESC", TermKeyCode.Escape), SYM_KEY, XKey("MSG", KeyKind.Msg), code("HOME", TermKeyCode.Home), code("↑", TermKeyCode.Up, true), code("END", TermKeyCode.End), code("PGUP", TermKeyCode.PageUp)),
     listOf(code("TAB", TermKeyCode.Tab), XKey("CTRL", KeyKind.Ctrl), XKey("ALT", KeyKind.Alt), code("←", TermKeyCode.Left, true), code("↓", TermKeyCode.Down, true), code("→", TermKeyCode.Right, true), code("PGDN", TermKeyCode.PageDown)),
 )
 
@@ -1001,7 +1031,8 @@ private val KEYS_MAIN = listOf(
  */
 @Composable
 private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
-    val rows = KEYS_MAIN
+    var symPage by remember { mutableStateOf(false) }
+    val rows = if (symPage) KEYS_SYM else KEYS_MAIN
     Column(
         Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1011,12 +1042,88 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
                 row.forEach { key ->
                     ExtraKey(
                         key = key,
-                        active = (key.kind == KeyKind.Ctrl && ctrl) || (key.kind == KeyKind.Alt && alt),
+                        active = (key.kind == KeyKind.Ctrl && ctrl) || (key.kind == KeyKind.Alt && alt) || (key.kind == KeyKind.Sym && symPage),
                         modifier = Modifier.weight(1f),
-                        onKey = onKey,
+                        onKey = {
+                            when (it.kind) {
+                                KeyKind.Sym -> symPage = !symPage
+                                else -> {
+                                    if (symPage && it.kind == KeyKind.Text) symPage = false
+                                    onKey(it)
+                                }
+                            }
+                        },
                     )
                 }
             }
+        }
+    }
+}
+
+/** Thanh soạn văn bản nhiều dòng: nút đóng, ô nhập (Enter xuống dòng), nút gửi. Thay hàng phím phụ khi mở. */
+@Composable
+private fun ComposeBar(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, onSend: () -> Unit, onClose: () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val canSend = value.text.isNotBlank()
+    Row(
+        Modifier.fillMaxWidth().background(scheme.surface).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(scheme.onSurface.copy(alpha = 0.08f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarClose),
+                contentDescription = stringResource(R.string.terminal_compose_close),
+                modifier = Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(scheme.onSurface),
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(scheme.onSurface.copy(alpha = 0.08f))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValue,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle = TextStyle(color = scheme.onSurface, fontSize = 15.sp),
+                cursorBrush = SolidColor(scheme.primary),
+                maxLines = 6,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                decorationBox = { inner ->
+                    if (value.text.isEmpty()) Text(text = stringResource(R.string.terminal_compose_hint), color = scheme.onSurface.copy(alpha = 0.4f), fontSize = 15.sp)
+                    inner()
+                },
+            )
+        }
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(scheme.primary.copy(alpha = if (canSend) 1f else 0.35f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = canSend, onClick = onSend),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarCheck),
+                contentDescription = stringResource(R.string.terminal_compose_send),
+                modifier = Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(scheme.onPrimary),
+            )
         }
     }
 }

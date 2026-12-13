@@ -325,6 +325,9 @@
     <string name="terminal_interrupt">Dừng tiến trình (Ctrl+C)</string>
     <string name="terminal_more">Thêm</string>
     <string name="terminal_sessions">Danh sách phiên</string>
+    <string name="terminal_compose_hint">Nhập văn bản (Enter = xuống dòng)</string>
+    <string name="terminal_compose_send">Gửi</string>
+    <string name="terminal_compose_close">Đóng</string>
     <string name="terminal_tab">Phiên %1$d</string>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>
