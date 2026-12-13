@@ -330,8 +330,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             showKeys = !showKeys
             prefs.edit().putBoolean("keys", showKeys).apply()
         },
-        MenuRow(stringResource(R.string.terminal_interrupt), dividerBefore = true) { session.write("\u0003") },
-        MenuRow(stringResource(R.string.terminal_close_tab)) { if (!group.close(group.selected)) onClose() },
+        MenuRow(stringResource(R.string.terminal_close_tab), dividerBefore = true) { if (!group.close(group.selected)) onClose() },
     ).let { rows ->
         // Shell đã chết thì có thêm mục mở lại; Đóng tất cả luôn ở cuối.
         val restart = if (!session.alive) listOf(MenuRow(stringResource(R.string.terminal_restart)) { session.restart() }) else emptyList()

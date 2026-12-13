@@ -322,7 +322,6 @@
     <string name="terminal_reset">Xóa màn hình</string>
     <string name="terminal_keep_on">Giữ màn hình sáng</string>
     <string name="terminal_show_keys">Phím phụ</string>
-    <string name="terminal_interrupt">Dừng tiến trình (Ctrl+C)</string>
     <string name="terminal_more">Thêm</string>
     <string name="terminal_sessions">Danh sách phiên</string>
     <string name="terminal_compose_hint">Nhập văn bản (Enter = xuống dòng)</string>

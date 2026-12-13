@@ -327,7 +327,6 @@
     <string name="terminal_reset">Clear screen</string>
     <string name="terminal_keep_on">Keep screen on</string>
     <string name="terminal_show_keys">Extra keys</string>
-    <string name="terminal_interrupt">Stop process (Ctrl+C)</string>
     <string name="terminal_more">More</string>
     <string name="terminal_sessions">Sessions</string>
     <string name="terminal_compose_hint">Type a message (Enter = new line)</string>
