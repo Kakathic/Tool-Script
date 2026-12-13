@@ -702,7 +702,10 @@ class TerminalEmulator(
             if (!altActive) {
                 var cyNow = cy
                 while (mainScreen.size > newRows) {
-                    if (cyNow > 0) {
+                    // Bớt dòng trống phía dưới con trỏ trước; chỉ khi con trỏ sắp ra khỏi màn hình mới đẩy dòng đầu vào scrollback.
+                    if (cyNow < mainScreen.size - 1) {
+                        mainScreen.removeAt(mainScreen.size - 1)
+                    } else if (cyNow > 0) {
                         scrollback.add(mainScreen.removeAt(0))
                         scrollbackAdded++
                         cyNow--

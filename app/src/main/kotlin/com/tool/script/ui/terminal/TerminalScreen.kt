@@ -793,9 +793,10 @@ private fun TerminalView(
                             var fc = resolve(fgIdx, TermFgInt)
                             var bc = resolve(row.bg[x], TermBgInt)
                             if (attr and A_INVERSE != 0) { val tmp = fc; fc = bc; bc = tmp }
-                            if (showCursor && li == cursorLine && x == emu.cx) { val tmp = fc; fc = bc; bc = tmp; if (fc == bc) fc = TermBgInt }
                             if (selection != null && (li > selection[0] || (li == selection[0] && x >= selection[1])) && (li < selection[2] || (li == selection[2] && x <= selection[3]))) bc = SelInt
                             if (attr and A_FAINT != 0) fc = (fc and 0x00FFFFFF) or (0x99 shl 24)
+                            // Con trỏ: luôn là khối trắng, chữ bên dưới đen, bất kể màu / đảo màu của ô.
+                            if (showCursor && li == cursorLine && x == emu.cx) { fc = TermBgInt; bc = TermFgInt }
                             fgs[x] = fc
                             bgs[x] = bc
                         }
