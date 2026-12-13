@@ -180,9 +180,9 @@ internal fun FileFab(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdr
 internal val FloatButtonSize = 44.dp
 
 /**
- * Nút tròn nổi nhỏ (cùng kiểu với [FileFab] nhưng gọn hơn, icon tùy chọn), dùng cho Terminal thay cho thanh trên.
- * [state] != null: bấm mở menu [rows] (kính: menu kính vẽ ở [FileGlassMenuHost] với `onPrimary = true`; thường: popup neo theo nút);
- * [state] == null: bấm chạy [onClick]. Kính: viên kính Miuix làm mờ nội dung phía sau qua [backdrop]; thường: nút tròn màu chính có bóng.
+ * Nút tròn nổi nhỏ màu sáng trung tính (nền surface, icon màu chữ thường, có bóng), dùng cho Terminal thay cho thanh trên.
+ * [state] != null: bấm mở menu [rows] (kính: nút gắn điểm neo, menu kính vẽ ở [FileGlassMenuHost]; thường: popup neo theo nút);
+ * [state] == null: bấm chạy [onClick]. [backdrop] giữ cho đồng bộ với các nút khác, hiện chưa dùng.
  */
 @Composable
 internal fun FileFloatingButton(
@@ -195,44 +195,31 @@ internal fun FileFloatingButton(
     onClick: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
+    val glass = LocalGlassEnabled.current
     val click: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         if (state != null) state.open = !state.open else onClick()
     }
+    val anchored = glass && state != null
     Box(modifier) {
-        if (LocalGlassEnabled.current) {
-            GlassFloatingActionButton(
-                onClick = click,
-                modifier = if (state != null) Modifier.glassPopupAnchor(state.anchor, FloatButtonSize / 2, floating = true) else Modifier,
-                backdrop = backdrop,
-                size = FloatButtonSize,
-            ) {
-                AsyncImage(
-                    model = Util.iconModel(icon),
-                    contentDescription = description,
-                    modifier = Modifier.size(22.dp).then(if (state != null) Modifier.glassPopupAnchorContent(state.anchor) else Modifier),
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(FloatButtonSize)
-                    .shadow(6.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.primary)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = click),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = Util.iconModel(icon),
-                    contentDescription = description,
-                    modifier = Modifier.size(22.dp),
-                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
-                )
-            }
-            if (state != null) RowsPopup(rows, state)
+        Box(
+            modifier = Modifier
+                .size(FloatButtonSize)
+                .then(if (anchored) Modifier.glassPopupAnchor(state!!.anchor, FloatButtonSize / 2, floating = true) else Modifier)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = click),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = Util.iconModel(icon),
+                contentDescription = description,
+                modifier = Modifier.size(22.dp).then(if (anchored) Modifier.glassPopupAnchorContent(state!!.anchor) else Modifier),
+                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+            )
         }
+        if (!glass && state != null) RowsPopup(rows, state)
     }
 }
 

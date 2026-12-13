@@ -470,8 +470,8 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     state = moreState,
                                 )
                             }
-                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp, onPrimary = true)
-                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp, onPrimary = true)
+                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
+                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
                         }
                     }
                 }
