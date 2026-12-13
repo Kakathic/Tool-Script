@@ -78,6 +78,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import coil3.compose.AsyncImage
 import com.tool.script.R
 import com.tool.script.ui.feedback.spanOf
+import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurRequests
 import com.tool.script.ui.main.DialogBlurScrim
 import com.tool.script.ui.main.LocalBackdropEpoch
@@ -96,6 +97,7 @@ import com.tool.script.util.LanguagePrefs
 import com.tool.script.util.Util
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -168,7 +170,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalView
 import android.content.Intent
 import com.tool.script.ui.files.FileGlassMenuHost
-import com.tool.script.ui.files.FileFloatingButton
+import com.tool.script.ui.files.FileMenuButton
 import com.tool.script.ui.files.MenuRow
 import com.tool.script.ui.main.rememberPageMenuState
 
@@ -241,7 +243,7 @@ private fun resolve(c: Int, default: Int): Int = when {
  * Màn hình Terminal kiểu Termux: lưới ký tự vẽ bằng Canvas, shell thật trong PTY, bàn phím mềm gõ thẳng vào shell,
  * hàng phím phụ (ESC, CTRL, ALT, mũi tên, F1-F12...), nhiều phiên, chụm hai ngón đổi cỡ chữ, vuốt để cuộn,
  * nhấn giữ để chọn chữ (hai tay cầm + thanh Sao chép / Dán).
- * Không có thanh trên: hai nút tròn nổi ở góc trên phải là nút + (từ hai phiên thì thành nút chọn phiên) và menu ba chấm; thoát bằng nút Back hệ thống.
+ * Thanh trên chỉ có tiêu đề (không có mũi tên, thoát bằng nút Back hệ thống) và hai menu: danh sách phiên (Phiên mới, Đóng phiên, Đóng tất cả từ 2 phiên) và menu ba chấm.
  */
 @Composable
 private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
@@ -336,7 +338,20 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     val moreState = rememberPageMenuState()
     val tabRows = group.sessions.mapIndexed { i, s ->
         MenuRow(s.title.ifBlank { stringResource(R.string.terminal_tab, s.id) }.take(28), selected = i == group.selected) { group.selected = i }
-    } + MenuRow(stringResource(R.string.terminal_new_tab), dividerBefore = true) { group.add() }
+    }.let { rows ->
+        // Phiên mới luôn có; Đóng phiên chuyển từ menu ba chấm sang; Đóng tất cả chỉ hiện từ 2 phiên trở lên.
+        val extra = mutableListOf(
+            MenuRow(stringResource(R.string.terminal_new_tab), dividerBefore = true) { group.add() },
+            MenuRow(stringResource(R.string.terminal_close_tab)) { if (!group.close(group.selected)) onClose() },
+        )
+        if (group.sessions.size >= 2) {
+            extra += MenuRow(stringResource(R.string.terminal_close_all)) {
+                group.closeAll()
+                onClose()
+            }
+        }
+        rows + extra
+    }
     val moreRows = listOf(
         MenuRow(stringResource(R.string.terminal_copy)) {
             if (session.isStarted) {
@@ -364,14 +379,10 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             showKeys = !showKeys
             prefs.edit().putBoolean("keys", showKeys).apply()
         },
-        MenuRow(stringResource(R.string.terminal_close_tab), dividerBefore = true) { if (!group.close(group.selected)) onClose() },
     ).let { rows ->
-        // Shell đã chết thì có thêm mục mở lại; Đóng tất cả luôn ở cuối.
-        val restart = if (!session.alive) listOf(MenuRow(stringResource(R.string.terminal_restart)) { session.restart() }) else emptyList()
-        rows + restart + MenuRow(stringResource(R.string.terminal_close_all)) {
-            group.closeAll()
-            onClose()
-        }
+        // Shell đã chết thì có thêm mục mở lại ở cuối.
+        val restart = if (!session.alive) listOf(MenuRow(stringResource(R.string.terminal_restart), dividerBefore = true) { session.restart() }) else emptyList()
+        rows + restart
     }
 
     val fullBackdrop = rememberBarBackdrop(blurEnabled)
@@ -392,7 +403,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                 Modifier
                                     .fillMaxSize()
                                     .background(TermBg)
-                                    .padding(top = topInset)
+                                    .padding(top = if (barVisible) topInset + TopAppBarDefaults.CollapsedHeight else topInset)
                                     .imePadding()
                                     .navigationBarsPadding(),
                             ) {
@@ -441,36 +452,16 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                         }
 
                         if (barVisible) {
-                            // Không còn thanh trên (mũi tên + tiêu đề): hai nút menu nổi ở góc trên phải, dưới thanh trạng thái.
-                            Row(
-                                Modifier.align(Alignment.TopEnd).padding(top = topInset + 8.dp, end = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (group.sessions.size > 1) {
-                                    FileFloatingButton(
-                                        icon = AppIcons.BarTabs,
-                                        description = stringResource(R.string.terminal_sessions),
-                                        backdrop = listBackdrop,
-                                        rows = tabRows,
-                                        state = tabState,
-                                    )
-                                } else {
-                                    FileFloatingButton(
-                                        icon = AppIcons.BarAdd,
-                                        description = stringResource(R.string.terminal_new_tab),
-                                        backdrop = listBackdrop,
-                                        onClick = { group.add() },
-                                    )
-                                }
-                                FileFloatingButton(
-                                    icon = AppIcons.FabMenu,
-                                    description = stringResource(R.string.terminal_more),
-                                    backdrop = listBackdrop,
-                                    rows = moreRows,
-                                    state = moreState,
-                                )
-                            }
-                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
+                            AppTopBar(
+                                title = title,
+                                backdrop = listBackdrop,
+                                scrolled = false,
+                                actions = {
+                                    FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
+                                    FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
+                                },
+                            )
+                            FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
                             FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
                         }
                     }
