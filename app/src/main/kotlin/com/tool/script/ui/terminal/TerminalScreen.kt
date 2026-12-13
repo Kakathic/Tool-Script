@@ -290,7 +290,18 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         alt = false
         offset = 0
         forceShow = false
-        session.write(KeyEncoder.key(code, m, session.isStarted && session.emu.appCursor))
+        val inApp = session.isStarted && session.emu.altActive
+        val held = m and (KeyEncoder.CTRL or KeyEncoder.ALT) != 0
+        val text = when {
+            // Ở dòng lệnh (shell không hiểu mã chỉnh Ctrl/Alt kiểu xterm như \e[1;5D, sẽ in ra chữ lạ): Ctrl/Alt + ←/→ là nhảy từ,
+            // các phím di chuyển / chức năng khác gửi như phím thường. Chương trình toàn màn hình (vim, htop...) vẫn nhận mã đầy đủ.
+            !inApp && held && code == TermKeyCode.Left -> "\u001bb"
+            !inApp && held && code == TermKeyCode.Right -> "\u001bf"
+            !inApp && held && code != TermKeyCode.Backspace && code != TermKeyCode.Enter ->
+                KeyEncoder.key(code, m and (KeyEncoder.CTRL or KeyEncoder.ALT).inv(), session.isStarted && session.emu.appCursor)
+            else -> KeyEncoder.key(code, m, session.isStarted && session.emu.appCursor)
+        }
+        session.write(text)
     }
     val paste = {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
