@@ -105,11 +105,13 @@ class TerminalSession(
     private var welcomed = false
 
     private fun launch() {
-        // Lời chào kiểu Termux: chỉ in một lần ở lần mở shell đầu tiên của phiên (không in lại khi khởi động lại shell).
+        // Lời chào kiểu Termux: chỉ in một lần ở lần mở shell đầu tiên; phiên có lệnh init (thẻ terminal) thì bỏ, để init tự lo.
         if (!welcomed) {
             welcomed = true
-            val mode = context.getString(if (ExecutorManager.hasRoot) R.string.terminal_mode_root else R.string.terminal_mode_user)
-            feedText("\u001b[1m" + context.getString(R.string.terminal_welcome, mode).replace("\n", "\r\n").replaceFirst("\r\n", "\u001b[0m\r\n") + "\r\n\r\n")
+            if (initCmd.isNullOrBlank()) {
+                val mode = context.getString(if (ExecutorManager.hasRoot) R.string.terminal_mode_root else R.string.terminal_mode_user)
+                feedText("\u001b[1m" + context.getString(R.string.terminal_welcome, mode).replace("\n", "\r\n").replaceFirst("\r\n", "\u001b[0m\r\n") + "\r\n\r\n")
+            }
         }
         val home = File(context.filesDir, "home").apply { mkdirs() }
         val rc = File(home, ".tsrc")
