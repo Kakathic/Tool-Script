@@ -749,7 +749,7 @@ private fun TerminalView(
                             zoomShow = true
                             val d = (down[0].position - down[1].position).getDistance()
                             if (last > 0f && d > 0f) {
-                                base = (base * d / last).coerceIn(6f, 30f)
+                                base = (base * d / last).coerceIn(3f, 30f)
                                 onFontSp(base)
                                 changed = true
                             }
