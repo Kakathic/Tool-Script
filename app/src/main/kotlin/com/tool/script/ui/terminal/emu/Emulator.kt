@@ -775,6 +775,19 @@ class TerminalEmulator(
         sb.toString()
     }
 
+    /** Xóa màn hình và scrollback (menu "Xóa màn hình"); con trỏ về góc trên. */
+    fun clearAll() {
+        synchronized(lock) {
+            if (!altActive) {
+                eraseDisplay(2)
+                eraseDisplay(3)
+                cx = 0
+                cy = 0
+                wrapPending = false
+            }
+        }
+    }
+
     fun allText(): String = text(0, 0, totalLines - 1, cols - 1).trimEnd()
 
     private companion object {

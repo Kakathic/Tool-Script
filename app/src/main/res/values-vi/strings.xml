@@ -317,6 +317,17 @@
     <string name="terminal_paste">Dán</string>
     <string name="terminal_new_tab">Phiên mới</string>
     <string name="terminal_close_tab">Đóng phiên</string>
+    <string name="terminal_copy_sel">Sao chép</string>
+    <string name="terminal_share">Chia sẻ đầu ra</string>
+    <string name="terminal_reset">Xóa màn hình</string>
+    <string name="terminal_font_up">Tăng cỡ chữ</string>
+    <string name="terminal_font_down">Giảm cỡ chữ</string>
+    <string name="terminal_font_reset">Cỡ chữ mặc định</string>
+    <string name="terminal_keep_on">Giữ màn hình sáng</string>
+    <string name="terminal_show_keys">Phím phụ</string>
+    <string name="terminal_interrupt">Dừng tiến trình (Ctrl+C)</string>
+    <string name="terminal_more">Thêm</string>
+    <string name="terminal_sessions">Danh sách phiên</string>
     <string name="terminal_tab">Phiên %1$d</string>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>

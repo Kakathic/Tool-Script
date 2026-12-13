@@ -139,6 +139,14 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
         launch()
     }
 
+    /** Xóa màn hình và scrollback, rồi gõ Enter để shell vẽ lại lời nhắc (không làm gì khi đang ở màn hình phụ của vim, top...). */
+    fun clearScreen() {
+        if (!started || emu.altActive) return
+        emu.clearAll()
+        invalidate()
+        write("\r")
+    }
+
     /** Đóng phiên: yêu cầu shell thoát, rồi đóng PTY (kernel gửi SIGHUP cho cả phiên, kể cả tiến trình root). */
     fun close() {
         val p = proc ?: return

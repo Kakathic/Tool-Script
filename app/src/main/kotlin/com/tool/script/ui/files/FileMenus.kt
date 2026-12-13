@@ -103,7 +103,7 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
 
 /** Nút ba chấm trên thanh trên. Kính: viên kính gắn điểm neo (menu vẽ ở [FileGlassMenuHost]); thường: icon trần mở popup. */
 @Composable
-internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, description: String) {
+internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, description: String, icon: String = AppIcons.FabMenu) {
     val onClick: () -> Unit = { state.open = !state.open }
     if (LocalGlassEnabled.current && LocalInGlassBar.current) {
         GlassIconButton(
@@ -115,7 +115,7 @@ internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, descripti
             ),
         ) {
             AsyncImage(
-                model = Util.iconModel(AppIcons.FabMenu),
+                model = Util.iconModel(icon),
                 contentDescription = description,
                 modifier = Modifier.size(22.dp).glassPopupAnchorContent(state.anchor),
                 colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
@@ -123,7 +123,7 @@ internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, descripti
         }
     } else {
         Box {
-            TopBarIcon(icon = AppIcons.FabMenu, description = description, onClick = onClick)
+            TopBarIcon(icon = icon, description = description, onClick = onClick)
             RowsPopup(rows, state)
         }
     }

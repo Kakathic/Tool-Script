@@ -322,6 +322,17 @@
     <string name="terminal_paste">Paste</string>
     <string name="terminal_new_tab">New session</string>
     <string name="terminal_close_tab">Close session</string>
+    <string name="terminal_copy_sel">Copy</string>
+    <string name="terminal_share">Share output</string>
+    <string name="terminal_reset">Clear screen</string>
+    <string name="terminal_font_up">Larger text</string>
+    <string name="terminal_font_down">Smaller text</string>
+    <string name="terminal_font_reset">Default text size</string>
+    <string name="terminal_keep_on">Keep screen on</string>
+    <string name="terminal_show_keys">Extra keys</string>
+    <string name="terminal_interrupt">Stop process (Ctrl+C)</string>
+    <string name="terminal_more">More</string>
+    <string name="terminal_sessions">Sessions</string>
     <string name="terminal_tab">Session %1$d</string>
     <string name="files_options">Options</string>
     <string name="files_sort_name">Sort by name</string>

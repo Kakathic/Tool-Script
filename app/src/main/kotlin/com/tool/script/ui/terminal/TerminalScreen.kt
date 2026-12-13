@@ -148,6 +148,16 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalView
+import android.content.Intent
+import com.tool.script.ui.files.FileGlassMenuHost
+import com.tool.script.ui.files.FileMenuButton
+import com.tool.script.ui.files.MenuRow
+import com.tool.script.ui.main.rememberPageMenuState
 
 /**
  * Khung của [com.tool.script.TerminalActivity]: ngôn ngữ, chủ đề, thanh hệ thống rồi tới [TerminalScreen].
@@ -216,13 +226,14 @@ private fun resolve(c: Int, default: Int): Int = when {
 
 /**
  * Màn hình Terminal kiểu Termux: lưới ký tự vẽ bằng Canvas, shell thật trong PTY, bàn phím mềm gõ thẳng vào shell,
- * hàng phím phụ (ESC, CTRL, ALT, mũi tên, F1-F12...), nhiều phiên (tab), chụm hai ngón đổi cỡ chữ, vuốt để cuộn, nhấn giữ rồi kéo để chọn và sao chép.
+ * hàng phím phụ (ESC, CTRL, ALT, mũi tên, F1-F12...), nhiều phiên, chụm hai ngón đổi cỡ chữ, vuốt để cuộn,
+ * nhấn giữ để chọn chữ (hai tay cầm + thanh Sao chép / Dán).
+ * Thanh trên có nút + (từ hai phiên thì thành nút chọn phiên) và menu ba chấm; nội dung dài hơn màn hình thì thanh trên ẩn, vuốt xuống để hiện lại.
  */
 @Composable
 private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val scheme = MiuixTheme.colorScheme
     val session = group.sessions.getOrNull(group.selected)
     if (session == null) {
@@ -231,10 +242,22 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     }
 
     val prefs = remember { context.getSharedPreferences("terminal", Context.MODE_PRIVATE) }
-    var fontSp by remember { mutableFloatStateOf(prefs.getFloat("font", 12f)) }
+    var fontSp by remember { mutableFloatStateOf(prefs.getFloat("font", DEFAULT_FONT_SP)) }
+    var keepOn by remember { mutableStateOf(prefs.getBoolean("keep_on", false)) }
+    var showKeys by remember { mutableStateOf(prefs.getBoolean("keys", true)) }
     var offset by remember(session) { mutableIntStateOf(0) }
     var ctrl by remember { mutableStateOf(false) }
     var alt by remember { mutableStateOf(false) }
+    // Thanh trên: nội dung dài hơn màn hình (hoặc đang ở màn hình phụ) thì ẩn; vuốt xuống hiện lại, vuốt lên / gõ phím thì ẩn tiếp.
+    var contentLong by remember(session) { mutableStateOf(false) }
+    var forceShow by remember(session) { mutableStateOf(true) }
+    val barVisible = !contentLong || forceShow
+
+    val view = LocalView.current
+    DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
 
     fun mods(): Int = (if (ctrl) KeyEncoder.CTRL else 0) or (if (alt) KeyEncoder.ALT else 0)
 
@@ -244,6 +267,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             ctrl = false
             alt = false
             offset = 0
+            forceShow = false
             session.write(KeyEncoder.text(text.replace('\n', '\r'), m))
         }
     }
@@ -252,6 +276,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         ctrl = false
         alt = false
         offset = 0
+        forceShow = false
         session.write(KeyEncoder.key(code, m, session.isStarted && session.emu.appCursor))
     }
     val paste = {
@@ -259,9 +284,50 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
         if (text.isNotEmpty() && session.isStarted) {
             offset = 0
+            forceShow = false
             session.write(KeyEncoder.paste(text, session.emu.bracketedPaste))
         }
     }
+    val setFont = { v: Float ->
+        fontSp = v.coerceIn(6f, 30f)
+        prefs.edit().putFloat("font", fontSp).apply()
+    }
+
+    val tabState = rememberPageMenuState()
+    val moreState = rememberPageMenuState()
+    val tabRows = group.sessions.mapIndexed { i, s ->
+        MenuRow(s.title.ifBlank { stringResource(R.string.terminal_tab, s.id) }.take(28), selected = i == group.selected) { group.selected = i }
+    } + MenuRow(stringResource(R.string.terminal_new_tab), dividerBefore = true) { group.add() }
+    val moreRows = listOf(
+        MenuRow(stringResource(R.string.terminal_paste)) { paste() },
+        MenuRow(stringResource(R.string.terminal_copy)) {
+            if (session.isStarted) {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("terminal", session.emu.allText()))
+                Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+            }
+        },
+        MenuRow(stringResource(R.string.terminal_share)) {
+            if (session.isStarted) {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, session.emu.allText())
+                context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        },
+        MenuRow(stringResource(R.string.terminal_reset)) { session.clearScreen() },
+        MenuRow(stringResource(R.string.terminal_font_up), dividerBefore = true) { setFont(fontSp + 1f) },
+        MenuRow(stringResource(R.string.terminal_font_down)) { setFont(fontSp - 1f) },
+        MenuRow(stringResource(R.string.terminal_font_reset)) { setFont(DEFAULT_FONT_SP) },
+        MenuRow(stringResource(R.string.terminal_keep_on), selected = keepOn, dividerBefore = true) {
+            keepOn = !keepOn
+            prefs.edit().putBoolean("keep_on", keepOn).apply()
+        },
+        MenuRow(stringResource(R.string.terminal_show_keys), selected = showKeys) {
+            showKeys = !showKeys
+            prefs.edit().putBoolean("keys", showKeys).apply()
+        },
+        MenuRow(stringResource(R.string.terminal_interrupt), dividerBefore = true) { session.write("\u0003") },
+        MenuRow(stringResource(R.string.terminal_close_tab)) { if (!group.close(group.selected)) onClose() },
+    )
 
     val fullBackdrop = rememberBarBackdrop(blurEnabled)
     val listBackdrop = rememberBarBackdrop(blurEnabled)
@@ -281,11 +347,10 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                 Modifier
                                     .fillMaxSize()
                                     .background(TermBg)
-                                    .padding(top = topInset + TopAppBarDefaults.CollapsedHeight)
+                                    .padding(top = if (barVisible) topInset + TopAppBarDefaults.CollapsedHeight else topInset)
                                     .imePadding()
                                     .navigationBarsPadding(),
                             ) {
-                                if (group.sessions.size > 1) TabsRow(group)
                                 TerminalView(
                                     session = session,
                                     fontSp = fontSp,
@@ -296,47 +361,49 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     onText = sendText,
                                     onKey = sendKey,
                                     onCtrl = { ctrl = !ctrl },
+                                    onPaste = paste,
+                                    onSwipe = { dy ->
+                                        if (dy > 0f) forceShow = true else if (dy < 0f) forceShow = false
+                                    },
+                                    onContentLong = { long ->
+                                        if (long && !contentLong) forceShow = false
+                                        contentLong = long
+                                    },
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
-                                ExtraKeys(ctrl = ctrl, alt = alt) { key ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    when (key.kind) {
-                                        KeyKind.Code -> sendKey(key.code!!, 0)
-                                        KeyKind.Text -> sendText(key.text)
-                                        KeyKind.Ctrl -> ctrl = !ctrl
-                                        KeyKind.Alt -> alt = !alt
-                                        KeyKind.Fn -> Unit
+                                if (showKeys) {
+                                    ExtraKeys(ctrl = ctrl, alt = alt) { key ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        when (key.kind) {
+                                            KeyKind.Code -> sendKey(key.code!!, 0)
+                                            KeyKind.Text -> sendText(key.text)
+                                            KeyKind.Ctrl -> ctrl = !ctrl
+                                            KeyKind.Alt -> alt = !alt
+                                            KeyKind.Fn -> Unit
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        AppTopBar(
-                            title = title,
-                            onBack = onClose,
-                            backdrop = listBackdrop,
-                            scrolled = false,
-                            actions = {
-                                TopBarIcon(icon = AppIcons.BarAdd, description = stringResource(R.string.terminal_new_tab), onClick = { group.add() })
-                                TopBarIcon(icon = AppIcons.BarPaste, description = stringResource(R.string.terminal_paste), onClick = paste)
-                                TopBarIcon(
-                                    icon = AppIcons.BarCopy,
-                                    description = stringResource(R.string.terminal_copy),
-                                    onClick = {
-                                        if (session.isStarted) {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("terminal", session.emu.allText()))
-                                            Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                )
-                                TopBarIcon(
-                                    icon = AppIcons.BarClose,
-                                    description = stringResource(R.string.terminal_close_tab),
-                                    onClick = { if (!group.close(group.selected)) onClose() },
-                                )
-                            },
-                        )
+                        if (barVisible) {
+                            AppTopBar(
+                                title = title,
+                                onBack = onClose,
+                                backdrop = listBackdrop,
+                                scrolled = false,
+                                actions = {
+                                    if (group.sessions.size > 1) {
+                                        FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
+                                    } else {
+                                        TopBarIcon(icon = AppIcons.BarAdd, description = stringResource(R.string.terminal_new_tab), onClick = { group.add() })
+                                    }
+                                    FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
+                                },
+                            )
+                            if (group.sessions.size > 1) FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
+                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                        }
                     }
                 }
                 if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
@@ -345,29 +412,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     }
 }
 
-/** Hàng chọn phiên (chỉ hiện khi có từ hai phiên). */
-@Composable
-private fun TabsRow(group: TerminalGroup) {
-    val scheme = MiuixTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().background(scheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        group.sessions.forEachIndexed { i, s ->
-            val selected = i == group.selected
-            val label = s.title.ifBlank { stringResource(R.string.terminal_tab, s.id) }
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (selected) scheme.primary.copy(alpha = 0.25f) else scheme.onSurface.copy(alpha = 0.08f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { group.selected = i }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(text = label.take(24), color = if (selected) scheme.primary else scheme.onSurface, fontSize = 13.sp, maxLines = 1)
-            }
-        }
-    }
-}
+private const val DEFAULT_FONT_SP = 12f
 
 private fun mapKey(key: Key): TermKeyCode? = when (key) {
     Key.DirectionUp -> TermKeyCode.Up
@@ -443,6 +488,9 @@ private fun TerminalView(
     onText: (String) -> Unit,
     onKey: (TermKeyCode, Int) -> Unit,
     onCtrl: () -> Unit,
+    onPaste: () -> Unit,
+    onSwipe: (Float) -> Unit,
+    onContentLong: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -461,7 +509,8 @@ private fun TerminalView(
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
     // Vùng chọn: [dòng đầu, cột đầu, dòng cuối, cột cuối] theo chỉ số dòng toàn cục.
     var sel by remember(session) { mutableStateOf<IntArray?>(null) }
-    var selecting by remember { mutableStateOf(false) }
+    // Menu Dán nổi khi nhấn giữ vào chỗ trống (vị trí chạm).
+    var pasteAt by remember(session) { mutableStateOf<Offset?>(null) }
     var volUpHeld by remember { mutableStateOf(false) }
     var lastAdded by remember(session) { mutableLongStateOf(0L) }
 
@@ -493,6 +542,9 @@ private fun TerminalView(
             if (curOffset > max) curOnOffset(max)
         }
     }
+    LaunchedEffect(tick) {
+        if (session.isStarted) onContentLong(session.emu.altActive || session.emu.totalLines > session.emu.rows)
+    }
     LaunchedEffect(Unit) {
         runCatching {
             focus.requestFocus()
@@ -520,8 +572,29 @@ private fun TerminalView(
             .background(TermBg)
             .onSizeChanged { size = it }
             .pointerInput(cellW, cellH, session) {
-                detectTapGestures(onTap = { p ->
+                detectTapGestures(onLongPress = { p ->
+                    if (session.isStarted) {
+                        // Nhấn giữ vào chữ: chọn cả từ; vào chỗ trống: chỉ hiện menu Dán.
+                        val (line, c) = cellAt(p)
+                        val emu = session.emu
+                        val row = emu.lineAt(line)
+                        val blank = { x: Int -> row.chars[x] == 0 || row.chars[x] == 32 }
+                        if (blank(c)) {
+                            sel = null
+                            pasteAt = p
+                        } else {
+                            var l = c
+                            var r = c
+                            while (l > 0 && !blank(l - 1)) l--
+                            while (r < emu.cols - 1 && !blank(r + 1)) r++
+                            sel = intArrayOf(line, l, line, r)
+                            pasteAt = null
+                        }
+                        tick++
+                    }
+                }, onTap = { p ->
                     sel = null
+                    pasteAt = null
                     showKeyboard()
                     if (session.isStarted && session.emu.mouseMode != 0) {
                         val first = (session.emu.totalLines - session.emu.rows - curOffset).coerceAtLeast(0)
@@ -534,16 +607,22 @@ private fun TerminalView(
             }
             .pointerInput(cellW, cellH, session) {
                 var acc = 0f
+                var fromTop = false
+                val edge = 40.dp.toPx()
                 detectVerticalDragGestures(
-                    onDragStart = { acc = 0f },
+                    onDragStart = { p -> acc = 0f; fromTop = p.y < edge },
                     onVerticalDrag = { change, dy ->
-                        if (!selecting && session.isStarted) {
+                        if (session.isStarted) {
                             change.consume()
+                            val emu = session.emu
+                            val special = emu.altActive || emu.mouseMode != 0
+                            // Màn hình phụ / chuột: chỉ vuốt xuống từ mép trên mới hiện thanh trên (không gửi phím).
+                            if (!special || fromTop) onSwipe(dy)
+                            if (special && fromTop && dy > 0f) return@detectVerticalDragGestures
                             acc += dy
                             val lines = (acc / cellH).toInt()
                             if (lines != 0) {
                                 acc -= lines * cellH
-                                val emu = session.emu
                                 when {
                                     emu.mouseMode != 0 -> {
                                         val (_, c) = cellAt(change.position)
@@ -558,39 +637,6 @@ private fun TerminalView(
                                 }
                             }
                         }
-                    },
-                )
-            }
-            .pointerInput(cellW, cellH, session) {
-                var start = 0 to 0
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { p ->
-                        if (session.isStarted) {
-                            selecting = true
-                            start = cellAt(p)
-                            sel = intArrayOf(start.first, start.second, start.first, start.second)
-                        }
-                    },
-                    onDragEnd = {
-                        selecting = false
-                        val s = sel
-                        if (s != null && session.isStarted) {
-                            val a = if (s[0] < s[2] || (s[0] == s[2] && s[1] <= s[3])) s else intArrayOf(s[2], s[3], s[0], s[1])
-                            val text = session.emu.text(a[0], a[1], a[2], a[3])
-                            if (text.isNotEmpty()) {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("terminal", text))
-                                Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        tick++
-                    },
-                    onDragCancel = { selecting = false },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val (line, c) = cellAt(change.position)
-                        sel = intArrayOf(start.first, start.second, line, c)
-                        tick++
                     },
                 )
             }
@@ -711,6 +757,53 @@ private fun TerminalView(
             }
         }
 
+        // Chọn chữ: hai tay cầm kéo được và thanh nổi Sao chép / Dán phía trên vùng chọn.
+        val selNow = sel
+        if (session.isStarted && selNow != null) {
+            val emu = session.emu
+            val first = (emu.totalLines - emu.rows - offset).coerceAtLeast(0)
+            val startRow = selNow[0] - first
+            val endRow = selNow[2] - first
+            val handlePx = with(density) { 24.dp.toPx() }
+            val startPos = Offset(selNow[1] * cellW, (startRow + 1) * cellH)
+            val endPos = Offset((selNow[3] + 1) * cellW, (endRow + 1) * cellH)
+            val doCopy = {
+                val text = emu.text(selNow[0], selNow[1], selNow[2], selNow[3])
+                if (text.isNotEmpty()) {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("terminal", text))
+                    Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+                }
+                sel = null
+            }
+            if (startRow in 0 until emu.rows) {
+                SelectionHandle(startPos, handlePx) { abs ->
+                    val (line, c) = cellAt(abs - Offset(0f, cellH))
+                    val cur = sel
+                    if (cur != null && (line < cur[2] || (line == cur[2] && c <= cur[3]))) sel = intArrayOf(line, c, cur[2], cur[3])
+                }
+            }
+            if (endRow in 0 until emu.rows) {
+                SelectionHandle(endPos, handlePx) { abs ->
+                    val (line, c) = cellAt(abs - Offset(0f, cellH))
+                    val cur = sel
+                    if (cur != null && (line > cur[0] || (line == cur[0] && c >= cur[1]))) sel = intArrayOf(cur[0], cur[1], line, c)
+                }
+            }
+            val barY = if (startRow >= 2) startRow * cellH - with(density) { 52.dp.toPx() } else (endRow + 1) * cellH + handlePx
+            FloatingBar(
+                at = Offset((selNow[1] * cellW).coerceAtLeast(0f), barY.coerceAtLeast(0f)),
+                labels = listOf(stringResource(R.string.terminal_copy_sel) to doCopy, stringResource(R.string.terminal_paste) to { sel = null; onPaste() }),
+            )
+        }
+        val pasteNow = pasteAt
+        if (pasteNow != null && selNow == null) {
+            FloatingBar(
+                at = Offset(pasteNow.x, (pasteNow.y - with(density) { 64.dp.toPx() }).coerceAtLeast(0f)),
+                labels = listOf(stringResource(R.string.terminal_paste) to { pasteAt = null; onPaste() }),
+            )
+        }
+
         BasicTextField(
             value = sink,
             onValueChange = { v ->
@@ -763,6 +856,52 @@ private fun TerminalView(
                 keyboardType = KeyboardType.Password,
             ),
         )
+    }
+}
+
+/** Tay cầm vùng chọn: chấm tròn dưới điểm [pos]; kéo thì báo vị trí ngón tay (toạ độ của vùng terminal). */
+@Composable
+private fun SelectionHandle(pos: Offset, sizePx: Float, onDrag: (Offset) -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    val topLeft = Offset(pos.x - sizePx / 2f, pos.y)
+    val curTopLeft by rememberUpdatedState(topLeft)
+    val curOnDrag by rememberUpdatedState(onDrag)
+    Box(
+        Modifier
+            .offset { IntOffset(topLeft.x.toInt(), topLeft.y.toInt()) }
+            .size(with(LocalDensity.current) { sizePx.toDp() })
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    curOnDrag(curTopLeft + change.position)
+                }
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(Modifier.padding(top = 2.dp).size(16.dp).clip(CircleShape).background(scheme.primary))
+    }
+}
+
+/** Thanh nổi nhỏ (Sao chép / Dán) đặt tại [at] của vùng terminal. */
+@Composable
+private fun FloatingBar(at: Offset, labels: List<Pair<String, () -> Unit>>) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        Modifier
+            .offset { IntOffset(at.x.toInt(), at.y.toInt()) }
+            .shadow(6.dp, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceContainer),
+    ) {
+        labels.forEach { (text, action) ->
+            Box(
+                Modifier
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = action)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(text = text, color = scheme.onSurface, fontSize = 14.sp)
+            }
+        }
     }
 }
 
