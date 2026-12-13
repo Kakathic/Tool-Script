@@ -313,12 +313,11 @@
     <!-- Quản lý file -->
     <string name="files_title">Quản lý file</string>
     <string name="terminal_title">Terminal</string>
-    <string name="terminal_hint">Nhập lệnh…</string>
-    <string name="terminal_copy">Sao chép đầu ra</string>
-    <string name="terminal_clear">Xóa màn hình</string>
-    <string name="terminal_send">Chạy</string>
-    <string name="terminal_stop">Dừng (Ctrl-C)</string>
-    <string name="terminal_exit">Mã thoát: %1$d</string>
+    <string name="terminal_copy">Sao chép tất cả</string>
+    <string name="terminal_paste">Dán</string>
+    <string name="terminal_new_tab">Phiên mới</string>
+    <string name="terminal_close_tab">Đóng phiên</string>
+    <string name="terminal_tab">Phiên %1$d</string>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>
     <string name="files_sort_date">Sắp xếp theo ngày sửa</string>

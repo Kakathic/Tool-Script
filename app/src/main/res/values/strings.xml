@@ -318,12 +318,11 @@
     <!-- Quản lý file -->
     <string name="files_title">File manager</string>
     <string name="terminal_title">Terminal</string>
-    <string name="terminal_hint">Enter a command…</string>
-    <string name="terminal_copy">Copy output</string>
-    <string name="terminal_clear">Clear screen</string>
-    <string name="terminal_send">Run</string>
-    <string name="terminal_stop">Stop (Ctrl-C)</string>
-    <string name="terminal_exit">Exit code: %1$d</string>
+    <string name="terminal_copy">Copy all</string>
+    <string name="terminal_paste">Paste</string>
+    <string name="terminal_new_tab">New session</string>
+    <string name="terminal_close_tab">Close session</string>
+    <string name="terminal_tab">Session %1$d</string>
     <string name="files_options">Options</string>
     <string name="files_sort_name">Sort by name</string>
     <string name="files_sort_date">Sort by date modified</string>

@@ -102,15 +102,59 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-private val TermRed = Color(0xFFF47067)
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.geometry.Offset
+import com.tool.script.ui.terminal.emu.A_BOLD
+import com.tool.script.ui.terminal.emu.A_FAINT
+import com.tool.script.ui.terminal.emu.A_INVERSE
+import com.tool.script.ui.terminal.emu.A_INVISIBLE
+import com.tool.script.ui.terminal.emu.A_ITALIC
+import com.tool.script.ui.terminal.emu.A_STRIKE
+import com.tool.script.ui.terminal.emu.A_UNDERLINE
+import com.tool.script.ui.terminal.emu.COLOR_DEFAULT
+import com.tool.script.ui.terminal.emu.KeyEncoder
+import com.tool.script.ui.terminal.emu.RGB_FLAG
+import com.tool.script.ui.terminal.emu.TermKeyCode
+import com.tool.script.ui.terminal.emu.WIDE_TAIL
+import kotlin.math.ceil
 
 /**
  * Khung của [com.tool.script.TerminalActivity]: ngôn ngữ, chủ đề, thanh hệ thống rồi tới [TerminalScreen].
  * Cùng cách dựng với [com.tool.script.ui.files.FileManagerHost].
  */
 @Composable
-fun TerminalHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: Int, session: TerminalSession, title: String, onClose: () -> Unit) {
+fun TerminalHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: Int, group: TerminalGroup, title: String, onClose: () -> Unit) {
     val activityContext = LocalContext.current
     val systemConfig = LocalConfiguration.current
     val language by remember(systemConfig, prefsEpoch) { mutableStateOf(LanguagePrefs.load(activityContext)) }
@@ -138,151 +182,84 @@ fun TerminalHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: In
     CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch) {
         ToolScriptTheme(themeMode, haptic) {
             ProvideCorrectWindowSize {
-                TerminalScreen(session = session, title = title, blurEnabled = blur, glassEnabled = glass, onClose = onClose)
+                TerminalScreen(group = group, title = title, blurEnabled = blur, glassEnabled = glass, onClose = onClose)
             }
         }
     }
 }
 
+private val TermBg = Color(0xFF000000)
+private val TermFgInt = 0xFFE5E5E5.toInt()
+private val TermBgInt = 0xFF000000.toInt()
+private const val SelInt = 0x663B82F6
+
+/** Bảng 256 màu xterm; 16 màu đầu theo bảng màu mặc định của Termux. */
+private val PALETTE = IntArray(256).also { p ->
+    val base = intArrayOf(
+        0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x6495ED, 0xCD00CD, 0x00CDCD, 0xE5E5E5,
+        0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
+    )
+    for (i in 0 until 16) p[i] = 0xFF000000.toInt() or base[i]
+    val steps = intArrayOf(0, 95, 135, 175, 215, 255)
+    for (i in 0 until 216) p[16 + i] = 0xFF000000.toInt() or (steps[i / 36] shl 16) or (steps[i / 6 % 6] shl 8) or steps[i % 6]
+    for (i in 0 until 24) {
+        val v = 8 + i * 10
+        p[232 + i] = 0xFF000000.toInt() or (v shl 16) or (v shl 8) or v
+    }
+}
+
+private fun resolve(c: Int, default: Int): Int = when {
+    c == COLOR_DEFAULT -> default
+    c and RGB_FLAG != 0 -> 0xFF000000.toInt() or (c and 0xFFFFFF)
+    else -> PALETTE[c and 0xFF]
+}
+
 /**
- * Màn hình Terminal: đầu ra cuộn (chọn được chữ, tự cuộn xuống cuối khi đang ở cuối), ô nhập lệnh ở đáy với nút lịch sử ↑ ↓ và nút Gửi / Dừng.
- * Thanh trên có Sao chép đầu ra và Xóa màn hình. Gõ `clear` xóa màn hình, `exit` đóng màn hình.
+ * Màn hình Terminal kiểu Termux: lưới ký tự vẽ bằng Canvas, shell thật trong PTY, bàn phím mềm gõ thẳng vào shell,
+ * hàng phím phụ (ESC, CTRL, ALT, mũi tên, F1-F12...), nhiều phiên (tab), chụm hai ngón đổi cỡ chữ, vuốt để cuộn, nhấn giữ rồi kéo để chọn và sao chép.
  */
 @Composable
-private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
+private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-
-    // Vẽ lại theo nhịp: đầu ra dồn dập chỉ làm đổi cờ, giao diện hỏi cờ mỗi 80ms.
-    var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(session) {
-        session.startInit()
-        while (true) {
-            if (session.consumeDirty()) tick++
-            delay(REFRESH_MS)
-        }
-    }
-
-    val scope = rememberCoroutineScope()
-    var field by remember { mutableStateOf(TextFieldValue("")) }
-    var historyIndex by remember { mutableIntStateOf(-1) }
-    var draft by remember { mutableStateOf("") }
-    // CTRL dính như Termux: phím chữ kế tiếp (gõ trên bàn phím mềm) thành Ctrl+chữ.
-    var ctrl by remember { mutableStateOf(false) }
-    val scroll = rememberScrollState()
-    var follow by remember { mutableStateOf(true) }
-    // Người dùng cuộn xong: ở cuối thì tiếp tục bám theo đầu ra mới, cuộn lên đọc thì thôi bám.
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.isScrollInProgress }.collect { moving -> if (!moving) follow = scroll.value >= scroll.maxValue - 24 }
-    }
-    LaunchedEffect(field.text) { follow = true; scroll.scrollTo(scroll.maxValue) }
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.maxValue }.collect { max -> if (follow) scroll.scrollTo(max) }
-    }
-
     val scheme = MiuixTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
-    val styled: AnnotatedString = remember(tick, dark, scheme.onSurface, scheme.surface) {
-        val rows = session.term.snapshot()
-        buildAnnotatedString {
-            rows.forEachIndexed { i, row ->
-                if (i > 0) append('\n')
-                for (run in row) {
-                    val style = spanOf(run.style, TermRed, scheme.onSurface, scheme.surface, dark)
-                    if (style == null) append(run.text) else withStyle(style) { append(run.text) }
-                }
-            }
-        }
+    val session = group.sessions.getOrNull(group.selected)
+    if (session == null) {
+        LaunchedEffect(Unit) { onClose() }
+        return
     }
 
-    val setText = { value: String, cursor: Int -> field = TextFieldValue(value, TextRange(cursor.coerceIn(0, value.length))) }
-    val insert = { piece: String ->
-        val sel = field.selection
-        val value = field.text.replaceRange(sel.min, sel.max, piece)
-        setText(value, sel.min + piece.length)
-    }
-    val submit: (String) -> Unit = { raw ->
-        val cmd = raw.trim()
-        if (cmd.isNotEmpty() && !session.running) {
-            setText("", 0)
-            historyIndex = -1
-            follow = true
-            when (cmd) {
-                "clear", "cls" -> {
-                    session.addHistory(cmd)
-                    session.clear()
-                }
-                "exit" -> onClose()
-                else -> session.run(cmd)
-            }
+    val prefs = remember { context.getSharedPreferences("terminal", Context.MODE_PRIVATE) }
+    var fontSp by remember { mutableFloatStateOf(prefs.getFloat("font", 12f)) }
+    var offset by remember(session) { mutableIntStateOf(0) }
+    var ctrl by remember { mutableStateOf(false) }
+    var alt by remember { mutableStateOf(false) }
+
+    fun mods(): Int = (if (ctrl) KeyEncoder.CTRL else 0) or (if (alt) KeyEncoder.ALT else 0)
+
+    val sendText: (String) -> Unit = { text ->
+        if (text.isNotEmpty()) {
+            val m = mods()
+            ctrl = false
+            alt = false
+            offset = 0
+            session.write(KeyEncoder.text(text.replace('\n', '\r'), m))
         }
     }
-    val historyUp = {
-        val history = session.history
-        if (history.isNotEmpty()) {
-            if (historyIndex == -1) draft = field.text
-            historyIndex = if (historyIndex == -1) history.size - 1 else (historyIndex - 1).coerceAtLeast(0)
-            setText(history[historyIndex], history[historyIndex].length)
-        }
+    val sendKey: (TermKeyCode, Int) -> Unit = { code, extra ->
+        val m = mods() or extra
+        ctrl = false
+        alt = false
+        offset = 0
+        session.write(KeyEncoder.key(code, m, session.isStarted && session.emu.appCursor))
     }
-    val historyDown = {
-        if (historyIndex != -1) {
-            historyIndex++
-            if (historyIndex >= session.history.size) {
-                historyIndex = -1
-                setText(draft, draft.length)
-            } else {
-                setText(session.history[historyIndex], session.history[historyIndex].length)
-            }
-        }
-    }
-    val pageHeight = with(density) { (LocalConfiguration.current.screenHeightDp * 0.6f).dp.toPx() }
-    // Ctrl+chữ như terminal thật (không có PTY nên chỉ các phím hữu ích với ô nhập): C dừng lệnh / xóa ô, L xóa màn hình, D thoát (ô trống), U xóa tới đầu, K xóa tới cuối, A / E về đầu / cuối, W xóa từ trước con trỏ.
-    val ctrlKey = { c: Char ->
-        val cur = field.selection.min
-        when (c.lowercaseChar()) {
-            'c' -> if (session.running) session.cancel() else setText("", 0)
-            'l' -> session.clear()
-            'd' -> if (field.text.isEmpty()) onClose()
-            'u' -> setText(field.text.substring(cur), 0)
-            'k' -> setText(field.text.substring(0, cur), cur)
-            'a' -> setText(field.text, 0)
-            'e' -> setText(field.text, field.text.length)
-            'w' -> {
-                val head = field.text.substring(0, cur).trimEnd()
-                val keep = head.lastIndexOf(' ') + 1
-                setText(field.text.substring(0, keep) + field.text.substring(cur), keep)
-            }
-            else -> Unit
-        }
-    }
-    val onKey: (TermKey) -> Unit = { key ->
-        when (key) {
-            TermKey.Esc -> {
-                ctrl = false
-                historyIndex = -1
-                setText("", 0)
-            }
-            TermKey.Slash -> insert("/")
-            TermKey.Dash -> insert("-")
-            TermKey.Pipe -> insert("|")
-            TermKey.Home -> setText(field.text, 0)
-            TermKey.End -> setText(field.text, field.text.length)
-            TermKey.Left -> setText(field.text, field.selection.min - 1)
-            TermKey.Right -> setText(field.text, field.selection.max + 1)
-            TermKey.Up -> historyUp()
-            TermKey.Down -> historyDown()
-            TermKey.PgUp -> scope.launch { scroll.animateScrollBy(-pageHeight) }
-            TermKey.PgDn -> scope.launch { scroll.animateScrollBy(pageHeight) }
-            TermKey.Ctrl -> ctrl = !ctrl
-            TermKey.Tab -> scope.launch {
-                val done = session.complete(field.text, field.selection.min)
-                if (done != null) {
-                    val value = field.text.replaceRange(done.start, done.end, done.replacement)
-                    setText(value, done.start + done.replacement.length)
-                }
-            }
+    val paste = {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        if (text.isNotEmpty() && session.isStarted) {
+            offset = 0
+            session.write(KeyEncoder.paste(text, session.emu.bracketedPaste))
         }
     }
 
@@ -298,68 +275,37 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
                     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    var barHeightPx by remember { mutableIntStateOf(0) }
-                    val barHeight = with(density) { barHeightPx.toDp() }
-                    val scrolled = scroll.value > with(density) { 8.dp.toPx() }
-
                     Box(Modifier.fillMaxSize().background(scheme.surface)) {
                         Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
                             Column(
                                 Modifier
                                     .fillMaxSize()
-                                    .verticalScroll(scroll)
-                                    .padding(top = topInset + TopAppBarDefaults.CollapsedHeight, bottom = barHeight + 8.dp)
-                                    .padding(horizontal = 12.dp),
+                                    .background(TermBg)
+                                    .padding(top = topInset + TopAppBarDefaults.CollapsedHeight)
+                                    .imePadding()
+                                    .navigationBarsPadding(),
                             ) {
-                                SelectionContainer {
-                                    Text(
-                                        text = styled,
-                                        color = scheme.onSurface,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                Text(
-                                    text = session.cwd + " $",
-                                    color = scheme.onSurfaceVariantSummary,
-                                    style = MiuixTheme.textStyles.body2,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.StartEllipsis,
-                                    modifier = Modifier.padding(top = 8.dp),
+                                if (group.sessions.size > 1) TabsRow(group)
+                                TerminalView(
+                                    session = session,
+                                    fontSp = fontSp,
+                                    onFontSp = { fontSp = it },
+                                    onFontCommit = { prefs.edit().putFloat("font", fontSp).apply() },
+                                    offset = offset,
+                                    onOffset = { offset = it },
+                                    onText = sendText,
+                                    onKey = sendKey,
+                                    onCtrl = { ctrl = !ctrl },
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
-                                Row(
-                                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    AppTextField(
-                                        value = field,
-                                        onValueChange = { v ->
-                                            val old = field
-                                            val at = v.selection.min - 1
-                                            val inserted = if (v.text.length == old.text.length + 1 && at >= 0 && v.selection.collapsed) v.text[at] else null
-                                            val onlyInsert = inserted != null && StringBuilder(v.text).deleteCharAt(at).toString() == old.text
-                                            when {
-                                                // Enter trên bàn phím mềm thêm một dòng mới: coi là gửi lệnh (dán nhiều dòng thì giữ nguyên).
-                                                onlyInsert && inserted == '\n' -> submit(old.text)
-                                                onlyInsert && ctrl -> {
-                                                    ctrl = false
-                                                    ctrlKey(inserted!!)
-                                                }
-                                                else -> field = v
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        label = stringResource(R.string.terminal_hint),
-                                        maxLines = 4,
-                                        insideMargin = DpSize(16.dp, 12.dp),
-                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                                    )
-                                    SendButton(running = session.running) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        if (session.running) session.cancel() else submit(field.text)
+                                ExtraKeys(ctrl = ctrl, alt = alt) { key ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    when (key.kind) {
+                                        KeyKind.Code -> sendKey(key.code!!, 0)
+                                        KeyKind.Text -> sendText(key.text)
+                                        KeyKind.Ctrl -> ctrl = !ctrl
+                                        KeyKind.Alt -> alt = !alt
+                                        KeyKind.Fn -> Unit
                                     }
                                 }
                             }
@@ -369,41 +315,28 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
                             title = title,
                             onBack = onClose,
                             backdrop = listBackdrop,
-                            scrolled = scrolled,
+                            scrolled = false,
                             actions = {
+                                TopBarIcon(icon = AppIcons.BarAdd, description = stringResource(R.string.terminal_new_tab), onClick = { group.add() })
+                                TopBarIcon(icon = AppIcons.BarPaste, description = stringResource(R.string.terminal_paste), onClick = paste)
                                 TopBarIcon(
                                     icon = AppIcons.BarCopy,
                                     description = stringResource(R.string.terminal_copy),
                                     onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("terminal", session.term.plainText()))
-                                        Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+                                        if (session.isStarted) {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("terminal", session.emu.allText()))
+                                            Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                 )
                                 TopBarIcon(
-                                    icon = AppIcons.BarDelete,
-                                    description = stringResource(R.string.terminal_clear),
-                                    onClick = { session.clear() },
+                                    icon = AppIcons.BarClose,
+                                    description = stringResource(R.string.terminal_close_tab),
+                                    onClick = { if (!group.close(group.selected)) onClose() },
                                 )
                             },
                         )
-
-                        // Chỉ còn hàng phím phụ ghim ở đáy, nâng lên theo bàn phím; ô nhập nằm cuối vùng đầu ra.
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .onSizeChanged { barHeightPx = it.height }
-                                .background(scheme.surface)
-                                .imePadding()
-                                .navigationBarsPadding(),
-                        ) {
-                            ExtraKeys(ctrl = ctrl, onKey = { key ->
-                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onKey(key)
-                            })
-                            Spacer(Modifier.height(8.dp))
-                        }
                     }
                 }
                 if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
@@ -412,34 +345,475 @@ private fun TerminalScreen(session: TerminalSession, title: String, blurEnabled:
     }
 }
 
-/** Phím của hàng phím phụ (giống Termux): [Ctrl] là phím dính, [repeat] là phím giữ để lặp (mũi tên). */
-private enum class TermKey(val label: String, val repeat: Boolean = false) {
-    Esc("ESC"), Slash("/"), Dash("-"), Home("HOME"), Up("↑", true), End("END"), PgUp("PGUP"),
-    Tab("TAB"), Ctrl("CTRL"), Pipe("|"), Left("←", true), Down("↓", true), Right("→", true), PgDn("PGDN"),
+/** Hàng chọn phiên (chỉ hiện khi có từ hai phiên). */
+@Composable
+private fun TabsRow(group: TerminalGroup) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().background(scheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        group.sessions.forEachIndexed { i, s ->
+            val selected = i == group.selected
+            val label = s.title.ifBlank { stringResource(R.string.terminal_tab, s.id) }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (selected) scheme.primary.copy(alpha = 0.25f) else scheme.onSurface.copy(alpha = 0.08f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { group.selected = i }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(text = label.take(24), color = if (selected) scheme.primary else scheme.onSurface, fontSize = 13.sp, maxLines = 1)
+            }
+        }
+    }
 }
 
-private val KEY_ROWS = listOf(
-    listOf(TermKey.Esc, TermKey.Slash, TermKey.Dash, TermKey.Home, TermKey.Up, TermKey.End, TermKey.PgUp),
-    listOf(TermKey.Tab, TermKey.Ctrl, TermKey.Pipe, TermKey.Left, TermKey.Down, TermKey.Right, TermKey.PgDn),
+private fun mapKey(key: Key): TermKeyCode? = when (key) {
+    Key.DirectionUp -> TermKeyCode.Up
+    Key.DirectionDown -> TermKeyCode.Down
+    Key.DirectionLeft -> TermKeyCode.Left
+    Key.DirectionRight -> TermKeyCode.Right
+    Key.MoveHome -> TermKeyCode.Home
+    Key.MoveEnd -> TermKeyCode.End
+    Key.PageUp -> TermKeyCode.PageUp
+    Key.PageDown -> TermKeyCode.PageDown
+    Key.Insert -> TermKeyCode.Insert
+    Key.Delete -> TermKeyCode.Delete
+    Key.Tab -> TermKeyCode.Tab
+    Key.Escape -> TermKeyCode.Escape
+    Key.Enter, Key.NumPadEnter -> TermKeyCode.Enter
+    Key.Backspace -> TermKeyCode.Backspace
+    Key.F1 -> TermKeyCode.F1
+    Key.F2 -> TermKeyCode.F2
+    Key.F3 -> TermKeyCode.F3
+    Key.F4 -> TermKeyCode.F4
+    Key.F5 -> TermKeyCode.F5
+    Key.F6 -> TermKeyCode.F6
+    Key.F7 -> TermKeyCode.F7
+    Key.F8 -> TermKeyCode.F8
+    Key.F9 -> TermKeyCode.F9
+    Key.F10 -> TermKeyCode.F10
+    Key.F11 -> TermKeyCode.F11
+    Key.F12 -> TermKeyCode.F12
+    else -> null
+}
+
+/** Giữ Vol+ rồi bấm chữ như Termux: w a s d = mũi tên, p n = PgUp / PgDn, t = Tab, e = Esc, x = Del, 1-9 0 = F1-F10, h u l = ~ _ |. */
+private fun volumeUpCombo(ch: Int): Pair<TermKeyCode?, String?>? = when (ch.toChar().lowercaseChar()) {
+    'w' -> TermKeyCode.Up to null
+    'a' -> TermKeyCode.Left to null
+    's' -> TermKeyCode.Down to null
+    'd' -> TermKeyCode.Right to null
+    'p' -> TermKeyCode.PageUp to null
+    'n' -> TermKeyCode.PageDown to null
+    't' -> TermKeyCode.Tab to null
+    'e' -> TermKeyCode.Escape to null
+    'x' -> TermKeyCode.Delete to null
+    'h' -> null to "~"
+    'u' -> null to "_"
+    'l' -> null to "|"
+    '1' -> TermKeyCode.F1 to null
+    '2' -> TermKeyCode.F2 to null
+    '3' -> TermKeyCode.F3 to null
+    '4' -> TermKeyCode.F4 to null
+    '5' -> TermKeyCode.F5 to null
+    '6' -> TermKeyCode.F6 to null
+    '7' -> TermKeyCode.F7 to null
+    '8' -> TermKeyCode.F8 to null
+    '9' -> TermKeyCode.F9 to null
+    '0' -> TermKeyCode.F10 to null
+    else -> null
+}
+
+private const val SENTINEL = " "
+
+/**
+ * Vùng terminal: vẽ lưới ký tự, nhận bàn phím (ô nhập ẩn bắt chữ từ bàn phím mềm, phím cứng qua onPreviewKeyEvent), cử chỉ chạm.
+ * Ô nhập ẩn luôn giữ đúng một ký tự mồi: chữ thêm vào được gửi đi rồi ô được đặt lại; bị xóa bớt thì gửi Backspace.
+ */
+@Composable
+private fun TerminalView(
+    session: TerminalSession,
+    fontSp: Float,
+    onFontSp: (Float) -> Unit,
+    onFontCommit: () -> Unit,
+    offset: Int,
+    onOffset: (Int) -> Unit,
+    onText: (String) -> Unit,
+    onKey: (TermKeyCode, Int) -> Unit,
+    onCtrl: () -> Unit,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = remember { FocusRequester() }
+    val fontPx = with(density) { fontSp.sp.toPx() }
+    val paint = remember(fontPx) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE; textSize = fontPx } }
+    val linePaint = remember { Paint() }
+    val cellW = remember(paint) { paint.measureText("M") }
+    val cellH = remember(paint) { ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent) }
+    val ascent = -paint.fontMetrics.ascent
+
+    var tick by remember { mutableIntStateOf(0) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
+    // Vùng chọn: [dòng đầu, cột đầu, dòng cuối, cột cuối] theo chỉ số dòng toàn cục.
+    var sel by remember(session) { mutableStateOf<IntArray?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var volUpHeld by remember { mutableStateOf(false) }
+    var lastAdded by remember(session) { mutableLongStateOf(0L) }
+
+    val curOffset by rememberUpdatedState(offset)
+    val curOnOffset by rememberUpdatedState(onOffset)
+    val curOnText by rememberUpdatedState(onText)
+    val curOnKey by rememberUpdatedState(onKey)
+    val curOnCtrl by rememberUpdatedState(onCtrl)
+    val curFontSp by rememberUpdatedState(fontSp)
+
+    LaunchedEffect(session) {
+        while (true) {
+            if (session.consumeDirty()) tick++
+            delay(16)
+        }
+    }
+    LaunchedEffect(size, cellW, cellH) {
+        if (size.width > 0 && size.height > 0) {
+            session.attach((size.height / cellH).toInt().coerceAtLeast(1), (size.width / cellW).toInt().coerceAtLeast(2))
+        }
+    }
+    // Giữ nguyên chỗ đang đọc khi có dòng mới đẩy vào scrollback; màn hình phụ thì không có scrollback.
+    LaunchedEffect(tick) {
+        if (session.isStarted) {
+            val added = session.emu.scrollbackAdded
+            if (curOffset > 0 && added > lastAdded) curOnOffset(curOffset + (added - lastAdded).toInt())
+            lastAdded = added
+            val max = (session.emu.totalLines - session.emu.rows).coerceAtLeast(0)
+            if (curOffset > max) curOnOffset(max)
+        }
+    }
+    LaunchedEffect(Unit) {
+        runCatching {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    fun showKeyboard() {
+        runCatching {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    fun cellAt(p: Offset): Pair<Int, Int> {
+        val emu = session.emu
+        val first = (emu.totalLines - emu.rows - curOffset).coerceAtLeast(0)
+        val r = (p.y / cellH).toInt().coerceIn(0, emu.rows - 1)
+        val c = (p.x / cellW).toInt().coerceIn(0, emu.cols - 1)
+        return (first + r) to c
+    }
+
+    Box(
+        modifier
+            .background(TermBg)
+            .onSizeChanged { size = it }
+            .pointerInput(cellW, cellH, session) {
+                detectTapGestures(onTap = { p ->
+                    sel = null
+                    showKeyboard()
+                    if (session.isStarted && session.emu.mouseMode != 0) {
+                        val first = (session.emu.totalLines - session.emu.rows - curOffset).coerceAtLeast(0)
+                        val (line, c) = cellAt(p)
+                        val r = line - first
+                        session.emu.sendMouse(0, c, r, true)
+                        session.emu.sendMouse(0, c, r, false)
+                    }
+                })
+            }
+            .pointerInput(cellW, cellH, session) {
+                var acc = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { acc = 0f },
+                    onVerticalDrag = { change, dy ->
+                        if (!selecting && session.isStarted) {
+                            change.consume()
+                            acc += dy
+                            val lines = (acc / cellH).toInt()
+                            if (lines != 0) {
+                                acc -= lines * cellH
+                                val emu = session.emu
+                                when {
+                                    emu.mouseMode != 0 -> {
+                                        val (_, c) = cellAt(change.position)
+                                        val r = (change.position.y / cellH).toInt().coerceIn(0, emu.rows - 1)
+                                        repeat(kotlin.math.abs(lines).coerceAtMost(5)) { emu.sendMouse(if (lines > 0) 64 else 65, c, r, true) }
+                                    }
+                                    emu.altActive -> repeat(kotlin.math.abs(lines).coerceAtMost(10)) { curOnKey(if (lines > 0) TermKeyCode.Up else TermKeyCode.Down, 0) }
+                                    else -> {
+                                        val max = (emu.totalLines - emu.rows).coerceAtLeast(0)
+                                        curOnOffset((curOffset + lines).coerceIn(0, max))
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(cellW, cellH, session) {
+                var start = 0 to 0
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { p ->
+                        if (session.isStarted) {
+                            selecting = true
+                            start = cellAt(p)
+                            sel = intArrayOf(start.first, start.second, start.first, start.second)
+                        }
+                    },
+                    onDragEnd = {
+                        selecting = false
+                        val s = sel
+                        if (s != null && session.isStarted) {
+                            val a = if (s[0] < s[2] || (s[0] == s[2] && s[1] <= s[3])) s else intArrayOf(s[2], s[3], s[0], s[1])
+                            val text = session.emu.text(a[0], a[1], a[2], a[3])
+                            if (text.isNotEmpty()) {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("terminal", text))
+                                Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        tick++
+                    },
+                    onDragCancel = { selecting = false },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val (line, c) = cellAt(change.position)
+                        sel = intArrayOf(start.first, start.second, line, c)
+                        tick++
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                // Chụm hai ngón đổi cỡ chữ (không chặn các cử chỉ khác).
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var last = 0f
+                    var base = curFontSp
+                    var changed = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val down = event.changes.filter { it.pressed }
+                        if (down.size >= 2) {
+                            val d = (down[0].position - down[1].position).getDistance()
+                            if (last > 0f && d > 0f) {
+                                base = (base * d / last).coerceIn(6f, 30f)
+                                onFontSp(base)
+                                changed = true
+                            }
+                            last = d
+                        } else {
+                            last = 0f
+                        }
+                    } while (event.changes.any { it.pressed })
+                    if (changed) onFontCommit()
+                }
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val t = tick
+            if (!session.isStarted) return@Canvas
+            val emu = session.emu
+            val selection = sel?.let { s -> if (s[0] < s[2] || (s[0] == s[2] && s[1] <= s[3])) s else intArrayOf(s[2], s[3], s[0], s[1]) }
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                synchronized(emu.lock) {
+                    val rows = emu.rows
+                    val cols = emu.cols
+                    val total = emu.totalLines
+                    val first = (total - rows - curOffset).coerceAtLeast(0)
+                    val cursorLine = emu.screenStart + emu.cy
+                    val showCursor = emu.cursorVisible && curOffset == 0
+                    val fgs = IntArray(cols)
+                    val bgs = IntArray(cols)
+                    for (r in 0 until rows) {
+                        val li = first + r
+                        if (li >= total) break
+                        val row = emu.lineAt(li)
+                        val y = r * cellH
+                        for (x in 0 until minOf(cols, row.size)) {
+                            val attr = row.attr[x]
+                            var fgIdx = row.fg[x]
+                            if (attr and A_BOLD != 0 && fgIdx in 0..7) fgIdx += 8
+                            var fc = resolve(fgIdx, TermFgInt)
+                            var bc = resolve(row.bg[x], TermBgInt)
+                            if (attr and A_INVERSE != 0) { val tmp = fc; fc = bc; bc = tmp }
+                            if (showCursor && li == cursorLine && x == emu.cx) { val tmp = fc; fc = bc; bc = tmp; if (fc == bc) fc = TermBgInt }
+                            if (selection != null && (li > selection[0] || (li == selection[0] && x >= selection[1])) && (li < selection[2] || (li == selection[2] && x <= selection[3]))) bc = SelInt
+                            if (attr and A_FAINT != 0) fc = (fc and 0x00FFFFFF) or (0x99 shl 24)
+                            fgs[x] = fc
+                            bgs[x] = bc
+                        }
+                        // Nền: gom các ô liền nhau cùng màu.
+                        var x = 0
+                        val n = minOf(cols, row.size)
+                        paint.style = Paint.Style.FILL
+                        while (x < n) {
+                            val bc = bgs[x]
+                            var e = x + 1
+                            while (e < n && bgs[e] == bc) e++
+                            if (bc != TermBgInt) {
+                                paint.color = bc
+                                nc.drawRect(x * cellW, y, e * cellW, y + cellH, paint)
+                            }
+                            x = e
+                        }
+                        // Chữ: gom các ô ASCII liền nhau cùng kiểu; ký tự khác ASCII vẽ riêng từng ô.
+                        x = 0
+                        while (x < n) {
+                            val ch = row.chars[x]
+                            val attr = row.attr[x]
+                            if (ch == WIDE_TAIL || ((ch == 0 || ch == 32) && attr and (A_UNDERLINE or A_STRIKE) == 0) || attr and A_INVISIBLE != 0) { x++; continue }
+                            paint.color = fgs[x]
+                            paint.isFakeBoldText = attr and A_BOLD != 0
+                            paint.textSkewX = if (attr and A_ITALIC != 0) -0.25f else 0f
+                            var e = x + 1
+                            val text: String
+                            if (ch in 32..126 || ch == 0) {
+                                val sb = StringBuilder()
+                                sb.append(if (ch == 0) ' ' else ch.toChar())
+                                while (e < n) {
+                                    val c2 = row.chars[e]
+                                    if ((c2 in 32..126 || c2 == 0) && fgs[e] == fgs[x] && row.attr[e] == attr) {
+                                        sb.append(if (c2 == 0) ' ' else c2.toChar())
+                                        e++
+                                    } else {
+                                        break
+                                    }
+                                }
+                                text = sb.toString()
+                            } else {
+                                text = String(Character.toChars(ch))
+                                if (e < n && row.chars[e] == WIDE_TAIL) e++
+                            }
+                            nc.drawText(text, x * cellW, y + ascent, paint)
+                            if (attr and (A_UNDERLINE or A_STRIKE) != 0) {
+                                linePaint.color = fgs[x]
+                                if (attr and A_UNDERLINE != 0) nc.drawRect(x * cellW, y + cellH - 2f, e * cellW, y + cellH - 1f, linePaint)
+                                if (attr and A_STRIKE != 0) nc.drawRect(x * cellW, y + cellH / 2f, e * cellW, y + cellH / 2f + 1f, linePaint)
+                            }
+                            x = e
+                        }
+                    }
+                    paint.isFakeBoldText = false
+                    paint.textSkewX = 0f
+                }
+            }
+        }
+
+        BasicTextField(
+            value = sink,
+            onValueChange = { v ->
+                val t = v.text
+                when {
+                    t.length > SENTINEL.length -> {
+                        val added = if (t.startsWith(SENTINEL)) t.substring(SENTINEL.length) else t
+                        if (added.isNotEmpty()) curOnText(added)
+                    }
+                    t.length < SENTINEL.length -> repeat(SENTINEL.length - t.length) { curOnKey(TermKeyCode.Backspace, 0) }
+                    t != SENTINEL -> curOnText(t)
+                }
+                sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
+            },
+            modifier = Modifier
+                .size(1.dp)
+                .alpha(0f)
+                .focusRequester(focus)
+                .onPreviewKeyEvent { e ->
+                    if (e.key == Key.VolumeUp) {
+                        volUpHeld = e.type == KeyEventType.KeyDown
+                        return@onPreviewKeyEvent true
+                    }
+                    if (e.key == Key.VolumeDown) {
+                        if (e.type == KeyEventType.KeyDown) curOnCtrl()
+                        return@onPreviewKeyEvent true
+                    }
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val m = (if (e.isShiftPressed) KeyEncoder.SHIFT else 0) or (if (e.isAltPressed) KeyEncoder.ALT else 0) or (if (e.isCtrlPressed) KeyEncoder.CTRL else 0)
+                    val code = mapKey(e.key)
+                    when {
+                        code != null -> { curOnKey(code, m); true }
+                        volUpHeld && e.utf16CodePoint > 0 -> {
+                            val combo = volumeUpCombo(e.utf16CodePoint)
+                            if (combo?.first != null) curOnKey(combo.first!!, 0) else if (combo?.second != null) curOnText(combo.second!!)
+                            true
+                        }
+                        m and (KeyEncoder.CTRL or KeyEncoder.ALT) != 0 && e.utf16CodePoint > 0 -> {
+                            curOnText(KeyEncoder.text(String(Character.toChars(e.utf16CodePoint)), m and KeyEncoder.SHIFT.inv()))
+                            true
+                        }
+                        else -> false
+                    }
+                },
+            textStyle = TextStyle(color = Color.Transparent),
+            cursorBrush = SolidColor(Color.Transparent),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+            ),
+        )
+    }
+}
+
+private enum class KeyKind { Code, Text, Ctrl, Alt, Fn }
+
+private class XKey(val label: String, val kind: KeyKind, val code: TermKeyCode? = null, val text: String = "", val repeat: Boolean = false)
+
+private fun code(label: String, c: TermKeyCode, repeat: Boolean = false) = XKey(label, KeyKind.Code, c, repeat = repeat)
+private fun txt(label: String, text: String = label) = XKey(label, KeyKind.Text, text = text)
+
+private val FN_KEY = XKey("FN", KeyKind.Fn)
+
+private val KEYS_MAIN = listOf(
+    listOf(code("ESC", TermKeyCode.Escape), txt("/"), txt("-"), code("HOME", TermKeyCode.Home), code("↑", TermKeyCode.Up, true), code("END", TermKeyCode.End), code("PGUP", TermKeyCode.PageUp), FN_KEY),
+    listOf(code("TAB", TermKeyCode.Tab), XKey("CTRL", KeyKind.Ctrl), XKey("ALT", KeyKind.Alt), code("←", TermKeyCode.Left, true), code("↓", TermKeyCode.Down, true), code("→", TermKeyCode.Right, true), code("PGDN", TermKeyCode.PageDown), txt("|")),
+)
+
+private val KEYS_FN = listOf(
+    listOf(code("F1", TermKeyCode.F1), code("F2", TermKeyCode.F2), code("F3", TermKeyCode.F3), code("F4", TermKeyCode.F4), code("F5", TermKeyCode.F5), code("F6", TermKeyCode.F6), code("F7", TermKeyCode.F7), FN_KEY),
+    listOf(code("F8", TermKeyCode.F8), code("F9", TermKeyCode.F9), code("F10", TermKeyCode.F10), code("F11", TermKeyCode.F11), code("F12", TermKeyCode.F12), txt("~"), txt("\\"), txt("_")),
 )
 
 /**
- * Hàng phím phụ kiểu Termux (hai hàng bảy phím đều nhau) phía trên ô nhập, vì bàn phím điện thoại khó gõ ký hiệu và mũi tên.
- * ESC xóa ô nhập; ↑ ↓ duyệt lịch sử; ← → HOME END đưa con trỏ; PGUP / PGDN cuộn đầu ra; TAB hoàn tất tên tệp; CTRL dính (sáng khi bật) rồi gõ một chữ (C, L, D, U, K, A, E, W).
+ * Hàng phím phụ kiểu Termux (hai hàng tám phím): ESC / - HOME ↑ END PGUP và TAB CTRL ALT ← ↓ → PGDN |.
+ * CTRL, ALT là phím dính (sáng khi bật, áp cho chữ / phím kế tiếp). FN đổi sang trang F1-F12 và các ký hiệu ~ \ _.
  */
 @Composable
-private fun ExtraKeys(ctrl: Boolean, onKey: (TermKey) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        KEY_ROWS.forEach { row ->
+private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
+    var fnPage by remember { mutableStateOf(false) }
+    val rows = if (fnPage) KEYS_FN else KEYS_MAIN
+    Column(
+        Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { key -> ExtraKey(key, active = key == TermKey.Ctrl && ctrl, modifier = Modifier.weight(1f), onKey = onKey) }
+                row.forEach { key ->
+                    ExtraKey(
+                        key = key,
+                        active = (key.kind == KeyKind.Ctrl && ctrl) || (key.kind == KeyKind.Alt && alt) || (key.kind == KeyKind.Fn && fnPage),
+                        modifier = Modifier.weight(1f),
+                        onKey = { if (it.kind == KeyKind.Fn) fnPage = !fnPage else onKey(it) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ExtraKey(key: TermKey, active: Boolean, modifier: Modifier, onKey: (TermKey) -> Unit) {
+private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKey) -> Unit) {
     val scheme = MiuixTheme.colorScheme
     var pressed by remember { mutableStateOf(false) }
     val currentOnKey by rememberUpdatedState(onKey)
@@ -484,29 +858,7 @@ private fun ExtraKey(key: TermKey, active: Boolean, modifier: Modifier, onKey: (
         Text(
             text = key.label,
             color = if (active) scheme.onPrimary else scheme.onSurface,
-            fontSize = if (key.label.length > 1 && key.label[0].isLetter()) 12.sp else 16.sp,
+            fontSize = if (key.label.length > 1 && key.label[0].isLetter()) 11.sp else 16.sp,
         )
     }
 }
-
-/** Nút tròn màu chính: Gửi (tam giác) khi rảnh, Dừng (dấu X) khi đang chạy lệnh. */
-@Composable
-private fun SendButton(running: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(MiuixTheme.colorScheme.primary)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        AsyncImage(
-            model = Util.iconModel(if (running) AppIcons.BarClose else AppIcons.BarRun),
-            contentDescription = stringResource(if (running) R.string.terminal_stop else R.string.terminal_send),
-            modifier = Modifier.size(22.dp),
-            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
-        )
-    }
-}
-
-private const val REFRESH_MS = 80L
