@@ -974,7 +974,7 @@ private fun TerminalView(
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Password,
+                keyboardType = KeyboardType.Ascii,
             ),
         )
     }
