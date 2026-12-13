@@ -330,6 +330,8 @@
     <string name="terminal_process_done">[Tiến trình đã kết thúc (mã %1$d) - bấm Enter]</string>
     <string name="terminal_restart">Khởi động lại shell</string>
     <string name="terminal_close_all">Đóng tất cả phiên</string>
+    <string name="terminal_fullscreen">Toàn màn hình</string>
+    <string name="terminal_back_again">Nhấn Back lần nữa để thoát toàn màn hình</string>
     <string name="terminal_tab">Phiên %1$d</string>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>

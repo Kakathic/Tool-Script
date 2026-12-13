@@ -148,6 +148,12 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.AnimationState
@@ -261,12 +267,31 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var composing by remember { mutableStateOf(false) }
     var composeText by remember { mutableStateOf(TextFieldValue()) }
     var refocus by remember { mutableIntStateOf(0) }
-    // Thanh trên: nội dung dài hơn màn hình (hoặc đang ở màn hình phụ) thì ẩn; vuốt xuống hiện lại, vuốt lên / gõ phím thì ẩn tiếp.
-    var contentLong by remember(session) { mutableStateOf(false) }
-    var forceShow by remember(session) { mutableStateOf(true) }
-    val barVisible = !contentLong || forceShow
-
+    // Toàn màn hình (menu): ẩn thanh trên và thanh hệ thống; thoát bằng bấm Back hệ thống hai lần liên tiếp.
     val view = LocalView.current
+    var fullscreen by remember { mutableStateOf(false) }
+    var lastBack by remember { mutableLongStateOf(0L) }
+    val barVisible = !fullscreen
+    val activity = remember(context) { context.findActivity() }
+    DisposableEffect(fullscreen) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (fullscreen && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    BackHandler(enabled = fullscreen) {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000L) {
+            fullscreen = false
+        } else {
+            lastBack = now
+            Toast.makeText(context, R.string.terminal_back_again, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     DisposableEffect(keepOn) {
         view.keepScreenOn = keepOn
         onDispose { view.keepScreenOn = false }
@@ -280,7 +305,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             ctrl = false
             alt = false
             offset = 0
-            forceShow = false
             session.write(KeyEncoder.text(text.replace('\n', '\r'), m))
         }
     }
@@ -289,7 +313,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         ctrl = false
         alt = false
         offset = 0
-        forceShow = false
         val inApp = session.isStarted && session.emu.altActive
         val held = m and (KeyEncoder.CTRL or KeyEncoder.ALT) != 0
         val text = when {
@@ -308,7 +331,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
         if (text.isNotEmpty() && session.isStarted) {
             offset = 0
-            forceShow = false
             session.write(KeyEncoder.paste(text, session.emu.bracketedPaste))
         }
     }
@@ -333,7 +355,11 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             }
         },
         MenuRow(stringResource(R.string.terminal_reset)) { session.clearScreen() },
-        MenuRow(stringResource(R.string.terminal_keep_on), selected = keepOn, dividerBefore = true) {
+        MenuRow(stringResource(R.string.terminal_fullscreen), selected = fullscreen, dividerBefore = true) {
+            fullscreen = !fullscreen
+            if (fullscreen) Toast.makeText(context, R.string.terminal_back_again, Toast.LENGTH_SHORT).show()
+        },
+        MenuRow(stringResource(R.string.terminal_keep_on), selected = keepOn) {
             keepOn = !keepOn
             prefs.edit().putBoolean("keep_on", keepOn).apply()
         },
@@ -385,13 +411,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     onCtrl = { ctrl = !ctrl },
                                     onPaste = paste,
                                     refocus = refocus,
-                                    onSwipe = { dy ->
-                                        if (dy > 0f) forceShow = true else if (dy < 0f) forceShow = false
-                                    },
-                                    onContentLong = { long ->
-                                        if (long && !contentLong) forceShow = false
-                                        contentLong = long
-                                    },
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
                                 if (composing) {
@@ -528,8 +547,6 @@ private fun TerminalView(
     onCtrl: () -> Unit,
     onPaste: () -> Unit,
     refocus: Int,
-    onSwipe: (Float) -> Unit,
-    onContentLong: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -590,9 +607,6 @@ private fun TerminalView(
             delay(1000)
             if (!pinching) zoomShow = false
         }
-    }
-    LaunchedEffect(tick) {
-        if (session.isStarted) onContentLong(session.emu.altActive || session.emu.totalLines > session.emu.rows)
     }
     LaunchedEffect(refocus, session) {
         runCatching {
@@ -683,14 +697,11 @@ private fun TerminalView(
                 })
             }
             .pointerInput(cellW, cellH, session) {
-                var fromTop = false
-                val edge = 40.dp.toPx()
                 val tracker = VelocityTracker()
                 detectVerticalDragGestures(
-                    onDragStart = { p ->
+                    onDragStart = { _ ->
                         flingJob?.cancel()
                         scrollAcc = 0f
-                        fromTop = p.y < edge
                         tracker.resetTracking()
                     },
                     onVerticalDrag = { change, dy ->
@@ -699,9 +710,7 @@ private fun TerminalView(
                             tracker.addPosition(change.uptimeMillis, change.position)
                             val emu = session.emu
                             val special = emu.altActive || emu.mouseMode != 0
-                            // Màn hình phụ / chuột: chỉ vuốt xuống từ mép trên mới hiện thanh trên (không gửi phím).
-                            if (!special || fromTop) onSwipe(dy)
-                            if (!(special && fromTop && dy > 0f)) scrollBy(dy, change.position)
+                            scrollBy(dy, change.position)
                         }
                     },
                     onDragEnd = {
@@ -709,7 +718,7 @@ private fun TerminalView(
                         val v = tracker.calculateVelocity().y
                         val emu = if (session.isStarted) session.emu else null
                         val special = emu != null && (emu.altActive || emu.mouseMode != 0)
-                        if (emu != null && !pinching && kotlin.math.abs(v) > 200f && !(special && fromTop)) {
+                        if (emu != null && !pinching && kotlin.math.abs(v) > 200f ) {
                             val pos = Offset(size.width / 2f, size.height / 2f)
                             flingJob = scope.launch {
                                 var last = 0f
@@ -1195,4 +1204,10 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
             fontWeight = FontWeight.Bold,
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
