@@ -27,6 +27,8 @@
     <!-- Backend adb kết nối về chính máy qua localhost -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Giữ nền Terminal: dịch vụ foreground kèm thông báo khi còn phiên Terminal (Android 9+ cần khai báo quyền này). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Rung xác nhận khi nhấn giữ bỏ chọn tất cả trong trình quản lý tệp (file / folder) -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -80,6 +82,10 @@
             android:theme="@style/Theme.ToolScript"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Giữ nền Terminal: dịch vụ foreground + thông báo (chạm mở lại Terminal, nút Đóng tất cả). exported=false: chỉ app tự gọi. -->
+        <service
+            android:name=".ui.terminal.TerminalService"
+            android:exported="false" />
         <!-- Chia sẻ tệp log đầy đủ (cache/logs) và tệp từ Quản lý file cho ứng dụng khác -->
         <provider
             android:name="androidx.core.content.FileProvider"

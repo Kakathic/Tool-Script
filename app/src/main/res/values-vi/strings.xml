@@ -27,6 +27,7 @@
     <!-- Thông báo hệ thống và banner -->
     <string name="notice_channel_result">Kết quả lệnh</string>
     <string name="notice_channel_log">Log tính năng chạy nền</string>
+    <string name="notice_channel_terminal">Terminal chạy nền</string>
     <string name="notice_no_permission">Không có quyền thông báo: không gửi được thông báo \"%1$s\". Hãy cấp quyền trong Cài đặt > Ứng dụng > Thông báo.</string>
     <string name="notice_no_permission_hidden_log">Không có quyền thông báo: log đã ẩn vẫn chạy nhưng sẽ không có thông báo để mở lại.</string>
     <string name="banner_running">Đang chạy script…</string>
@@ -336,6 +337,10 @@
     <string name="terminal_mode_user">quyền thường</string>
     <string name="terminal_welcome">Chào mừng đến Terminal của Tool Script!\n\nShell đang chạy với %1$s.\nMã nguồn: https://github.com/Kakathic/Tool-Script\n\nMẹo:\n • SYM: ký tự đặc biệt, MSG: soạn văn bản nhiều dòng\n • Nhấn giữ để chọn chữ, chụm hai ngón để đổi cỡ chữ\n • Gõ exit để đóng phiên</string>
     <string name="terminal_tab">Phiên %1$d</string>
+    <string name="terminal_notice_close_all">Đóng tất cả</string>
+    <plurals name="terminal_notice_running">
+        <item quantity="other">%1$d phiên đang chạy</item>
+    </plurals>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>
     <string name="files_sort_date">Sắp xếp theo ngày sửa</string>

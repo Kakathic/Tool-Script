@@ -29,6 +29,7 @@
     <!-- Thông báo hệ thống và banner -->
     <string name="notice_channel_result">Command results</string>
     <string name="notice_channel_log">Background feature logs</string>
+    <string name="notice_channel_terminal">Terminal running in background</string>
     <string name="notice_no_permission">No notification permission: couldn\'t send the notification \"%1$s\". Grant it in Settings > Apps > Notifications.</string>
     <string name="notice_no_permission_hidden_log">No notification permission: the hidden log keeps running, but there will be no notification to reopen it.</string>
     <string name="banner_running">Running script…</string>
@@ -341,6 +342,11 @@
     <string name="terminal_mode_user">normal privileges</string>
     <string name="terminal_welcome">Welcome to the Tool Script Terminal!\n\nThe shell is running with %1$s.\nSource: https://github.com/Kakathic/Tool-Script\n\nTips:\n • SYM: special characters, MSG: multi-line text\n • Long-press to select text, pinch to change the text size\n • Type exit to close the session</string>
     <string name="terminal_tab">Session %1$d</string>
+    <string name="terminal_notice_close_all">Close all</string>
+    <plurals name="terminal_notice_running">
+        <item quantity="one">%1$d session running</item>
+        <item quantity="other">%1$d sessions running</item>
+    </plurals>
     <string name="files_options">Options</string>
     <string name="files_sort_name">Sort by name</string>
     <string name="files_sort_date">Sort by date modified</string>

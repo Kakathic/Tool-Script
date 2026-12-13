@@ -62,6 +62,9 @@ class TerminalSession(
     var alive by mutableStateOf(false)
         private set
 
+    /** Phiên đang chạy: shell còn sống, hoặc sắp mở (giao diện chưa báo kích thước nên chưa khởi chạy). Shell đã thoát và đang chờ Enter thì không tính. */
+    val running: Boolean get() = alive || !started
+
     private val dirty = AtomicBoolean(true)
 
     /** Người dùng chủ động đóng phiên (menu): shell thoát vì thế thì không báo gì. */
@@ -280,5 +283,23 @@ object TerminalSessions {
     @Synchronized
     fun remove(key: String) {
         map.remove(key)
+    }
+
+    /** Khóa của các nhóm đang có (thứ tự mở). */
+    @Synchronized
+    fun keys(): List<String> = map.keys.toList()
+
+    /** Tổng số phiên ở mọi nhóm (kể cả phiên shell đã thoát đang chờ Enter). */
+    @Synchronized
+    fun total(): Int = map.values.sumOf { it.sessions.size }
+
+    /** Số phiên đang chạy ở mọi nhóm (xem [TerminalSession.running]). */
+    @Synchronized
+    fun running(): Int = map.values.sumOf { g -> g.sessions.count { it.running } }
+
+    /** Đóng mọi phiên của mọi nhóm (nút "Đóng tất cả" của thông báo giữ nền). Gọi ở luồng chính. */
+    fun closeAll() {
+        val groups = synchronized(this) { map.values.toList() }
+        groups.forEach { it.closeAll() }
     }
 }
