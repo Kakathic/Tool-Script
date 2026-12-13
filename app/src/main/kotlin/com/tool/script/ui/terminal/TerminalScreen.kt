@@ -1065,7 +1065,7 @@ private fun txt(label: String, text: String = label) = XKey(label, KeyKind.Text,
 
 private val SYM_KEY = XKey("SYM", KeyKind.Sym)
 
-/** Trang ký tự đặc biệt (nút SYM): bấm một ký tự thì gõ vào shell rồi quay về trang chính. */
+/** Trang ký tự đặc biệt (nút SYM): bấm ký tự thì gõ vào shell, trang vẫn giữ cho tới khi bấm lại SYM. */
 private val KEYS_SYM = listOf(
     listOf(txt("/"), txt("-"), txt("|"), txt("~"), txt("\\"), txt("_"), txt("\"")),
     listOf(txt("'"), txt("&"), txt("*"), txt(";"), txt("$"), txt(">"), SYM_KEY),
@@ -1098,10 +1098,7 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
                         onKey = {
                             when (it.kind) {
                                 KeyKind.Sym -> symPage = !symPage
-                                else -> {
-                                    if (symPage && it.kind == KeyKind.Text) symPage = false
-                                    onKey(it)
-                                }
+                                else -> onKey(it)
                             }
                         },
                     )
