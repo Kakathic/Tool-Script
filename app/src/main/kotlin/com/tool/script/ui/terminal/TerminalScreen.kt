@@ -148,6 +148,7 @@ import com.tool.script.ui.terminal.emu.RGB_FLAG
 import com.tool.script.ui.terminal.emu.TermKeyCode
 import com.tool.script.ui.terminal.emu.WIDE_TAIL
 import kotlin.math.ceil
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateDecay
@@ -332,7 +333,14 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
         },
         MenuRow(stringResource(R.string.terminal_interrupt), dividerBefore = true) { session.write("\u0003") },
         MenuRow(stringResource(R.string.terminal_close_tab)) { if (!group.close(group.selected)) onClose() },
-    )
+    ).let { rows ->
+        // Shell đã chết thì có thêm mục mở lại; Đóng tất cả luôn ở cuối.
+        val restart = if (!session.alive) listOf(MenuRow(stringResource(R.string.terminal_restart)) { session.restart() }) else emptyList()
+        rows + restart + MenuRow(stringResource(R.string.terminal_close_all)) {
+            group.closeAll()
+            onClose()
+        }
+    }
 
     val fullBackdrop = rememberBarBackdrop(blurEnabled)
     val listBackdrop = rememberBarBackdrop(blurEnabled)
@@ -1034,8 +1042,8 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
     var symPage by remember { mutableStateOf(false) }
     val rows = if (symPage) KEYS_SYM else KEYS_MAIN
     Column(
-        Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1136,11 +1144,11 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
     val background = when {
         active -> scheme.primary
         pressed -> scheme.onSurface.copy(alpha = 0.18f)
-        else -> scheme.onSurface.copy(alpha = 0.08f)
+        else -> Color.Transparent
     }
     Box(
         modifier
-            .height(38.dp)
+            .height(30.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(background)
             .pointerInput(key) {
@@ -1175,6 +1183,7 @@ private fun ExtraKey(key: XKey, active: Boolean, modifier: Modifier, onKey: (XKe
             text = key.label,
             color = if (active) scheme.onPrimary else scheme.onSurface,
             fontSize = if (key.label.length > 1 && key.label[0].isLetter()) 11.sp else 16.sp,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

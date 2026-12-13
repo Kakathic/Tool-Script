@@ -1,11 +1,14 @@
 package com.tool.script.ui.terminal
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tool.script.R
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.terminal.emu.PtyProcess
 import com.tool.script.ui.terminal.emu.TerminalEmulator
@@ -40,7 +43,14 @@ PS1='@(__ts_ps) '"@__ts_c "
  * Một phiên Terminal: shell thật chạy trong PTY (root nếu có su, không thì sh thường), đầu ra đi qua [TerminalEmulator].
  * Sống ở bộ nhớ app: đóng màn hình rồi mở lại vẫn còn, mất khi tắt app.
  */
-class TerminalSession(private val context: Context, val id: Int, private val cwd: String, private val initCmd: String?) {
+class TerminalSession(
+    private val context: Context,
+    val id: Int,
+    private val cwd: String,
+    private val initCmd: String?,
+    /** Gọi (từ luồng nền) khi phiên cần đóng: shell thoát với mã 0, hoặc đã báo lỗi và người dùng bấm Enter. */
+    private val onFinished: (TerminalSession) -> Unit,
+) {
     lateinit var emu: TerminalEmulator
         private set
 
@@ -53,6 +63,15 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
         private set
 
     private val dirty = AtomicBoolean(true)
+
+    /** Người dùng chủ động đóng phiên (menu): shell thoát vì thế thì không báo gì. */
+    @Volatile
+    private var userClosing = false
+
+    /** Shell đã thoát với mã khác 0: giữ đầu ra, chờ Enter để đóng phiên. */
+    @Volatile
+    private var awaitingEnter = false
+
     private var proc: PtyProcess? = null
     private var rows = 24
     private var cols = 80
@@ -119,7 +138,13 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
             val code = p.waitFor()
             p.close()
             alive = false
-            feedText("\r\n\u001b[33m[exit $code]\u001b[0m\r\n")
+            if (userClosing) return@thread
+            if (code == 0) {
+                onFinished(this)
+            } else {
+                awaitingEnter = true
+                feedText("\r\n\u001b[33m" + context.getString(R.string.terminal_process_done, code) + "\u001b[0m")
+            }
         }
     }
 
@@ -148,15 +173,19 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
         val p = proc
         if (alive && p != null) {
             p.write(data)
-        } else if (started && data.contains('\r'.code.toByte())) {
-            restart()
+        } else if (awaitingEnter && data.contains('\r'.code.toByte())) {
+            awaitingEnter = false
+            onFinished(this)
         }
     }
 
     fun write(text: String) = write(text.toByteArray(Charsets.UTF_8))
 
-    private fun restart() {
-        if (alive) return
+    /** Mở lại shell trong phiên đã thoát (menu "Khởi động lại shell"); đầu ra cũ được giữ. */
+    fun restart() {
+        if (alive || !started) return
+        userClosing = false
+        awaitingEnter = false
         feedText("\u001b[0m\r\n")
         launch()
     }
@@ -171,6 +200,8 @@ class TerminalSession(private val context: Context, val id: Int, private val cwd
 
     /** Đóng phiên: yêu cầu shell thoát, rồi đóng PTY (kernel gửi SIGHUP cho cả phiên, kể cả tiến trình root). */
     fun close() {
+        userClosing = true
+        awaitingEnter = false
         val p = proc ?: return
         if (alive) {
             p.write("\u0003exit\r".toByteArray())
@@ -196,11 +227,22 @@ class TerminalGroup(private val context: Context, val key: String, private val c
     fun add(): TerminalSession {
         counter++
         // Lệnh `init` chỉ chạy ở phiên đầu tiên.
-        val s = TerminalSession(context.applicationContext, counter, cwd, initCmd)
+        val s = TerminalSession(context.applicationContext, counter, cwd, initCmd) { finished ->
+            // Gọi từ luồng nền: việc đóng phiên (đổi danh sách hiển thị) chạy ở luồng chính.
+            Handler(Looper.getMainLooper()).post { close(sessions.indexOf(finished)) }
+        }
         initCmd = null
         sessions += s
         selected = sessions.size - 1
         return s
+    }
+
+    /** Đóng mọi phiên (shell bị đóng PTY) và bỏ nhóm khỏi bộ nhớ; giao diện sẽ tự thoát trang. */
+    fun closeAll() {
+        sessions.toList().forEach { it.close() }
+        sessions.clear()
+        selected = 0
+        TerminalSessions.remove(key)
     }
 
     /** Đóng phiên thứ [index]; còn phiên khác thì chuyển sang phiên gần nhất, hết phiên thì trả false (đóng màn hình). */

@@ -333,6 +333,9 @@
     <string name="terminal_compose_hint">Type a message (Enter = new line)</string>
     <string name="terminal_compose_send">Send</string>
     <string name="terminal_compose_close">Close</string>
+    <string name="terminal_process_done">[Process completed (code %1$d) - press Enter]</string>
+    <string name="terminal_restart">Restart shell</string>
+    <string name="terminal_close_all">Close all sessions</string>
     <string name="terminal_tab">Session %1$d</string>
     <string name="files_options">Options</string>
     <string name="files_sort_name">Sort by name</string>
