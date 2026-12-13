@@ -903,9 +903,11 @@ private fun TerminalView(
                     if (cur != null && (line > cur[0] || (line == cur[0] && c >= cur[1]))) sel = intArrayOf(cur[0], cur[1], line, c)
                 }
             }
-            val barY = if (startRow >= 2) startRow * cellH - with(density) { 52.dp.toPx() } else (endRow + 1) * cellH + handlePx
             FloatingBar(
-                at = Offset(selNow[1] * cellW, barY),
+                x = selNow[1] * cellW,
+                anchorTop = startRow * cellH,
+                anchorBottom = (endRow + 1) * cellH,
+                belowExtra = handlePx,
                 bounds = size,
                 labels = listOf(stringResource(R.string.terminal_copy_sel) to doCopy, stringResource(R.string.terminal_paste) to { sel = null; onPaste() }),
             )
@@ -913,7 +915,10 @@ private fun TerminalView(
         val pasteNow = pasteAt
         if (pasteNow != null && selNow == null) {
             FloatingBar(
-                at = Offset(pasteNow.x, pasteNow.y - with(density) { 64.dp.toPx() }),
+                x = pasteNow.x,
+                anchorTop = pasteNow.y - with(density) { 24.dp.toPx() },
+                anchorBottom = pasteNow.y + with(density) { 24.dp.toPx() },
+                belowExtra = 0f,
                 bounds = size,
                 center = true,
                 labels = listOf(stringResource(R.string.terminal_paste) to { pasteAt = null; onPaste() }),
@@ -999,22 +1004,41 @@ private fun SelectionHandle(pos: Offset, sizePx: Float, onDrag: (Offset) -> Unit
 }
 
 /**
- * Thanh nổi nhỏ (Sao chép / Dán) đặt gần [at] của vùng terminal. Đo kích thước thật của thanh rồi kẹp vào trong [bounds]
- * (không tràn ra mép trái / phải / trên / dưới); [center] căn giữa thanh theo [at].x.
+ * Thanh nổi nhỏ (Sao chép / Dán) cho vùng chọn nằm giữa [anchorTop] và [anchorBottom] (px của vùng terminal).
+ * Đo kích thước thật của thanh rồi chọn chỗ không che vùng chọn: ưu tiên phía trên; không đủ chỗ (chọn sát thanh trên) thì phía dưới
+ * (cách thêm [belowExtra] để tránh tay cầm); cả hai đều không đủ (vùng chọn dài gần hết màn hình) thì đặt giữa màn hình.
+ * Luôn kẹp trong [bounds]; [center] căn giữa thanh theo [x].
  */
 @Composable
-private fun FloatingBar(at: Offset, bounds: IntSize, labels: List<Pair<String, () -> Unit>>, center: Boolean = false) {
+private fun FloatingBar(
+    x: Float,
+    anchorTop: Float,
+    anchorBottom: Float,
+    belowExtra: Float,
+    bounds: IntSize,
+    labels: List<Pair<String, () -> Unit>>,
+    center: Boolean = false,
+) {
     val scheme = MiuixTheme.colorScheme
-    val margin = with(LocalDensity.current) { 8.dp.toPx() }
+    val density = LocalDensity.current
+    val margin = with(density) { 8.dp.toPx() }
+    val gap = with(density) { 8.dp.toPx() }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     val measured = barSize.width > 0
-    val rawX = if (center) at.x - barSize.width / 2f else at.x
-    val x = rawX.coerceIn(margin, (bounds.width - barSize.width - margin).coerceAtLeast(margin))
-    val y = at.y.coerceIn(margin, (bounds.height - barSize.height - margin).coerceAtLeast(margin))
+    val barH = barSize.height.toFloat()
+    val rawX = if (center) x - barSize.width / 2f else x
+    val posX = rawX.coerceIn(margin, (bounds.width - barSize.width - margin).coerceAtLeast(margin))
+    val above = anchorTop - barH - gap
+    val below = anchorBottom + belowExtra + gap
+    val posY = when {
+        above >= margin -> above
+        below + barH <= bounds.height - margin -> below
+        else -> ((bounds.height - barH) / 2f).coerceAtLeast(margin)
+    }
     Row(
         Modifier
             .onSizeChanged { barSize = it }
-            .offset { IntOffset(x.toInt(), y.toInt()) }
+            .offset { IntOffset(posX.toInt(), posY.toInt()) }
             .alpha(if (measured) 1f else 0f)
             .shadow(6.dp, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
