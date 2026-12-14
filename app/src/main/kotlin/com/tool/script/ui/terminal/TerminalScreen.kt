@@ -278,7 +278,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var composing by remember { mutableStateOf(false) }
     var composeText by remember { mutableStateOf(TextFieldValue()) }
     var refocus by remember { mutableIntStateOf(0) }
-    // Trang SYM của hàng phím phụ đang bật: lúc đó ô nhập ẩn của terminal mới bật gợi ý / soạn chữ của bàn phím (xem TerminalView.suggestions).
+    // Trang SYM của hàng phím phụ đang bật: lúc đó ô nhập ẩn của terminal mới bật gợi ý của bàn phím (xem TerminalView.suggestions).
     var symPage by remember { mutableStateOf(false) }
     // Hàng phím bị ẩn, hoặc đang mở thanh soạn MSG (thay hàng phím): SYM tự tắt như khi trang phím biến mất.
     LaunchedEffect(showKeys, composing) { if (!showKeys || composing) symPage = false }
@@ -456,8 +456,8 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     ExtraKeys(ctrl = ctrl, alt = alt, symPage = symPage, onSym = { symPage = !symPage }) { key ->
                                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         when (key.kind) {
-                                            KeyKind.Code -> { sendKey(key.code!!, 0); refocus++ }
-                                            KeyKind.Text -> { sendText(key.text); refocus++ }
+                                            KeyKind.Code -> sendKey(key.code!!, 0)
+                                            KeyKind.Text -> sendText(key.text)
                                             KeyKind.Ctrl -> ctrl = !ctrl
                                             KeyKind.Alt -> alt = !alt
                                             KeyKind.Msg -> composing = true
@@ -550,32 +550,6 @@ private fun volumeUpCombo(ch: Int): Pair<TermKeyCode?, String?>? = when (ch.toCh
 
 private const val SENTINEL = " "
 
-/** Ô nhập ẩn đang soạn dở dài quá mức này thì đặt lại (tránh bộ đệm phình mãi khi bàn phím không chốt từ). */
-private const val SINK_MAX = 64
-
-/**
- * Phần thay đổi của ô nhập ẩn so với [old]: (số Backspace cần gửi, chữ cần gõ).
- * Bộ đệm chỉ là [SENTINEL] (vừa đặt lại): cách đơn giản, chữ thêm sau ký tự mẫu là chữ mới, mất ký tự mẫu là một Backspace.
- * Đang soạn dở (bộ đệm còn chữ): bàn phím có thể sửa giữa chừng (chọn gợi ý, sửa chính tả), nên so khớp phần đầu chung rồi
- * xóa phần lệch của chữ cũ và gõ phần mới; đếm theo điểm mã để emoji (cặp thay thế UTF-16) chỉ tính một Backspace.
- */
-private fun sinkDelta(old: String, new: String): Pair<Int, String> {
-    if (old == SENTINEL) {
-        return when {
-            new.length > SENTINEL.length -> 0 to (if (new.startsWith(SENTINEL)) new.substring(SENTINEL.length) else new)
-            new.length < SENTINEL.length -> (SENTINEL.length - new.length) to ""
-            new != SENTINEL -> 0 to new
-            else -> 0 to ""
-        }
-    }
-    var p = 0
-    val n = minOf(old.length, new.length)
-    while (p < n && old[p] == new[p]) p++
-    // Không cắt đôi cặp thay thế (emoji...).
-    if (p > 0 && ((p < old.length && Character.isLowSurrogate(old[p])) || (p < new.length && Character.isLowSurrogate(new[p])))) p--
-    return old.codePointCount(p, old.length) to new.substring(p)
-}
-
 /**
  * Vùng terminal: vẽ lưới ký tự, nhận bàn phím (ô nhập ẩn bắt chữ từ bàn phím mềm, phím cứng qua onPreviewKeyEvent), cử chỉ chạm.
  * Ô nhập ẩn luôn giữ đúng một ký tự mồi: chữ thêm vào được gửi đi rồi ô được đặt lại; bị xóa bớt thì gửi Backspace.
@@ -612,10 +586,9 @@ private fun TerminalView(
     var tick by remember { mutableIntStateOf(0) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
-    fun resetSink() {
-        sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
-    }
-    // Tắt gợi ý bằng cờ NO_SUGGESTIONS của Android (Compose không có cờ này). Không dùng kiểu Password vì bàn phím sẽ che chip dán clipboard thành "***".
+    // Giống Termux: ô gõ ẩn báo cho bàn phím là TYPE_NULL (không phải ô soạn chữ). Bàn phím không gợi ý, không học từ, không chip dán,
+    // và gửi phím như bàn phím cứng (Backspace, Enter... đi qua onPreviewKeyEvent, chữ đi qua ô nhập như thường). Compose không có kiểu này
+    // nên đặt qua interceptor. Không dùng kiểu Password vì Gboard coi đó là ô mật khẩu và che chip dán clipboard thành "***".
     val noSuggestions by rememberUpdatedState(!suggestions)
     val noSuggestInterceptor = remember {
         object : PlatformTextInputInterceptor {
@@ -625,9 +598,8 @@ private fun TerminalView(
                         override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
                             val connection = request.createInputConnection(outAttributes)
                             if (noSuggestions) {
-                                val autoFlags = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
-                                outAttributes.inputType = (outAttributes.inputType and autoFlags.inv()) or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                                // Không để bàn phím học từ từ những gì gõ trong terminal (lệnh, đường dẫn, mật khẩu...).
+                                outAttributes.inputType = InputType.TYPE_NULL
+                                outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_FULLSCREEN
                                 if (Build.VERSION.SDK_INT >= 26) outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                             }
                             return connection
@@ -687,16 +659,14 @@ private fun TerminalView(
             if (!pinching) zoomShow = false
         }
     }
+    // Đổi chế độ (SYM): ô nhập được dựng lại (key bên dưới) nên lấy lại focus để bàn phím đọc lại cờ.
     LaunchedEffect(suggestions) {
-        resetSink()
         runCatching {
             focus.requestFocus()
             keyboard?.show()
         }
     }
     LaunchedEffect(refocus, session) {
-        // Phím bấm từ hàng phím phụ (mũi tên, Tab, Ctrl+C...) hoặc đổi phiên làm dòng lệnh khác đi: bộ đệm đang soạn không còn khớp.
-        resetSink()
         runCatching {
             focus.requestFocus()
             keyboard?.show()
@@ -1013,19 +983,21 @@ private fun TerminalView(
             )
         }
 
-        // key(suggestions): đổi chế độ (SYM) thì dựng lại ô nhập để bàn phím đọc lại cờ; LaunchedEffect(suggestions) lấy lại focus.
         key(suggestions) {
         InterceptPlatformTextInput(interceptor = noSuggestInterceptor) {
         BasicTextField(
             value = sink,
             onValueChange = { v ->
-                val (back, added) = sinkDelta(sink.text, v.text)
-                repeat(back) { curOnKey(TermKeyCode.Backspace, 0) }
-                if (added.isNotEmpty()) curOnText(added)
-                // Chữ vẫn được gửi cho shell ngay từng ký tự. Còn đang soạn một từ (con trỏ ở cuối) thì giữ nguyên bộ đệm để bàn phím
-                // không mất ngữ cảnh: đặt lại sau MỖI ký tự làm dải gợi ý bị xóa rồi dựng lại, nhìn như nháy khi gõ. Chốt từ (dấu cách, chọn gợi ý...) thì đặt lại.
-                val keep = v.composition != null && v.selection.collapsed && v.selection.end == v.text.length && v.text.length <= SINK_MAX
-                if (keep) sink = v else resetSink()
+                val t = v.text
+                when {
+                    t.length > SENTINEL.length -> {
+                        val added = if (t.startsWith(SENTINEL)) t.substring(SENTINEL.length) else t
+                        if (added.isNotEmpty()) curOnText(added)
+                    }
+                    t.length < SENTINEL.length -> repeat(SENTINEL.length - t.length) { curOnKey(TermKeyCode.Backspace, 0) }
+                    t != SENTINEL -> curOnText(t)
+                }
+                sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
             },
             modifier = Modifier
                 .size(1.dp)
@@ -1044,15 +1016,13 @@ private fun TerminalView(
                     val m = (if (e.isShiftPressed) KeyEncoder.SHIFT else 0) or (if (e.isAltPressed) KeyEncoder.ALT else 0) or (if (e.isCtrlPressed) KeyEncoder.CTRL else 0)
                     val code = mapKey(e.key)
                     when {
-                        code != null -> { resetSink(); curOnKey(code, m); true }
+                        code != null -> { curOnKey(code, m); true }
                         volUpHeld && e.utf16CodePoint > 0 -> {
-                            resetSink()
                             val combo = volumeUpCombo(e.utf16CodePoint)
                             if (combo?.first != null) curOnKey(combo.first!!, 0) else if (combo?.second != null) curOnText(combo.second!!)
                             true
                         }
                         m and (KeyEncoder.CTRL or KeyEncoder.ALT) != 0 && e.utf16CodePoint > 0 -> {
-                            resetSink()
                             curOnText(KeyEncoder.text(String(Character.toChars(e.utf16CodePoint)), m and KeyEncoder.SHIFT.inv()))
                             true
                         }
@@ -1061,7 +1031,6 @@ private fun TerminalView(
                 },
             textStyle = TextStyle(color = Color.Transparent),
             cursorBrush = SolidColor(Color.Transparent),
-            // Mặc định không gợi ý (cờ NO_SUGGESTIONS thêm ở noSuggestInterceptor); bật SYM thì kiểu Text để có gợi ý và gõ có dấu (Telex / VNI).
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
