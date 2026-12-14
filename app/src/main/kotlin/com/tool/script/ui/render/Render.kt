@@ -1493,6 +1493,7 @@ private fun Item.htmlContext(env: RenderEnv) = HtmlContext(
     timeoutSec = timeoutSec,
     source = HtmlSource(file = htmlFile, text = htmlText, base = htmlBase),
     title = title,
+    fullscreen = fullscreen,
 )
 
 /**

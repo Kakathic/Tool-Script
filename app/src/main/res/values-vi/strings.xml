@@ -201,6 +201,7 @@
     <string name="cfg_url_invalid">%1$s: url \"%2$s\" có địa chỉ không hợp lệ \"%3$s\" (chỉ nhận http:// hoặc https://), bỏ qua</string>
     <string name="cfg_html_missing">%1$s \"%2$s\" (webpage / html) thiếu file hoặc html, bỏ qua</string>
     <string name="cfg_html_both">%1$s \"%2$s\": có cả file và html, dùng file</string>
+    <string name="cfg_html_fullscreen_invalid">%1$s \"%2$s\": fullscreen = \"%3$s\" không hợp lệ (true hoặc false), dùng false</string>
     <string name="cfg_html_height_invalid">%1$s \"%2$s\": height = \"%3$s\" không hợp lệ (số lớn hơn 0), tự co theo nội dung</string>
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" có cwd \"%3$s\" không phải đường dẫn tuyệt đối (phải bắt đầu bằng /), dùng thư mục mặc định</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" không hợp lệ, dùng page</string>
@@ -317,6 +318,9 @@
     <string name="files_title">Quản lý file</string>
     <string name="terminal_title">Terminal</string>
     <string name="html_load_failed">Không tải được trang: %1$s</string>
+    <string name="html_more">Thêm</string>
+    <string name="html_fullscreen">Toàn màn hình</string>
+    <string name="html_back_again">Nhấn Back lần nữa để thoát toàn màn hình</string>
     <string name="terminal_copy">Sao chép tất cả</string>
     <string name="terminal_paste">Dán</string>
     <string name="terminal_new_tab">Phiên mới</string>

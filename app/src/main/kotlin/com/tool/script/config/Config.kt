@@ -136,6 +136,8 @@ data class Item(
     val htmlBase: String = "",
     // html: chiều cao thẻ (dp); null = tự co theo nội dung
     val heightDp: Float? = null,
+    // webpage: true = mở trang ở chế độ toàn màn hình (ẩn thanh trên và thanh điều hướng; Back hai lần để thoát toàn màn hình)
+    val fullscreen: Boolean = false,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -284,7 +286,7 @@ object TomlParser {
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
         "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url", "cwd",
-        "html", "height",
+        "html", "height", "fullscreen",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -303,7 +305,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
-        "file", "html", "height",
+        "file", "html", "height", "fullscreen",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -810,6 +812,14 @@ object TomlParser {
         }
 
         val isHtml = type == ItemType.WebPage || type == ItemType.Html
+        val fullscreen = when (val raw = t.str("fullscreen")?.lowercase()) {
+            null, "false" -> false
+            "true" -> type == ItemType.WebPage
+            else -> {
+                warnings += AppText.get(R.string.cfg_html_fullscreen_invalid, label, title, raw)
+                false
+            }
+        }
         val children = if (isGroup) {
             parseChildren(t, warnings, ids, "$label \"$title\"")
         } else {
@@ -867,6 +877,7 @@ object TomlParser {
             htmlText = if (isHtml && t.str("file").isNullOrBlank()) t.str("html")?.takeIf { it.isNotBlank() } else null,
             htmlBase = if (isHtml) pathBase else "",
             heightDp = if (type == ItemType.Html) t.float("height")?.takeIf { it > 0f } else null,
+            fullscreen = fullscreen,
         )
     }
 }

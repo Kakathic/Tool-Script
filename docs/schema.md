@@ -326,7 +326,7 @@ init  = "echo Xin chào"
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
-| `webpage` | `file` hoặc `html` (nội dung HTML), `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
+| `webpage` | `file` hoặc `html` (nội dung HTML), `fullscreen`, `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
 | `html` | `file` hoặc `html`, `height` (dp), `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
 | `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
@@ -489,6 +489,7 @@ title = "Bảng điều khiển"
 desc  = "Mở trang HTML"
 icon  = "icons/info.svg"
 file  = "pages/html/panel.html"     # tương đối: assets/configs (hoặc thư mục của app phụ); bắt đầu bằng "/": file ngoài APK
+fullscreen = false                   # tùy chọn: true = mở sẵn toàn màn hình (Back hai lần để thoát toàn màn hình)
 
 # Thẻ HTML hiện ngay trong trang
 [[item]]
@@ -505,7 +506,7 @@ html   = '''
 - Là WebView với JavaScript, DOM storage và truy cập file luôn bật (không có tùy chọn tắt). Tài nguyên đi kèm (CSS, JS, ảnh, `fetch()` file cạnh trang) nạp được: trang chạy ở `https://app.local/`, thư mục `assets/configs` hoặc thư mục ngoài APK chứa file là gốc để tính đường dẫn tương đối. `html` viết trong TOML tính tương đối từ thư mục của file TOML (thư mục cấu hình). File HTML phải mã hóa UTF-8.
 - Link `http` / `https` trỏ ra ngoài mở bằng Custom Tabs; scheme khác (`tel:`, `mailto:`...) mở bằng ứng dụng tương ứng. `alert()`, `confirm()`, `prompt()` hiện hộp thoại của hệ thống.
 - Biến CSS theo giao diện sáng / tối của app: `--bg`, `--fg`, `--accent`; chữ mặc định của trang dùng `--fg` (trang `webpage` còn có nền `--bg`). Trang có CSS riêng thì ghi đè được.
-- `webpage`: nút X ở thanh trên đóng trang; nút Back lùi lịch sử trang, hết lịch sử thì đóng (trừ khi `ToolScript.onBack` đã xử lý). `html`: không `height` thì thẻ đo chiều cao `body` và tự co giãn theo nội dung (trang đặt `height: 100%` cho `body` thì nên đặt `height` cho thẻ); có `height` thì cuộn bên trong thẻ.
+- `webpage`: nút X ở thanh trên đóng trang; nút Back lùi lịch sử trang, hết lịch sử thì đóng (trừ khi `ToolScript.onBack` đã xử lý). Menu ba chấm ở thanh trên có mục **Toàn màn hình**: ẩn thanh trên và thanh điều hướng (giữ thanh trạng thái); thoát bằng bấm Back hai lần liên tiếp trong 2 giây (lần đầu hiện toast nhắc), trong lúc toàn màn hình Back không chuyển cho trang. `fullscreen = true` (mặc định `false`) mở trang sẵn ở chế độ toàn màn hình; chỉ dùng cho `webpage`, giá trị khác `true` / `false` thì cảnh báo và dùng `false`. `html`: không `height` thì thẻ đo chiều cao `body` và tự co giãn theo nội dung (trang đặt `height: 100%` cho `body` thì nên đặt `height` cho thẻ); có `height` thì cuộn bên trong thẻ.
 - `visible` / `readonly` / `lock` và `timeout` áp dụng như item khác. Không lưu giá trị, không dùng được trong dialog.
 
 **Cầu nối `window.ToolScript`** (có sẵn trước script của trang):

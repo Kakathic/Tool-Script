@@ -1,5 +1,6 @@
 # type = "webpage": bấm thẻ mở trang HTML toàn màn hình (WebView, JavaScript luôn bật).
-# Trường riêng: file (đường dẫn file .html) hoặc html (nội dung viết thẳng trong TOML), timeout (giây, mặc định cho ToolScript.exec).
+# Trường riêng: file (đường dẫn file .html) hoặc html (nội dung viết thẳng trong TOML), fullscreen (true = mở sẵn toàn màn hình), timeout (giây, mặc định cho ToolScript.exec).
+# Menu ba chấm ở thanh trên có mục Toàn màn hình; Back hai lần liên tiếp để thoát toàn màn hình.
 # Có cả file và html thì dùng file; thiếu cả hai thì bỏ item và ghi cảnh báo. File CSS / JS / ảnh cạnh trang nạp được bằng đường dẫn tương đối.
 # Trang chạy lệnh shell bằng ToolScript.exec / execStream hoặc thuộc tính data-run / data-sh (xem pages/html/panel.html). Mọi lệnh trong demo chỉ là echo / sleep / đọc thuộc tính.
 
@@ -18,6 +19,14 @@ desc  = 'file = "pages/html/panel.html", có CSS và JS riêng, chạy shell'
 icon  = "icons/bar_terminal.svg"
 file  = "pages/html/panel.html"
 timeout = 30
+
+[[group.item]]
+type  = "webpage"
+title = "Mở sẵn toàn màn hình"
+desc  = 'fullscreen = true, Back hai lần để thoát toàn màn hình'
+icon  = "icons/bar_terminal.svg"
+file  = "pages/html/panel.html"
+fullscreen = true
 
 [[group.item]]
 type  = "webpage"

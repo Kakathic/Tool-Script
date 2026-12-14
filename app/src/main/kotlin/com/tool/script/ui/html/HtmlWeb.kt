@@ -59,6 +59,7 @@ class HtmlContext(
     val timeoutSec: Int?,
     val source: HtmlSource,
     val title: String,
+    val fullscreen: Boolean = false,
 )
 
 /** Giữ ngữ cảnh của các trang `webpage` đang mở (HtmlActivity lấy theo khóa, vì Intent không chở được đối tượng). Chỉ giữ vài bản gần nhất. */
@@ -302,7 +303,7 @@ class HtmlWebHolder(val webView: WebView, private val bridge: HtmlBridge, privat
 }
 
 /** Tìm Activity thật trong chuỗi ContextWrapper (Context bọc ngôn ngữ không phải Activity). */
-private fun Context.findActivity(): Activity? = generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
+internal fun Context.findActivity(): Activity? = generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
 private fun openExternal(context: Context, uri: Uri) {
     try {

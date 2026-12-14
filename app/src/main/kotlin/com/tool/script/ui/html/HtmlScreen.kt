@@ -1,6 +1,8 @@
 package com.tool.script.ui.html
 
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -9,23 +11,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.tool.script.R
+import com.tool.script.ui.files.FileMenuButton
+import com.tool.script.ui.files.MenuRow
 import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.LocalBackdropEpoch
 import com.tool.script.ui.main.ProvideCorrectWindowSize
+import com.tool.script.ui.main.rememberPageMenuState
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemePrefs
 import com.tool.script.ui.theme.ToolScriptTheme
@@ -88,14 +102,50 @@ fun HtmlHost(
 @Composable
 private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit, onClose: () -> Unit) {
     val theme = rememberHtmlTheme()
+    val context = LocalContext.current
+    val view = LocalView.current
+    // Toàn màn hình (menu ba chấm hoặc `fullscreen = true`): ẩn thanh trên và thanh điều hướng (giữ thanh trạng thái); thoát bằng bấm Back hai lần liên tiếp.
+    var fullscreen by remember { mutableStateOf(ctx.fullscreen) }
+    var lastBack by remember { mutableLongStateOf(0L) }
+    val activity = remember(context) { context.findActivity() }
+    DisposableEffect(fullscreen) {
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
+        if (fullscreen && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
+    }
+    // Vào toàn màn hình (kể cả mở sẵn bằng TOML, lúc đó không có thanh trên để tìm menu) thì nhắc cách thoát.
+    LaunchedEffect(fullscreen) {
+        if (fullscreen) Toast.makeText(context, R.string.html_back_again, Toast.LENGTH_SHORT).show()
+    }
+    BackHandler(enabled = fullscreen) {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000L) {
+            fullscreen = false
+        } else {
+            lastBack = now
+            Toast.makeText(context, R.string.html_back_again, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val moreState = rememberPageMenuState()
+    val rows = listOf(MenuRow(stringResource(R.string.html_fullscreen), selected = fullscreen) { fullscreen = !fullscreen })
+
     // Thanh trên thường (không kính, không blur): WebView nằm ngay dưới thanh, nên không cần backdrop.
     CompositionLocalProvider(LocalGlassEnabled provides false) {
         Scaffold { _ ->
             Column(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-                AppTopBar(title = ctx.title, onBack = onClose, closeStyle = true)
-                val appContext = LocalContext.current
+                if (!fullscreen) {
+                    AppTopBar(
+                        title = ctx.title,
+                        onBack = onClose,
+                        closeStyle = true,
+                        actions = { FileMenuButton(rows, moreState, stringResource(R.string.html_more)) },
+                    )
+                }
                 val holder = remember(ctx) {
-                    createHtmlWebView(appContext, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}).also { it.load() }
+                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}).also { it.load() }
                 }
                 DisposableEffect(holder) {
                     onHolder(holder)
@@ -107,7 +157,11 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                 SideEffect { holder.setTheme(theme) }
                 AndroidView(
                     factory = { holder.webView },
-                    modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (fullscreen) Modifier.statusBarsPadding() else Modifier)
+                        .navigationBarsPadding()
+                        .imePadding(),
                 )
             }
         }
