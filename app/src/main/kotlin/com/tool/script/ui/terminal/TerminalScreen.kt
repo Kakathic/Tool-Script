@@ -536,8 +536,8 @@ private fun volumeUpCombo(ch: Int): Pair<TermKeyCode?, String?>? = when (ch.toCh
 
 private const val SENTINEL = " "
 
-/** Ô nhập ẩn đang soạn dở dài quá mức này thì đặt lại (tránh bộ đệm phình mãi khi bàn phím không chốt từ). */
-private const val SINK_MAX = 64
+/** Bộ đệm của ô nhập ẩn dài quá mức này thì đặt lại (tránh phình mãi); trước đó chỉ đặt lại khi có phím đặc biệt, xuống dòng... */
+private const val SINK_MAX = 256
 
 /**
  * Phần thay đổi của ô nhập ẩn so với [old]: (số Backspace cần gửi, chữ cần gõ).
@@ -975,9 +975,11 @@ private fun TerminalView(
                 val (back, added) = sinkDelta(sink.text, v.text)
                 repeat(back) { curOnKey(TermKeyCode.Backspace, 0) }
                 if (added.isNotEmpty()) curOnText(added)
-                // Chữ vẫn được gửi cho shell ngay từng ký tự. Còn đang soạn một từ (con trỏ ở cuối) thì giữ nguyên bộ đệm để bàn phím
-                // không mất ngữ cảnh: đặt lại sau MỖI ký tự làm dải gợi ý bị xóa rồi dựng lại, nhìn như nháy khi gõ. Chốt từ (dấu cách, chọn gợi ý...) thì đặt lại.
-                val keep = v.composition != null && v.selection.collapsed && v.selection.end == v.text.length && v.text.length <= SINK_MAX
+                // Chữ vẫn được gửi cho shell ngay từng ký tự. Giữ nguyên bộ đệm (con trỏ ở cuối) dù bàn phím soạn từ hay chốt từng ký tự một:
+                // đặt lại ô sau MỖI ký tự làm bàn phím phải khởi động lại, dải gợi ý bị xóa rồi dựng lại, nhìn như nháy khi gõ.
+                // Chỉ đặt lại khi bộ đệm quá dài, con trỏ lạc khỏi cuối, hoặc vừa gõ xuống dòng (dòng lệnh mới, bộ đệm cũ hết khớp).
+                val newline = added.indexOf('\n') >= 0 || added.indexOf('\r') >= 0
+                val keep = !newline && v.selection.collapsed && v.selection.end == v.text.length && v.text.length <= SINK_MAX
                 if (keep) sink = v else resetSink()
             },
             modifier = Modifier
