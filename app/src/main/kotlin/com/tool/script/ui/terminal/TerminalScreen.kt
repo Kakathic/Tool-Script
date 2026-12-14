@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -38,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,7 +62,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.platform.PlatformTextInputSession
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -571,6 +580,7 @@ private fun sinkDelta(old: String, new: String): Pair<Int, String> {
  * Vùng terminal: vẽ lưới ký tự, nhận bàn phím (ô nhập ẩn bắt chữ từ bàn phím mềm, phím cứng qua onPreviewKeyEvent), cử chỉ chạm.
  * Ô nhập ẩn luôn giữ đúng một ký tự mồi: chữ thêm vào được gửi đi rồi ô được đặt lại; bị xóa bớt thì gửi Backspace.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TerminalView(
     session: TerminalSession,
@@ -604,6 +614,27 @@ private fun TerminalView(
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
     fun resetSink() {
         sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
+    }
+    // Tắt gợi ý bằng cờ NO_SUGGESTIONS của Android (Compose không có cờ này). Không dùng kiểu Password vì bàn phím sẽ che chip dán clipboard thành "***".
+    val noSuggestions by rememberUpdatedState(!suggestions)
+    val noSuggestInterceptor = remember {
+        object : PlatformTextInputInterceptor {
+            override suspend fun interceptStartInputMethod(request: PlatformTextInputMethodRequest, nextHandler: PlatformTextInputSession): Nothing =
+                nextHandler.startInputMethod(
+                    object : PlatformTextInputMethodRequest {
+                        override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
+                            val connection = request.createInputConnection(outAttributes)
+                            if (noSuggestions) {
+                                val autoFlags = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
+                                outAttributes.inputType = (outAttributes.inputType and autoFlags.inv()) or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                                // Không để bàn phím học từ từ những gì gõ trong terminal (lệnh, đường dẫn, mật khẩu...).
+                                if (Build.VERSION.SDK_INT >= 26) outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                            }
+                            return connection
+                        }
+                    },
+                )
+        }
     }
     // Vùng chọn: [dòng đầu, cột đầu, dòng cuối, cột cuối] theo chỉ số dòng toàn cục.
     var sel by remember(session) { mutableStateOf<IntArray?>(null) }
@@ -656,7 +687,13 @@ private fun TerminalView(
             if (!pinching) zoomShow = false
         }
     }
-    LaunchedEffect(suggestions) { resetSink() }
+    LaunchedEffect(suggestions) {
+        resetSink()
+        runCatching {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     LaunchedEffect(refocus, session) {
         // Phím bấm từ hàng phím phụ (mũi tên, Tab, Ctrl+C...) hoặc đổi phiên làm dòng lệnh khác đi: bộ đệm đang soạn không còn khớp.
         resetSink()
@@ -976,6 +1013,9 @@ private fun TerminalView(
             )
         }
 
+        // key(suggestions): đổi chế độ (SYM) thì dựng lại ô nhập để bàn phím đọc lại cờ; LaunchedEffect(suggestions) lấy lại focus.
+        key(suggestions) {
+        InterceptPlatformTextInput(interceptor = noSuggestInterceptor) {
         BasicTextField(
             value = sink,
             onValueChange = { v ->
@@ -1021,15 +1061,15 @@ private fun TerminalView(
                 },
             textStyle = TextStyle(color = Color.Transparent),
             cursorBrush = SolidColor(Color.Transparent),
-            // Mặc định tắt hẳn gợi ý / soạn chữ: autoCorrectEnabled = false của Compose không thêm cờ NO_SUGGESTIONS nên dải gợi ý vẫn hiện;
-            // kiểu Password thì bàn phím không gợi ý, không học từ, gõ tới đâu gửi tới đó (như Termux). Bật SYM (suggestions) thì dùng kiểu Text
-            // để có gợi ý và gõ có dấu (Telex / VNI).
+            // Mặc định không gợi ý (cờ NO_SUGGESTIONS thêm ở noSuggestInterceptor); bật SYM thì kiểu Text để có gợi ý và gõ có dấu (Telex / VNI).
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = if (suggestions) KeyboardType.Text else KeyboardType.Password,
+                keyboardType = if (suggestions) KeyboardType.Text else KeyboardType.Ascii,
             ),
         )
+        }
+        }
     }
 }
 
