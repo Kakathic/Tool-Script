@@ -586,7 +586,7 @@ private fun TerminalView(
     var tick by remember { mutableIntStateOf(0) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
-    // Giống Termux: ô gõ ẩn báo cho bàn phím là TYPE_NULL (không phải ô soạn chữ). Bàn phím không gợi ý, không học từ, không chip dán,
+    // Không đặt IME_FLAG_NO_PERSONALIZED_LEARNING: cờ đó làm Gboard hiện chế độ ẩn danh. Giống Termux: ô gõ ẩn báo cho bàn phím là TYPE_NULL (không phải ô soạn chữ). Bàn phím không gợi ý, không học từ, không chip dán,
     // và gửi phím như bàn phím cứng (Backspace, Enter... đi qua onPreviewKeyEvent, chữ đi qua ô nhập như thường). Compose không có kiểu này
     // nên đặt qua interceptor. Không dùng kiểu Password vì Gboard coi đó là ô mật khẩu và che chip dán clipboard thành "***".
     val noSuggestions by rememberUpdatedState(!suggestions)
@@ -600,7 +600,6 @@ private fun TerminalView(
                             if (noSuggestions) {
                                 outAttributes.inputType = InputType.TYPE_NULL
                                 outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_FULLSCREEN
-                                if (Build.VERSION.SDK_INT >= 26) outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                             }
                             return connection
                         }
