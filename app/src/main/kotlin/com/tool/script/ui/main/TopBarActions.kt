@@ -670,7 +670,7 @@ private fun PowerRow(icon: String, label: String, onClick: () -> Unit) {
 
 /**
  * Các dòng của dropdown Nguồn:
- * - Có root: 4 dòng của máy (Tắt máy, Khởi động lại, Khởi động vào recovery, Khởi động vào bootloader), chọn thì gọi [onDeviceAction].
+ * - Có root: 4 dòng của máy (Tắt máy, Khởi động lại | Khởi động vào recovery, Khởi động vào bootloader; có dải ngăn cách giữa hai nhóm), chọn thì gọi [onDeviceAction].
  * - Chưa root: 3 dòng (Khởi động lại ứng dụng, Đóng ứng dụng, và dòng mờ "Cần root để hiển thị" không bấm được).
  * Việc xác nhận và thực thi do nơi gọi xử lý. Menu tự đóng khi chọn một dòng.
  */
@@ -682,7 +682,10 @@ internal fun buildPowerRows(
     onDeviceAction: (PowerAction) -> Unit,
 ): List<MenuRow> =
     if (hasRoot) {
-        PowerAction.entries.map { action -> MenuRow(stringResource(action.labelRes)) { onDeviceAction(action) } }
+        // Dải ngăn cách dưới "Khởi động lại": tách nhóm Tắt máy / Khởi động lại khỏi nhóm khởi động vào recovery / bootloader.
+        PowerAction.entries.map { action ->
+            MenuRow(stringResource(action.labelRes), dividerBefore = action == PowerAction.Recovery) { onDeviceAction(action) }
+        }
     } else {
         listOf(
             MenuRow(stringResource(R.string.power_restart_app), onClick = onRestartApp),
