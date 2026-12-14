@@ -4,9 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.text.InputType
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -41,7 +38,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,12 +58,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.PlatformTextInputInterceptor
-import androidx.compose.ui.platform.PlatformTextInputMethodRequest
-import androidx.compose.ui.platform.PlatformTextInputSession
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -278,10 +269,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
     var composing by remember { mutableStateOf(false) }
     var composeText by remember { mutableStateOf(TextFieldValue()) }
     var refocus by remember { mutableIntStateOf(0) }
-    // Trang SYM của hàng phím phụ đang bật: lúc đó ô nhập ẩn của terminal mới bật gợi ý / soạn chữ của bàn phím (xem TerminalView.suggestions).
-    var symPage by remember { mutableStateOf(false) }
-    // Hàng phím bị ẩn, hoặc đang mở thanh soạn MSG (thay hàng phím): SYM tự tắt như khi trang phím biến mất.
-    LaunchedEffect(showKeys, composing) { if (!showKeys || composing) symPage = false }
     // Toàn màn hình (menu): ẩn thanh trên và thanh điều hướng (vẫn giữ thanh trạng thái để xem đồng hồ); thoát bằng bấm Back hệ thống hai lần liên tiếp.
     val view = LocalView.current
     var fullscreen by remember { mutableStateOf(false) }
@@ -435,7 +422,6 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                     onCtrl = { ctrl = !ctrl },
                                     onPaste = paste,
                                     refocus = refocus,
-                                    suggestions = symPage,
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 )
                                 if (composing) {
@@ -453,7 +439,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                         },
                                     )
                                 } else if (showKeys) {
-                                    ExtraKeys(ctrl = ctrl, alt = alt, symPage = symPage, onSym = { symPage = !symPage }) { key ->
+                                    ExtraKeys(ctrl = ctrl, alt = alt) { key ->
                                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         when (key.kind) {
                                             KeyKind.Code -> { sendKey(key.code!!, 0); refocus++ }
@@ -580,7 +566,6 @@ private fun sinkDelta(old: String, new: String): Pair<Int, String> {
  * Vùng terminal: vẽ lưới ký tự, nhận bàn phím (ô nhập ẩn bắt chữ từ bàn phím mềm, phím cứng qua onPreviewKeyEvent), cử chỉ chạm.
  * Ô nhập ẩn luôn giữ đúng một ký tự mồi: chữ thêm vào được gửi đi rồi ô được đặt lại; bị xóa bớt thì gửi Backspace.
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TerminalView(
     session: TerminalSession,
@@ -594,7 +579,6 @@ private fun TerminalView(
     onCtrl: () -> Unit,
     onPaste: () -> Unit,
     refocus: Int,
-    suggestions: Boolean,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -614,27 +598,6 @@ private fun TerminalView(
     var sink by remember { mutableStateOf(TextFieldValue(SENTINEL, TextRange(SENTINEL.length))) }
     fun resetSink() {
         sink = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
-    }
-    // Tắt gợi ý bằng cờ NO_SUGGESTIONS của Android (Compose không có cờ này). Không dùng kiểu Password vì bàn phím sẽ che chip dán clipboard thành "***".
-    val noSuggestions by rememberUpdatedState(!suggestions)
-    val noSuggestInterceptor = remember {
-        object : PlatformTextInputInterceptor {
-            override suspend fun interceptStartInputMethod(request: PlatformTextInputMethodRequest, nextHandler: PlatformTextInputSession): Nothing =
-                nextHandler.startInputMethod(
-                    object : PlatformTextInputMethodRequest {
-                        override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
-                            val connection = request.createInputConnection(outAttributes)
-                            if (noSuggestions) {
-                                val autoFlags = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
-                                outAttributes.inputType = (outAttributes.inputType and autoFlags.inv()) or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                                // Không để bàn phím học từ từ những gì gõ trong terminal (lệnh, đường dẫn, mật khẩu...).
-                                if (Build.VERSION.SDK_INT >= 26) outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-                            }
-                            return connection
-                        }
-                    },
-                )
-        }
     }
     // Vùng chọn: [dòng đầu, cột đầu, dòng cuối, cột cuối] theo chỉ số dòng toàn cục.
     var sel by remember(session) { mutableStateOf<IntArray?>(null) }
@@ -685,13 +648,6 @@ private fun TerminalView(
         if (zoomTick > 0) {
             delay(1000)
             if (!pinching) zoomShow = false
-        }
-    }
-    LaunchedEffect(suggestions) {
-        resetSink()
-        runCatching {
-            focus.requestFocus()
-            keyboard?.show()
         }
     }
     LaunchedEffect(refocus, session) {
@@ -1013,9 +969,6 @@ private fun TerminalView(
             )
         }
 
-        // key(suggestions): đổi chế độ (SYM) thì dựng lại ô nhập để bàn phím đọc lại cờ; LaunchedEffect(suggestions) lấy lại focus.
-        key(suggestions) {
-        InterceptPlatformTextInput(interceptor = noSuggestInterceptor) {
         BasicTextField(
             value = sink,
             onValueChange = { v ->
@@ -1061,15 +1014,12 @@ private fun TerminalView(
                 },
             textStyle = TextStyle(color = Color.Transparent),
             cursorBrush = SolidColor(Color.Transparent),
-            // Mặc định không gợi ý (cờ NO_SUGGESTIONS thêm ở noSuggestInterceptor); bật SYM thì kiểu Text để có gợi ý và gõ có dấu (Telex / VNI).
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = if (suggestions) KeyboardType.Text else KeyboardType.Ascii,
+                keyboardType = KeyboardType.Ascii,
             ),
         )
-        }
-        }
     }
 }
 
@@ -1174,7 +1124,8 @@ private val KEYS_MAIN = listOf(
  * CTRL, ALT là phím dính (sáng khi bật, áp cho chữ / phím kế tiếp); mũi tên giữ để lặp.
  */
 @Composable
-private fun ExtraKeys(ctrl: Boolean, alt: Boolean, symPage: Boolean, onSym: () -> Unit, onKey: (XKey) -> Unit) {
+private fun ExtraKeys(ctrl: Boolean, alt: Boolean, onKey: (XKey) -> Unit) {
+    var symPage by remember { mutableStateOf(false) }
     val rows = if (symPage) KEYS_SYM else KEYS_MAIN
     Column(
         Modifier.fillMaxWidth().background(TermBg).padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
@@ -1189,7 +1140,7 @@ private fun ExtraKeys(ctrl: Boolean, alt: Boolean, symPage: Boolean, onSym: () -
                         modifier = Modifier.weight(1f),
                         onKey = {
                             when (it.kind) {
-                                KeyKind.Sym -> onSym()
+                                KeyKind.Sym -> symPage = !symPage
                                 else -> onKey(it)
                             }
                         },
