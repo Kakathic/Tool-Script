@@ -205,6 +205,9 @@
     <string name="cfg_subapp_missing_config">%1$s: sub-app \"%2$s\" is missing config (path to its main.toml), ignored</string>
     <string name="cfg_url_missing">%1$s: url \"%2$s\" is missing url, ignored</string>
     <string name="cfg_url_invalid">%1$s: url \"%2$s\" has an invalid address \"%3$s\" (only http:// or https:// is allowed), ignored</string>
+    <string name="cfg_html_missing">%1$s \"%2$s\" (webpage / html) is missing file or html, ignored</string>
+    <string name="cfg_html_both">%1$s \"%2$s\": has both file and html, using file</string>
+    <string name="cfg_html_height_invalid">%1$s \"%2$s\": height = \"%3$s\" is invalid (a number greater than 0), sizing to content</string>
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" has cwd \"%3$s\" that is not an absolute path (must start with /), using the default folder</string>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" is invalid, using page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" was removed, using live</string>
@@ -319,6 +322,7 @@
     <!-- Quản lý file -->
     <string name="files_title">File manager</string>
     <string name="terminal_title">Terminal</string>
+    <string name="html_load_failed">Cannot load the page: %1$s</string>
     <string name="terminal_copy">Copy all</string>
     <string name="terminal_paste">Paste</string>
     <string name="terminal_new_tab">New session</string>

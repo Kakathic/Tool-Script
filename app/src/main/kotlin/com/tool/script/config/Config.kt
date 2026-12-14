@@ -31,7 +31,11 @@ enum class ItemType(val key: String) {
     /** Thẻ mở một liên kết web ngay trong app (Custom Tabs) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `url`). */
     Url("url"),
     /** Thẻ mở trang Terminal (gõ lệnh, chạy bằng trình thực thi của app) khi bấm; mỗi thẻ một phiên theo `id`. Không lưu giá trị (xem docs/schema.md, mục `terminal`). */
-    Terminal("terminal");
+    Terminal("terminal"),
+    /** Thẻ mở trang HTML toàn màn hình (WebView, JS luôn bật, có cầu nối `ToolScript` chạy shell) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `webpage`). */
+    WebPage("webpage"),
+    /** Thẻ HTML nhúng ngay trong trang (WebView, JS luôn bật, có cầu nối `ToolScript`). Không lưu giá trị (xem docs/schema.md, mục `html`). */
+    Html("html");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -126,6 +130,12 @@ data class Item(
     // terminal: thư mục mở đầu (đường dẫn tuyệt đối) và lệnh chạy sẵn khi mở phiên lần đầu
     val cwd: String? = null,
     val initCmd: String? = null,
+    // webpage / html: file HTML (đã nối thư mục cấu hình) hoặc nội dung HTML trực tiếp; htmlBase là thư mục cấu hình lúc parse (gốc để nạp CSS / JS / ảnh đi kèm)
+    val htmlFile: String? = null,
+    val htmlText: String? = null,
+    val htmlBase: String = "",
+    // html: chiều cao thẻ (dp); null = tự co theo nội dung
+    val heightDp: Float? = null,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -274,6 +284,7 @@ object TomlParser {
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
         "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url", "cwd",
+        "html", "height",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -292,6 +303,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
+        "file", "html", "height",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -565,11 +577,11 @@ object TomlParser {
         // `[[group]]` và `text` không bắt buộc title: group không có title thì thẻ không kèm tiêu đề; text không có title thì chỉ hiện đoạn chữ (desc).
         // Có `title-sh` thì không cần title. Item khác vẫn bắt buộc title (hoặc title-sh).
         if (rawTitle.isNullOrBlank() && titleSh == null && !isGroup) {
-            if (type != ItemType.Text) {
+            if (type != ItemType.Text && type != ItemType.Html) {
                 warnings += AppText.get(R.string.cfg_item_missing_title, label, type.key)
                 return null
             }
-            if (t.str("desc").isNullOrBlank() && descSh == null) {
+            if (type == ItemType.Text && t.str("desc").isNullOrBlank() && descSh == null) {
                 warnings += AppText.get(R.string.cfg_text_empty, label)
                 return null
             }
@@ -651,6 +663,21 @@ object TomlParser {
             if (!isWebUrl(raw)) {
                 warnings += AppText.get(R.string.cfg_url_invalid, label, title, raw)
                 return null
+            }
+        }
+
+        if (type == ItemType.WebPage || type == ItemType.Html) {
+            // Cần `file` hoặc `html`; có cả hai thì dùng `file` và báo cảnh báo.
+            val hasFile = !t.str("file").isNullOrBlank()
+            val hasHtml = !t.str("html").isNullOrBlank()
+            if (!hasFile && !hasHtml) {
+                warnings += AppText.get(R.string.cfg_html_missing, label, title)
+                return null
+            }
+            if (hasFile && hasHtml) warnings += AppText.get(R.string.cfg_html_both, label, title)
+            val rawHeight = t.str("height")?.trim().orEmpty()
+            if (type == ItemType.Html && rawHeight.isNotEmpty() && rawHeight.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f } == null) {
+                warnings += AppText.get(R.string.cfg_html_height_invalid, label, title, rawHeight)
             }
         }
 
@@ -782,6 +809,7 @@ object TomlParser {
             }
         }
 
+        val isHtml = type == ItemType.WebPage || type == ItemType.Html
         val children = if (isGroup) {
             parseChildren(t, warnings, ids, "$label \"$title\"")
         } else {
@@ -835,6 +863,10 @@ object TomlParser {
             url = if (type == ItemType.Url) t.str("url")?.trim() else null,
             cwd = if (type == ItemType.Terminal) t.str("cwd")?.trim()?.takeIf { it.startsWith("/") } else null,
             initCmd = if (type == ItemType.Terminal) t.str("init")?.trim()?.takeIf { it.isNotEmpty() } else null,
+            htmlFile = if (isHtml) t.str("file")?.trim()?.takeIf { it.isNotEmpty() }?.let(::resolvePath) else null,
+            htmlText = if (isHtml && t.str("file").isNullOrBlank()) t.str("html")?.takeIf { it.isNotBlank() } else null,
+            htmlBase = if (isHtml) pathBase else "",
+            heightDp = if (type == ItemType.Html) t.float("height")?.takeIf { it > 0f } else null,
         )
     }
 }
@@ -1068,7 +1100,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal, ItemType.WebPage, ItemType.Html -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }

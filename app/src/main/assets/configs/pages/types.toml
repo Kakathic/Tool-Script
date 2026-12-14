@@ -119,6 +119,18 @@ page  = "pages/types/url.toml"
 
 [[group.item]]
 type  = "link"
+title = "webpage"
+desc  = "Thẻ mở trang HTML toàn màn hình, chạy được lệnh shell"
+page  = "pages/types/webpage.toml"
+
+[[group.item]]
+type  = "link"
+title = "html"
+desc  = "Thẻ HTML nhúng ngay trong trang, chạy được lệnh shell"
+page  = "pages/types/html.toml"
+
+[[group.item]]
+type  = "link"
 title = "terminal"
 desc  = "Thẻ mở trang Terminal gõ lệnh"
 page  = "pages/types/terminal.toml"

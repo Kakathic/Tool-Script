@@ -326,6 +326,8 @@ init  = "echo Xin chào"
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
+| `webpage` | `file` hoặc `html` (nội dung HTML), `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
+| `html` | `file` hoặc `html`, `height` (dp), `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
 | `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
@@ -454,7 +456,7 @@ script = 'echo "$ten"'            # chạy khi bấm Xác nhận
   - Item trong dialog chỉ để truyền biến: đổi giá trị chỉ cập nhật biến, không chạy lệnh (`script`, `confirm` của item bị bỏ qua, nút "Chạy" của `input` ẩn).
   - **Xác nhận**: đóng dialog rồi chạy `script` của item link đã mở dialog, với các biến vừa chọn. `shell`, `timeout`, `confirm` của link áp dụng như button. Link không có `script` thì chỉ lưu biến. Nhiều link có thể trỏ cùng một file dialog: mỗi link chạy `script` / `shell` / `timeout` / `confirm` của chính nó (các link giống hệt nhau về bốn khóa này được coi là một).
   - **Hủy**, nút X hoặc Back của máy: đóng dialog và khôi phục biến về giá trị lúc mở.
-- `button`, `link`, `url` và `subapp` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
+- `button`, `link`, `url`, `subapp`, `webpage` và `html` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
 - `select` trong dialog không có Xác nhận riêng (dialog ngoài đã có): `multi = false` chạm mục là chọn luôn và đóng; `multi = true` đổi là ghi vào biến ngay, đóng hộp bằng chạm ra ngoài, Back hoặc nút Đóng (màn hình chọn toàn màn hình). Hủy của dialog ngoài khôi phục lại các giá trị này.
 - Cùng một file trang con được nhiều link trỏ tới thì dùng `title` và `style` của link đầu tiên.
 - File trang con viết như file trang thường (mục 4); trong đó có thể có link tới trang con khác.
@@ -476,6 +478,60 @@ url   = "https://example.com"
 - `url` bắt buộc và chỉ nhận `http://` hoặc `https://` (phải có host). Thiếu hoặc sai thì bỏ item và ghi cảnh báo.
 - Không lưu giá trị, không có `script`; có `id` cũng không thành biến. Bên phải thẻ là icon mở liên kết ngoài thay cho mũi tên của `link`.
 - `visible` / `readonly` / `lock` áp dụng như các item khác. Không dùng được trong dialog (như `link`).
+
+`webpage` và `html` – trang HTML chạy được lệnh shell:
+
+```toml
+# Bấm thẻ mở trang HTML toàn màn hình
+[[item]]
+type  = "webpage"
+title = "Bảng điều khiển"
+desc  = "Mở trang HTML"
+icon  = "icons/info.svg"
+file  = "pages/html/panel.html"     # tương đối: assets/configs (hoặc thư mục của app phụ); bắt đầu bằng "/": file ngoài APK
+
+# Thẻ HTML hiện ngay trong trang
+[[item]]
+type   = "html"
+title  = "Trạng thái"                # tùy chọn: có thì hiện tiêu đề phía trên thẻ
+height = 160                          # tùy chọn (dp): cố định chiều cao; bỏ trống thì tự co theo nội dung
+html   = '''
+<h3>Máy</h3>
+<pre data-sh="getprop ro.product.model" data-interval="5000"></pre>
+'''
+```
+
+- Dùng `file` (đường dẫn tới file `.html`) hoặc `html` (nội dung viết thẳng trong TOML, nên dùng chuỗi `'''...'''`). Có cả hai thì dùng `file` và ghi cảnh báo; thiếu cả hai thì bỏ item. `webpage` bắt buộc `title` (hiện ở thanh trên của trang); `html` thì `title` tùy chọn. Nội dung `html` không bị thay `@khóa`.
+- Là WebView với JavaScript, DOM storage và truy cập file luôn bật (không có tùy chọn tắt). Tài nguyên đi kèm (CSS, JS, ảnh, `fetch()` file cạnh trang) nạp được: trang chạy ở `https://app.local/`, thư mục `assets/configs` hoặc thư mục ngoài APK chứa file là gốc để tính đường dẫn tương đối. `html` viết trong TOML tính tương đối từ thư mục của file TOML (thư mục cấu hình). File HTML phải mã hóa UTF-8.
+- Link `http` / `https` trỏ ra ngoài mở bằng Custom Tabs; scheme khác (`tel:`, `mailto:`...) mở bằng ứng dụng tương ứng. `alert()`, `confirm()`, `prompt()` hiện hộp thoại của hệ thống.
+- Biến CSS theo giao diện sáng / tối của app: `--bg`, `--fg`, `--accent`; chữ mặc định của trang dùng `--fg` (trang `webpage` còn có nền `--bg`). Trang có CSS riêng thì ghi đè được.
+- `webpage`: nút X ở thanh trên đóng trang; nút Back lùi lịch sử trang, hết lịch sử thì đóng (trừ khi `ToolScript.onBack` đã xử lý). `html`: không `height` thì thẻ đo chiều cao `body` và tự co giãn theo nội dung (trang đặt `height: 100%` cho `body` thì nên đặt `height` cho thẻ); có `height` thì cuộn bên trong thẻ.
+- `visible` / `readonly` / `lock` và `timeout` áp dụng như item khác. Không lưu giá trị, không dùng được trong dialog.
+
+**Cầu nối `window.ToolScript`** (có sẵn trước script của trang):
+
+| Hàm | Ý nghĩa |
+|---|---|
+| `await ToolScript.exec(lệnh, {timeout})` | Chạy lệnh bằng bộ chạy lệnh của app (root / ROM / adb / thường như nút bấm). Trả về `{code, output, ok, timedOut, canceled}`. `timeout` tính bằng giây; bỏ trống thì dùng `timeout` của item (nếu có), không thì không giới hạn. Promise có thuộc tính `.id` để hủy |
+| `ToolScript.execStream(lệnh, onChunk, onDone, {timeout})` | Như `exec` nhưng `onChunk(text)` nhận từng đoạn đầu ra ngay khi lệnh in; `onDone(kết quả)` khi xong. Trả về `id` |
+| `ToolScript.cancel(id)` | Dừng lệnh đang chạy (kill cả cây tiến trình); `exec` / `onDone` nhận `canceled: true` |
+| `ToolScript.get(id)` / `ToolScript.set(id, giá trị)` / `ToolScript.vars()` | Đọc / ghi biến của item trong TOML (dùng chung kho biến với trang đã mở nó, ghi `id` có lưu thì được lưu); `vars()` trả về đối tượng chứa mọi biến |
+| `ToolScript.onBack(fn)` | Đăng ký hàm xử lý nút Back của `webpage`; trả `true` là đã xử lý, không thì lùi lịch sử hoặc đóng trang |
+| `ToolScript.close()` | Đóng trang `webpage` |
+
+- Lệnh chạy với các biến hiện có (`$id` của item, `ROOT_MODE`...), giống `script` của button.
+- Chỉ dùng được khi trang do app mở; không có hàm hiện log, banner hay thông báo (kết quả tự hiển thị trong trang).
+
+**Thuộc tính HTML (không cần viết JS):**
+
+```html
+<button data-run="reboot" data-confirm="Khởi động lại?" data-out="#kq">Reboot</button>
+<pre id="kq"></pre>
+<pre data-sh="cat /proc/meminfo | head -3" data-interval="2000"></pre>
+```
+
+- `data-run="lệnh"`: bấm phần tử thì chạy lệnh. Thêm `data-confirm="câu hỏi"` để hỏi trước, `data-timeout="giây"`, `data-out="#bộ-chọn"` để đổ đầu ra vào phần tử đó (bằng `textContent`). Khi lệnh đang chạy phần tử có lớp `ts-running`; xong phát sự kiện `ts-done` (`event.detail` là kết quả).
+- `data-sh="lệnh"`: chạy lệnh khi phần tử xuất hiện và đổ đầu ra vào chính nó. `data-interval="ms"` lặp lại (bỏ qua khi trang ẩn, không chồng lượt); `data-timeout="giây"`. Phần tử thêm vào sau bằng JS cũng được nhận.
 
 `select` với `multi = true` (mặc định) – chọn nhiều mục:
 

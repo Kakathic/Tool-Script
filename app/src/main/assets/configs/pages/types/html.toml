@@ -1,0 +1,44 @@
+# type = "html": thẻ HTML nhúng ngay trong trang (WebView nền trong suốt, JavaScript luôn bật).
+# Trường riêng: file hoặc html (như webpage), height (dp, cố định chiều cao; bỏ trống thì thẻ tự co theo nội dung), timeout (giây).
+# title tùy chọn: có thì hiện tiêu đề phía trên thẻ. Biến CSS --bg, --fg, --accent theo giao diện sáng / tối của app.
+# Không dùng được trong dialog.
+
+[[item]]
+type  = "text"
+title = "html"
+desc  = "Không lưu giá trị. Thẻ HTML hiện ngay trong trang, chạy được lệnh shell bằng data-run / data-sh hoặc ToolScript.exec."
+
+[[group]]
+title = "Thẻ HTML (html)"
+
+[[group.item]]
+type  = "html"
+html  = '''
+<style>
+  body { margin: 0; padding: 12px 16px; font-family: sans-serif; }
+  .tag { color: var(--accent); font-weight: 600; }
+  pre { margin: 6px 0 0; white-space: pre-wrap; opacity: .8; }
+</style>
+<div><span class="tag">Thiết bị</span> (cập nhật mỗi 5 giây)</div>
+<pre data-sh="echo &quot;Model: $(getprop ro.product.model)&quot;; echo &quot;Android: $(getprop ro.build.version.release)&quot;; date +%T" data-interval="5000"></pre>
+'''
+
+[[group.item]]
+type   = "html"
+title  = "Chạy lệnh trong thẻ"
+height = 150
+html   = '''
+<style>
+  body { margin: 0; padding: 4px 16px 12px; font-family: sans-serif; }
+  button { padding: 8px 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; }
+  button.ts-running { opacity: .5; }
+  pre { margin: 8px 0 0; white-space: pre-wrap; }
+</style>
+<button data-run="echo bắt đầu; sleep 2; echo xong" data-out="#o">Chạy (2 giây)</button>
+<button data-run="echo sẽ không chạy nếu hủy" data-confirm="Chạy lệnh này?" data-out="#o">Có hỏi</button>
+<pre id="o"></pre>
+'''
+
+[[group.item]]
+type  = "html"
+file  = "pages/html/card.html"

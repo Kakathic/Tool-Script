@@ -3,6 +3,15 @@ package com.tool.script.ui.render
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
 import com.tool.script.TerminalActivity
+import com.tool.script.HtmlActivity
+import com.tool.script.ui.html.HtmlContext
+import com.tool.script.ui.html.HtmlSource
+import com.tool.script.ui.html.createHtmlWebView
+import com.tool.script.ui.html.rememberHtmlTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppIcons
 import androidx.compose.animation.animateColorAsState
@@ -340,6 +349,8 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
             ItemType.Url -> UrlItem(item, env, modifier, enabled, inGroup)
             ItemType.Terminal -> TerminalItem(item, modifier, enabled, inGroup)
+            ItemType.WebPage -> WebPageItem(item, env, modifier, enabled, inGroup)
+            ItemType.Html -> HtmlCardItem(item, env, modifier, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
@@ -1473,6 +1484,65 @@ private fun TerminalItem(item: Item, modifier: Modifier, enabled: Boolean, inGro
                 TerminalActivity.open(context, key = "type:" + (item.id ?: item.title), title = item.title, cwd = item.cwd, init = item.initCmd)
             },
         )
+    }
+}
+
+private fun Item.htmlContext(env: RenderEnv) = HtmlContext(
+    executor = env.executor,
+    store = env.store,
+    timeoutSec = timeoutSec,
+    source = HtmlSource(file = htmlFile, text = htmlText, base = htmlBase),
+    title = title,
+)
+
+/**
+ * Thẻ `type = "webpage"`: bấm thì mở trang HTML toàn màn hình (Activity riêng, WebView, JS luôn bật).
+ * Trang chạy lệnh shell bằng `ToolScript.exec(...)` hoặc `data-run`, dùng chung bộ chạy lệnh và kho biến với trang này.
+ */
+@Composable
+private fun WebPageItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val context = LocalContext.current
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_open_in_new),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            onClick = withTapHaptic { HtmlActivity.open(context, item.htmlContext(env)) },
+        )
+    }
+}
+
+/**
+ * Thẻ `type = "html"`: WebView nhúng ngay trong trang (nền trong suốt, JS luôn bật). `height` (dp) cố định chiều cao;
+ * không có thì thẻ tự co theo nội dung (trang báo chiều cao qua cầu nối). Có title thì hiện tiêu đề phía trên.
+ */
+@Composable
+private fun HtmlCardItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup: Boolean) {
+    val context = LocalContext.current
+    val theme = rememberHtmlTheme()
+    val auto = item.heightDp == null
+    var contentHeight by remember(item) { mutableIntStateOf(0) }
+    val holder = remember(item, env) {
+        createHtmlWebView(context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it })
+            .also { it.load() }
+    }
+    DisposableEffect(holder) { onDispose { holder.destroy() } }
+    SideEffect { holder.setTheme(theme) }
+    ItemSurface(modifier, inGroup) {
+        if (item.title.isNotBlank()) {
+            BasicComponent(insideMargin = CardInsideMargin, title = item.title, summary = item.desc)
+        }
+        val heightModifier = if (auto) Modifier.height(contentHeight.coerceAtLeast(1).dp) else Modifier.height(item.heightDp!!.dp)
+        AndroidView(factory = { holder.webView }, modifier = Modifier.fillMaxWidth().then(heightModifier))
     }
 }
 

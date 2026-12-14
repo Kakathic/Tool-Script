@@ -1,0 +1,38 @@
+# type = "webpage": bấm thẻ mở trang HTML toàn màn hình (WebView, JavaScript luôn bật).
+# Trường riêng: file (đường dẫn file .html) hoặc html (nội dung viết thẳng trong TOML), timeout (giây, mặc định cho ToolScript.exec).
+# Có cả file và html thì dùng file; thiếu cả hai thì bỏ item và ghi cảnh báo. File CSS / JS / ảnh cạnh trang nạp được bằng đường dẫn tương đối.
+# Trang chạy lệnh shell bằng ToolScript.exec / execStream hoặc thuộc tính data-run / data-sh (xem pages/html/panel.html). Mọi lệnh trong demo chỉ là echo / sleep / đọc thuộc tính.
+
+[[item]]
+type  = "text"
+title = "webpage"
+desc  = "Không lưu giá trị. Bấm thẻ mở trang HTML toàn màn hình; nút X hoặc Back thoát."
+
+[[group]]
+title = "Mở trang HTML (webpage)"
+
+[[group.item]]
+type  = "webpage"
+title = "Bảng điều khiển (file)"
+desc  = 'file = "pages/html/panel.html", có CSS và JS riêng, chạy shell'
+icon  = "icons/bar_terminal.svg"
+file  = "pages/html/panel.html"
+timeout = 30
+
+[[group.item]]
+type  = "webpage"
+title = "HTML viết trong TOML"
+desc  = "html = '''...''', chạy lệnh bằng data-run"
+icon  = "icons/bar_file.svg"
+html  = '''
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: sans-serif; padding: 16px; }
+  button { padding: 10px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; }
+  pre { white-space: pre-wrap; }
+</style>
+<h2>Xin chào</h2>
+<p>Trang này viết thẳng trong TOML.</p>
+<button data-run="echo Chào từ shell; date" data-out="#kq">Chạy lệnh</button>
+<pre id="kq"></pre>
+'''
