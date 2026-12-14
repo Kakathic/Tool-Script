@@ -647,6 +647,27 @@ private fun rebootCommand(reason: String): String {
     return "/system/bin/svc power reboot$arg || /system/bin/reboot$arg"
 }
 
+/** Một dòng hành động trong ngăn menu: icon bên trái, nhãn bên phải (dùng cho mục Quản lý file và Terminal). */
+@Composable
+private fun PowerRow(icon: String, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(text = label, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+    }
+}
+
 /**
  * Các dòng của dropdown Nguồn:
  * - Có root: 4 dòng của máy (Tắt máy, Khởi động lại, Khởi động vào recovery, Khởi động vào bootloader), chọn thì gọi [onDeviceAction].
