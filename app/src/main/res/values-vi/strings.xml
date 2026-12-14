@@ -27,7 +27,6 @@
     <!-- Thông báo hệ thống và banner -->
     <string name="notice_channel_result">Kết quả lệnh</string>
     <string name="notice_channel_log">Log tính năng chạy nền</string>
-    <string name="notice_channel_terminal">Terminal chạy nền</string>
     <string name="notice_no_permission">Không có quyền thông báo: không gửi được thông báo \"%1$s\". Hãy cấp quyền trong Cài đặt > Ứng dụng > Thông báo.</string>
     <string name="notice_no_permission_hidden_log">Không có quyền thông báo: log đã ẩn vẫn chạy nhưng sẽ không có thông báo để mở lại.</string>
     <string name="banner_running">Đang chạy script…</string>
@@ -138,13 +137,13 @@
     <string name="power_advanced">Khởi động lại nâng cao</string>
     <string name="power_off">Tắt máy</string>
     <string name="power_off_confirm">Tắt máy? Máy sẽ tắt hẳn, cần bấm nút nguồn để bật lại.</string>
-    <string name="power_reboot">Khởi động lại máy</string>
+    <string name="power_reboot">Khởi động lại</string>
     <string name="power_reboot_confirm">Khởi động lại máy? Máy sẽ tắt và bật lại ngay.</string>
-    <string name="power_recovery">Khởi động lại vào Recovery</string>
+    <string name="power_recovery">Khởi động vào recovery</string>
     <string name="power_recovery_confirm">Khởi động lại vào Recovery?</string>
     <string name="power_soft_reboot">Khởi động lại mềm</string>
     <string name="power_soft_reboot_confirm">Khởi động lại mềm? Chỉ khởi động lại hệ thống Android, máy không tắt.</string>
-    <string name="power_bootloader">Khởi động lại vào Bootloader</string>
+    <string name="power_bootloader">Khởi động vào bootloader</string>
     <string name="power_bootloader_confirm">Khởi động lại vào Bootloader (Fastboot)?</string>
     <string name="power_download">Khởi động lại vào Download</string>
     <string name="power_download_confirm">Khởi động lại vào chế độ Download (Odin, máy Samsung)? Máy khác có thể không hỗ trợ.</string>
@@ -337,10 +336,6 @@
     <string name="terminal_mode_user">quyền thường</string>
     <string name="terminal_welcome">Chào mừng đến Terminal của Tool Script!\n\nShell đang chạy với %1$s.\nMã nguồn: https://github.com/Kakathic/Tool-Script\n\nMẹo:\n • SYM: ký tự đặc biệt, MSG: soạn văn bản nhiều dòng\n • Nhấn giữ để chọn chữ, chụm hai ngón để đổi cỡ chữ\n • Gõ exit để đóng phiên</string>
     <string name="terminal_tab">Phiên %1$d</string>
-    <string name="terminal_notice_close_all">Đóng tất cả</string>
-    <plurals name="terminal_notice_running">
-        <item quantity="other">%1$d phiên đang chạy</item>
-    </plurals>
     <string name="files_options">Tùy chọn</string>
     <string name="files_sort_name">Sắp xếp theo tên</string>
     <string name="files_sort_date">Sắp xếp theo ngày sửa</string>

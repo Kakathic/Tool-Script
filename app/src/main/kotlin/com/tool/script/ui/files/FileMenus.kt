@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -47,8 +48,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // Menu thả xuống và nút nổi của Quản lý file (không đi qua TOML như PageMenu / PageFab): cùng kiểu với menu ba chấm và nút nổi của các trang,
 // dùng lại [PageMenuState] cho trạng thái mở và điểm neo của menu kính.
 
-/** Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này. */
-internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val onClick: () -> Unit)
+/**
+ * Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này;
+ * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm).
+ */
+internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
 
 // Kính: mỗi dòng có dividerBefore mở một nhóm mới, Miuix tự vẽ vạch giữa các nhóm.
 private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
@@ -63,6 +67,7 @@ private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
                 DropdownItem(
                     text = row.text,
                     selected = row.selected,
+                    enabled = row.enabled,
                     onClick = {
                         state.open = false
                         row.onClick()
@@ -72,6 +77,9 @@ private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
         )
     }
 }
+
+/** Độ mờ của dòng menu bị khóa ([MenuRow.enabled] = false) trong popup thường. */
+private const val DisabledRowAlpha = 0.4f
 
 /** Popup Miuix thường (không kính), neo theo nơi gọi và căn mép phải. */
 @Composable
@@ -86,16 +94,20 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
                 if (row.dividerBefore && index > 0) {
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 1.5.dp)
                 }
-                DropdownImpl(
-                    text = row.text,
-                    optionSize = rows.size,
-                    isSelected = row.selected,
-                    index = index,
-                    onSelectedIndexChange = {
-                        state.open = false
-                        row.onClick()
-                    },
-                )
+                Box(Modifier.graphicsLayer { alpha = if (row.enabled) 1f else DisabledRowAlpha }) {
+                    DropdownImpl(
+                        text = row.text,
+                        optionSize = rows.size,
+                        isSelected = row.selected,
+                        index = index,
+                        onSelectedIndexChange = {
+                            if (row.enabled) {
+                                state.open = false
+                                row.onClick()
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -103,7 +115,7 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
 
 /** Nút ba chấm trên thanh trên. Kính: viên kính gắn điểm neo (menu vẽ ở [FileGlassMenuHost]); thường: icon trần mở popup. */
 @Composable
-internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, description: String, icon: String = AppIcons.FabMenu) {
+internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, description: String, icon: String = AppIcons.FabMenu, pressAlpha: Boolean = false) {
     val onClick: () -> Unit = { state.open = !state.open }
     if (LocalGlassEnabled.current && LocalInGlassBar.current) {
         GlassIconButton(
@@ -123,7 +135,7 @@ internal fun FileMenuButton(rows: List<MenuRow>, state: PageMenuState, descripti
         }
     } else {
         Box {
-            TopBarIcon(icon = icon, description = description, onClick = onClick)
+            TopBarIcon(icon = icon, description = description, onClick = onClick, pressAlpha = pressAlpha)
             RowsPopup(rows, state)
         }
     }

@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import com.tool.script.R
 import androidx.compose.ui.res.stringResource
+import com.tool.script.ui.files.FileGlassMenuHost
 import com.tool.script.util.AppIcons
 import com.tool.script.util.APP_LANGUAGE_ID
 import com.tool.script.util.AppLanguage
@@ -240,7 +241,7 @@ fun MainScreen(
     }
     val pagerState = rememberPagerState { pages.size }
     val context = LocalContext.current
-    var showRestartMenu by remember { mutableStateOf(false) }
+    val powerState = rememberPageMenuState()
     var showSettings by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
 
@@ -411,7 +412,29 @@ fun MainScreen(
     val gestureLeftPx = WindowInsets.systemGestures.getLeft(edgeDensity, LocalLayoutDirection.current).toFloat()
     val menuWidthPx = with(edgeDensity) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * MENU_WINDOW_FRACTION
     val edgeZoneWidthPx = with(edgeDensity) { 40.dp.toPx() }
-    val edgeSwipeEnabled = stack.isEmpty() && !showMenu && !showSettings && !showRestartMenu && feedback.log == null
+    // Dropdown Nguồn: có root thì 4 dòng của máy, chưa root thì 3 dòng (xem buildPowerRows). Xác nhận rồi mới chạy.
+    val powerRows = buildPowerRows(
+        hasRoot = ExecutorManager.hasRoot,
+        onRestartApp = {
+            env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) {
+                if (onRestartApp != null) onRestartApp() else Util.restartApp(context)
+            }
+        },
+        onCloseApp = {
+            env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) {
+                if (onCloseApp != null) onCloseApp() else Util.exitApp(context)
+            }
+        },
+        onDeviceAction = { action ->
+            env.confirm = ConfirmRequest(context.getString(action.confirmRes)) {
+                scope.launch {
+                    val result = ExecutorManager.current.exec(action.command, 10)
+                    if (!result.ok) feedback.toast(powerErrorText(context, action, result))
+                }
+            }
+        },
+    )
+    val edgeSwipeEnabled = stack.isEmpty() && !showMenu && !showSettings && !powerState.open && feedback.log == null
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -489,8 +512,8 @@ fun MainScreen(
                                             backdrop = backdrop,
                                             scrolled = pageScrolled,
                                             actions = {
-                                                // Nút nguồn (cạnh nút cài đặt): mở màn hình Nguồn toàn màn hình (vẽ ở gốc, bên dưới).
-                                                PowerMenu(onOpen = { showRestartMenu = true })
+                                                // Nút nguồn (cạnh nút cài đặt): mở dropdown Nguồn (giao diện kính: menu kính vẽ ở gốc, bên dưới).
+                                                PowerMenu(powerRows, powerState)
                                                 // Nút cài đặt: sát lề phải, mở màn hình Cài đặt toàn màn hình (giao diện, tùy chọn, liên kết).
                                                 // Chấm đỏ khi có bản cập nhật (có bản mới, đang tải hoặc đã tải xong chờ cài).
                                                 SettingsButton(
@@ -676,33 +699,9 @@ fun MainScreen(
                     onOpenTerminal = { TerminalActivity.open(context) },
                     edge = drawerEdge,
                 )
-                // Nguồn và Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
-                PowerScreen(
-                    show = showRestartMenu,
-                    onDismiss = { showRestartMenu = false },
-                    hasRoot = ExecutorManager.hasRoot,
-                    onRestartApp = {
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_restart_app)) {
-                            if (onRestartApp != null) onRestartApp() else Util.restartApp(context)
-                        }
-                    },
-                    onCloseApp = {
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(R.string.confirm_close_app)) {
-                            if (onCloseApp != null) onCloseApp() else Util.exitApp(context)
-                        }
-                    },
-                    onDeviceAction = { action ->
-                        showRestartMenu = false
-                        env.confirm = ConfirmRequest(context.getString(action.confirmRes)) {
-                            scope.launch {
-                                val result = ExecutorManager.current.exec(action.command, 10)
-                                if (!result.ok) feedback.toast(powerErrorText(context, action, result))
-                            }
-                        }
-                    },
-                )
+                // Menu kính của nút Nguồn (phóng ra từ chính nút): ở gốc, ngoài lớp ghi backdrop; giao diện thường dùng popup neo trong thanh trên.
+                FileGlassMenuHost(powerRows, powerState, fullBackdrop, AppIcons.BarPower, 22.dp)
+                // Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
                 SettingsDialog(
                     show = showSettings,
                     onDismiss = { showSettings = false },

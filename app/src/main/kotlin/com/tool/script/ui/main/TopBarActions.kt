@@ -16,6 +16,8 @@ import com.tool.script.ui.feedback.LogEntry
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppAbout
+import com.tool.script.ui.files.FileMenuButton
+import com.tool.script.ui.files.MenuRow
 import com.tool.script.util.AppIcons
 import com.tool.script.util.AppVersion
 import com.tool.script.util.UpdateController
@@ -630,17 +632,14 @@ private val BASE_THEME_MODES = listOf(ThemeMode.System, ThemeMode.Light, ThemeMo
 private const val SETTINGS_LOG_SHOWN = 10
 
 /**
- * Các kiểu tắt / khởi động lại máy trong menu Nguồn, theo menu của Magisk. Chạy bằng root: [command] thử `svc power` trước,
- * không được thì dùng `reboot` (cùng cách Magisk gọi). [confirm] là câu hỏi xác nhận trước khi chạy.
+ * Các kiểu tắt / khởi động lại máy trong dropdown Nguồn (chế độ root). Chạy bằng root: [command] thử `svc power` trước,
+ * không được thì dùng `reboot` (cùng cách Magisk gọi). [confirmRes] là câu hỏi xác nhận trước khi chạy.
  */
 enum class PowerAction(@StringRes val labelRes: Int, @StringRes val confirmRes: Int, val command: String) {
     PowerOff(R.string.power_off, R.string.power_off_confirm, "/system/bin/svc power shutdown || /system/bin/reboot -p"),
     Reboot(R.string.power_reboot, R.string.power_reboot_confirm, rebootCommand("")),
     Recovery(R.string.power_recovery, R.string.power_recovery_confirm, rebootCommand("recovery")),
-    SoftReboot(R.string.power_soft_reboot, R.string.power_soft_reboot_confirm, "killall zygote || setprop ctl.restart zygote"),
     Bootloader(R.string.power_bootloader, R.string.power_bootloader_confirm, rebootCommand("bootloader")),
-    Download(R.string.power_download, R.string.power_download_confirm, rebootCommand("download")),
-    Edl(R.string.power_edl, R.string.power_edl_confirm, rebootCommand("edl")),
 }
 
 private fun rebootCommand(reason: String): String {
@@ -648,132 +647,34 @@ private fun rebootCommand(reason: String): String {
     return "/system/bin/svc power reboot$arg || /system/bin/reboot$arg"
 }
 
-/** Hai kiểu hay dùng (Tắt máy, Khởi động lại máy) nằm ở nhóm thiết bị; các kiểu còn lại (Recovery, Khởi động lại mềm, Bootloader, Download, EDL) nằm ở nhóm "Nâng cao", cũng hiện sẵn, không mở / thu. */
-private val BASIC_POWER_ACTIONS = listOf(PowerAction.PowerOff, PowerAction.Reboot)
-
-/** Một dòng hành động của máy trong thẻ: icon bên trái, nhãn bên phải. */
-@Composable
-private fun PowerRow(icon: String, label: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model = Util.iconModel(icon),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(text = label, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-    }
-}
-
-/** Dòng khóa (mờ, không bấm được) có icon khóa, dùng khi tính năng cần root mà máy chưa có. */
-@Composable
-private fun PowerLockedRow(label: String) {
-    val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model = Util.iconModel(AppIcons.BarLock),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            colorFilter = ColorFilter.tint(color),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(text = label, color = color, fontSize = 16.sp, modifier = Modifier.weight(1f))
-    }
-}
-
-/** Thẻ nền nhạt bo tròn chứa các dòng của hộp thoại Nguồn. */
-@Composable
-private fun PowerCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
-        content = content,
-    )
-}
-
-/** Thẻ các kiểu tắt / khởi động lại máy: mỗi kiểu một dòng, vạch kẻ giữa các dòng. */
-@Composable
-private fun PowerActionsCard(actions: List<PowerAction>, onDeviceAction: (PowerAction) -> Unit) {
-    PowerCard {
-        actions.forEachIndexed { index, action ->
-            if (index > 0) SettingsCardDivider(RowDividerStart, RowDividerEnd)
-            PowerRow(action.icon(), stringResource(action.labelRes)) { onDeviceAction(action) }
-        }
-    }
-}
-
-/** Icon của từng kiểu tắt / khởi động lại máy (Tắt máy dùng icon nguồn, còn lại dùng icon khởi động lại). */
-private fun PowerAction.icon(): String = if (this == PowerAction.PowerOff) AppIcons.BarPower else AppIcons.BarRestart
-
-/** Nút nguồn trên thanh trên: chỉ bấm để mở; màn hình Nguồn là [PowerScreen], vẽ ở gốc Main. */
-@Composable
-fun PowerMenu(onOpen: () -> Unit) {
-    TopBarIcon(
-        icon = AppIcons.BarPower,
-        description = stringResource(R.string.power_menu_description),
-        onClick = onOpen,
-        pressAlpha = true,
-    )
-}
-
 /**
- * Menu Nguồn. Có root: màn hình toàn màn hình (X ở góc trái hoặc Back để đóng); chưa root: hộp thoại giữa màn hình (chạm ra ngoài hoặc Back để đóng). Danh sách dài, hiện sẵn tất cả (không mở / thu), nội dung dài thì cuộn. Ba nhóm, mỗi nhóm một thẻ có vạch kẻ:
- * - Ứng dụng: Khởi động lại ứng dụng, Đóng ứng dụng.
- * - Thiết bị (cần root): Tắt máy, Khởi động lại máy.
- * - Nâng cao: Recovery, Khởi động lại mềm, Bootloader, Download, EDL.
- * Chưa có root ([hasRoot] = false): nhóm thiết bị chỉ còn một dòng khóa "Cần root để hiển thị", không hiện nhóm Nâng cao.
- * Việc xác nhận và thực thi do nơi gọi xử lý.
+ * Các dòng của dropdown Nguồn:
+ * - Có root: 4 dòng của máy (Tắt máy, Khởi động lại, Khởi động vào recovery, Khởi động vào bootloader), chọn thì gọi [onDeviceAction].
+ * - Chưa root: 3 dòng (Khởi động lại ứng dụng, Đóng ứng dụng, và dòng mờ "Cần root để hiển thị" không bấm được).
+ * Việc xác nhận và thực thi do nơi gọi xử lý. Menu tự đóng khi chọn một dòng.
  */
 @Composable
-fun PowerScreen(
-    show: Boolean,
-    onDismiss: () -> Unit,
+internal fun buildPowerRows(
+    hasRoot: Boolean,
     onRestartApp: () -> Unit,
     onCloseApp: () -> Unit,
     onDeviceAction: (PowerAction) -> Unit,
-    hasRoot: Boolean = true,
-) {
-    val advancedActions = remember { PowerAction.entries.filter { it !in BASIC_POWER_ACTIONS } }
-    val title = stringResource(R.string.power_menu_description)
-    val appSection: @Composable () -> Unit = {
-        SettingsSection(stringResource(R.string.power_section_app)) {
-            PowerCard {
-                PowerRow(AppIcons.BarRestart, stringResource(R.string.power_restart_app), onRestartApp)
-                SettingsCardDivider(RowDividerStart, RowDividerEnd)
-                PowerRow(AppIcons.BarClose, stringResource(R.string.power_close_app), onCloseApp)
-            }
-        }
-    }
+): List<MenuRow> =
     if (hasRoot) {
-        ToolbarFullScreen(show = show, title = title, onDismiss = onDismiss) {
-            appSection()
-            SettingsSection(stringResource(R.string.power_section_device)) {
-                PowerActionsCard(BASIC_POWER_ACTIONS, onDeviceAction)
-            }
-            SettingsSection(stringResource(R.string.power_section_advanced)) {
-                PowerActionsCard(advancedActions, onDeviceAction)
-            }
-        }
+        PowerAction.entries.map { action -> MenuRow(stringResource(action.labelRes)) { onDeviceAction(action) } }
     } else {
-        BlurDialog(show = show, onDismissRequest = onDismiss, title = title, centered = true, fullScreen = true) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                appSection()
-                SettingsSection(stringResource(R.string.power_section_device)) {
-                    PowerCard { PowerLockedRow(stringResource(R.string.power_need_root)) }
-                }
-            }
-        }
+        listOf(
+            MenuRow(stringResource(R.string.power_restart_app), onClick = onRestartApp),
+            MenuRow(stringResource(R.string.power_close_app), onClick = onCloseApp),
+            MenuRow(stringResource(R.string.power_need_root), dividerBefore = true, enabled = false) {},
+        )
     }
+
+/**
+ * Nút nguồn trên thanh trên: bấm mở dropdown [rows]. Giao diện kính: nút là viên kính gắn điểm neo, menu kính phóng ra từ nút
+ * (vẽ ở gốc Main bằng FileGlassMenuHost); giao diện thường: icon trần, mở popup Miuix thả xuống neo theo nút.
+ */
+@Composable
+internal fun PowerMenu(rows: List<MenuRow>, state: PageMenuState) {
+    FileMenuButton(rows, state, stringResource(R.string.power_menu_description), AppIcons.BarPower, pressAlpha = true)
 }
