@@ -6,6 +6,7 @@ import com.tool.script.TerminalActivity
 import com.tool.script.HtmlActivity
 import com.tool.script.ui.html.HtmlContext
 import com.tool.script.ui.html.HtmlSource
+import com.tool.script.ui.html.HtmlWebHolder
 import com.tool.script.ui.html.createHtmlWebView
 import com.tool.script.ui.html.rememberHtmlTheme
 import androidx.compose.runtime.DisposableEffect
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1533,23 +1535,41 @@ private fun HtmlCardItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
     val theme = rememberHtmlTheme()
     val auto = item.heightDp == null
     var contentHeight by remember(item) { mutableIntStateOf(0) }
-    val holder = remember(item, env) {
-        createHtmlWebView(
+    var loaded by remember(item, env) { mutableStateOf(false) }
+    var holder by remember(item, env) { mutableStateOf<HtmlWebHolder?>(null) }
+    // Tạo WebView sau khi trang đã vẽ xong 2 khung hình: việc nạp engine WebView nặng, làm ngay lúc dựng sẽ đứng hình cả animation chuyển trang.
+    LaunchedEffect(item, env) {
+        withFrameNanos { }
+        withFrameNanos { }
+        holder = createHtmlWebView(
             context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it },
             // Lệnh có hiển thị chạy qua RenderEnv.run: đủ live, full, banner, notice, snackbar, hidden và nối vào lịch sử log của app.
             onRun = { r -> env.run(item.copy(shell = r.mode, title = r.title.ifBlank { item.title }, timeoutSec = r.timeoutSec ?: item.timeoutSec, confirm = null), r.command, onDone = r.done) },
+            onLoaded = { loaded = true },
         ).also { it.load() }
     }
-    DisposableEffect(holder) { onDispose { holder.destroy() } }
-    SideEffect { holder.setTheme(theme) }
+    DisposableEffect(item, env) { onDispose { holder?.destroy() } }
+    SideEffect { holder?.setTheme(theme) }
     ItemSurface(modifier, inGroup) {
         if (item.title.isNotBlank()) {
             BasicComponent(insideMargin = CardInsideMargin, title = item.title, summary = item.desc)
         }
-        val heightModifier = if (auto) Modifier.height(contentHeight.coerceAtLeast(1).dp) else Modifier.height(item.heightDp!!.dp)
-        AndroidView(factory = { holder.webView }, modifier = Modifier.fillMaxWidth().then(heightModifier))
+        // Chưa nạp xong: giữ chỗ cao [HtmlLoadingHeight] (hoặc `height` nếu có) kèm thanh tiến trình vô định.
+        val heightModifier = when {
+            !auto -> Modifier.height(item.heightDp!!.dp)
+            loaded && contentHeight > 0 -> Modifier.height(contentHeight.dp)
+            else -> Modifier.height(HtmlLoadingHeight)
+        }
+        Box(Modifier.fillMaxWidth().then(heightModifier)) {
+            holder?.let { h -> AndroidView(factory = { h.webView }, modifier = Modifier.fillMaxSize()) }
+            if (!loaded || (auto && contentHeight <= 0)) {
+                LinearProgressIndicator(progress = null, modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 16.dp))
+            }
+        }
     }
 }
+
+private val HtmlLoadingHeight = 72.dp
 
 /**
  * Hộp thoại báo thiếu quyền "Lối tắt" (ROM Xiaomi): hai nút "Vẫn tạo" / "Mở cài đặt". "Mở cài đặt" dẫn tới màn hình quyền của app;

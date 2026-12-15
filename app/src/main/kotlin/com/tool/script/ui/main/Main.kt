@@ -1270,7 +1270,10 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        items(list) { item -> key(resumeEpoch) { ItemRenderer(item, env) } }
+        items(list) { item ->
+            // Thẻ html giữ nguyên khi quay lại từ nền để không mất trạng thái trang / lệnh đang chạy.
+            if (item.hasHtmlCard()) ItemRenderer(item, env) else key(resumeEpoch) { ItemRenderer(item, env) }
+        }
     }
 }
 
@@ -1449,3 +1452,6 @@ private val DIALOG_TOP_BAR_HEIGHT = 56.dp
 /** Thời gian trượt khi mở / đóng trang con (ms) và độ lùi của trang bên dưới (1/N chiều rộng). */
 private const val PAGE_MILLIS = 320
 private const val PAGE_PARALLAX = 4
+
+/** Item là thẻ `html`, hoặc group chứa thẻ `html` ở bất kỳ cấp nào. */
+private fun Item.hasHtmlCard(): Boolean = type == ItemType.Html || children.any { it.hasHtmlCard() }
