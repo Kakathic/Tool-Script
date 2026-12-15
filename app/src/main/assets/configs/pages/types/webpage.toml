@@ -22,6 +22,13 @@ timeout = 30
 
 [[group.item]]
 type  = "webpage"
+title = "Game Tic Tac Toe"
+desc  = "HTML kết hợp shell: $RANDOM chọn người đi trước, điểm lưu vào file"
+icon  = "icons/bar_terminal.svg"
+file  = "pages/html/tictactoe.html"
+
+[[group.item]]
+type  = "webpage"
 title = "Mở sẵn toàn màn hình"
 desc  = 'fullscreen = true, Back hai lần để thoát toàn màn hình'
 icon  = "icons/bar_terminal.svg"

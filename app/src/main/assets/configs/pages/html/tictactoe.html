@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Tic Tac Toe</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 12px 16px 24px; font-family: sans-serif; user-select: none; }
+  .wrap { max-width: 460px; margin: 0 auto; }
+  h2 { margin: 4px 0 2px; text-align: center; }
+  .sub { text-align: center; opacity: .65; font-size: 12px; margin-bottom: 10px; }
+  #status { text-align: center; font-size: 17px; font-weight: 600; min-height: 28px; margin: 6px 0 10px; }
+  #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 60vh); margin: 0 auto; }
+  .cell { aspect-ratio: 1; border: 0; border-radius: 14px; background: rgba(127,127,127,.16); color: var(--fg); font-size: clamp(40px, 16vw, 78px); font-weight: 700; line-height: 1; padding: 0; transition: transform .08s, background .15s; }
+  .cell:active:not(:disabled) { transform: scale(.94); }
+  .cell.x { color: var(--accent); }
+  .cell.o { color: #f0803c; }
+  .cell.win { background: var(--accent); color: #fff; }
+  .cell.o.win { background: #f0803c; }
+  .cell:disabled { opacity: 1; }
+  .row { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; justify-content: center; }
+  button.btn, select { padding: 10px 16px; border: 0; border-radius: 12px; font-size: 15px; background: var(--accent); color: #fff; }
+  select { background: rgba(127,127,127,.2); color: var(--fg); }
+  button.ghost { background: rgba(127,127,127,.2); color: var(--fg); }
+  .score { display: flex; gap: 8px; margin-top: 16px; }
+  .score div { flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(127,127,127,.12); }
+  .score b { display: block; font-size: 24px; }
+  .score span { font-size: 12px; opacity: .7; }
+  h3 { font-size: 13px; margin: 18px 0 6px; color: var(--accent); }
+  pre { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(127,127,127,.12); white-space: pre-wrap; font-size: 12px; min-height: 1.4em; }
+  .note { font-size: 12px; opacity: .6; text-align: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>Tic Tac Toe</h2>
+  <div class="sub">Shell: chọn người đi trước bằng $RANDOM, lưu điểm và lịch sử vào file</div>
+  <div id="status">Đang tải...</div>
+  <div id="board"></div>
+
+  <div class="row">
+    <button class="btn" id="btnNew">Ván mới</button>
+    <select id="mode">
+      <option value="easy">Máy: dễ</option>
+      <option value="mid">Máy: vừa</option>
+      <option value="hard" selected>Máy: khó</option>
+      <option value="2p">2 người</option>
+    </select>
+    <button class="btn ghost" id="btnReset">Xóa điểm</button>
+  </div>
+
+  <div class="score">
+    <div><b id="sMe">0</b><span id="lMe">Bạn</span></div>
+    <div><b id="sDraw">0</b><span>Hòa</span></div>
+    <div><b id="sAi">0</b><span id="lAi">Máy</span></div>
+  </div>
+
+  <h3>Lịch sử 5 ván gần nhất (tail -n 5)</h3>
+  <pre id="hist">...</pre>
+
+  <h3>Thiết bị (cập nhật mỗi 10 giây bằng data-sh)</h3>
+  <pre data-sh="echo &quot;Máy: $(getprop ro.product.model)  |  Android $(getprop ro.build.version.release)&quot;; echo &quot;Pin: $(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo ?)%  |  $(date +%T)&quot;" data-interval="10000"></pre>
+  <div class="note">Điểm lưu ở /sdcard/ToolScript/tictactoe.score. Không ghi được file thì dùng bộ nhớ của trang.</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DIR = '/sdcard/ToolScript';
+const FILE = DIR + '/tictactoe.score';
+const HIST = DIR + '/tictactoe.history';
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const HAS_SHELL = typeof ToolScript !== 'undefined';
+
+let board, turn, over, human, busy = false, gen = 0;
+let scoreAi = { me: 0, draw: 0, ai: 0 };
+let score2p = { me: 0, draw: 0, ai: 0 };
+
+async function sh(cmd) {
+  if (!HAS_SHELL) return { ok: false, output: '' };
+  try { return await ToolScript.exec(cmd, { timeout: 10 }); }
+  catch (e) { return { ok: false, output: '' }; }
+}
+
+const mode = () => $('mode').value;
+const sc = () => (mode() === '2p' ? score2p : scoreAi);
+
+function winner(b) {
+  for (const [a, c, d] of LINES) if (b[a] && b[a] === b[c] && b[a] === b[d]) return { w: b[a], line: [a, c, d] };
+  return b.every(Boolean) ? { w: 'draw' } : null;
+}
+
+function minimax(b, player, ai, depth) {
+  const r = winner(b);
+  if (r) return r.w === ai ? 10 - depth : r.w === 'draw' ? 0 : depth - 10;
+  const other = player === 'X' ? 'O' : 'X';
+  let best = player === ai ? -99 : 99;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = player;
+    const v = minimax(b, other, ai, depth + 1);
+    b[i] = '';
+    best = player === ai ? Math.max(best, v) : Math.min(best, v);
+  }
+  return best;
+}
+
+function bestMove(b, ai) {
+  const other = ai === 'X' ? 'O' : 'X';
+  let best = -99, moves = [];
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = ai;
+    const v = minimax(b, other, ai, 1);
+    b[i] = '';
+    if (v > best) { best = v; moves = [i]; } else if (v === best) moves.push(i);
+  }
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
+function aiMove() {
+  const free = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  const m = mode();
+  const ai = human === 'X' ? 'O' : 'X';
+  if (m === 'easy' || (m === 'mid' && Math.random() < 0.5)) return free[Math.floor(Math.random() * free.length)];
+  return bestMove(board.slice(), ai);
+}
+
+function render(winLine) {
+  const el = $('board');
+  if (!el.children.length) {
+    for (let i = 0; i < 9; i++) {
+      const b = document.createElement('button');
+      b.className = 'cell';
+      b.onclick = () => play(i);
+      el.appendChild(b);
+    }
+  }
+  [...el.children].forEach((b, i) => {
+    b.textContent = board[i];
+    b.className = 'cell' + (board[i] ? ' ' + board[i].toLowerCase() : '') + (winLine && winLine.includes(i) ? ' win' : '');
+    b.disabled = over || !!board[i] || busy;
+  });
+  const two = mode() === '2p';
+  $('lMe').textContent = two ? 'X thắng' : 'Bạn';
+  $('lAi').textContent = two ? 'O thắng' : 'Máy';
+  const s = sc();
+  $('sMe').textContent = s.me;
+  $('sDraw').textContent = s.draw;
+  $('sAi').textContent = s.ai;
+}
+
+function setStatus(t) { $('status').textContent = t; }
+
+function turnText() {
+  if (mode() === '2p') return 'Lượt của ' + turn;
+  return turn === human ? 'Lượt của bạn (' + human + ')' : 'Máy đang nghĩ...';
+}
+
+async function newGame() {
+  const my = ++gen;
+  busy = true;
+  board = Array(9).fill('');
+  over = false;
+  turn = 'X';
+  render();
+  if (mode() === '2p') {
+    human = 'X';
+    setStatus('Ván mới: X đi trước');
+  } else {
+    setStatus('Shell đang chọn người đi trước...');
+    const r = await sh('echo $((RANDOM % 2))');
+    if (my !== gen) return;
+    const v = r.output.trim();
+    const first = v === '0' || v === '1' ? +v : Math.random() < 0.5 ? 0 : 1;
+    human = first === 0 ? 'X' : 'O';
+    setStatus(first === 0 ? 'Bạn đi trước (X)' : 'Máy đi trước (X), bạn là O');
+  }
+  busy = false;
+  render();
+  maybeAi();
+}
+
+function maybeAi() {
+  if (over || mode() === '2p' || turn === human) { if (!over) setStatus(turnText()); return; }
+  busy = true;
+  setStatus(turnText());
+  render();
+  const my = gen;
+  setTimeout(() => {
+    if (my !== gen || over) return;
+    busy = false;
+    place(aiMove());
+  }, 350);
+}
+
+function play(i) {
+  if (over || busy || board[i]) return;
+  if (mode() !== '2p' && turn !== human) return;
+  place(i);
+}
+
+function place(i) {
+  board[i] = turn;
+  const r = winner(board);
+  if (r) return finish(r);
+  turn = turn === 'X' ? 'O' : 'X';
+  render();
+  maybeAi();
+}
+
+async function finish(r) {
+  over = true;
+  busy = false;
+  const two = mode() === '2p';
+  const s = sc();
+  let text, key;
+  if (r.w === 'draw') { s.draw++; key = 'Hoa'; text = 'Hòa!'; }
+  else if (two) { if (r.w === 'X') s.me++; else s.ai++; key = r.w + ' thang'; text = r.w + ' thắng!'; }
+  else if (r.w === human) { s.me++; key = 'Ban thang'; text = 'Bạn thắng!'; }
+  else { s.ai++; key = 'May thang'; text = 'Máy thắng!'; }
+  setStatus(text);
+  render(r.line);
+  if (!two) {
+    await saveScore();
+    await sh('echo "$(date \'+%d/%m %H:%M\') ' + mode() + ' - ' + key + '" >> ' + HIST);
+    await loadHistory();
+  }
+}
+
+async function saveScore() {
+  const t = scoreAi.me + ' ' + scoreAi.draw + ' ' + scoreAi.ai;
+  try { localStorage.setItem('ttt.score', t); } catch (e) {}
+  await sh('mkdir -p ' + DIR + ' && echo "' + t + '" > ' + FILE);
+}
+
+async function loadScore() {
+  let t = '';
+  const r = await sh('cat ' + FILE + ' 2>/dev/null');
+  if (r.ok) t = r.output;
+  if (!/\d+\s+\d+\s+\d+/.test(t)) { try { t = localStorage.getItem('ttt.score') || ''; } catch (e) {} }
+  const m = t.match(/(\d+)\s+(\d+)\s+(\d+)/);
+  if (m) scoreAi = { me: +m[1], draw: +m[2], ai: +m[3] };
+}
+
+async function loadHistory() {
+  const r = await sh('tail -n 5 ' + HIST + ' 2>/dev/null');
+  $('hist').textContent = r.ok && r.output.trim() ? r.output.trim() : '(chưa có ván nào)';
+}
+
+$('btnNew').onclick = newGame;
+$('mode').onchange = newGame;
+$('btnReset').onclick = async () => {
+  if (!confirm('Xóa toàn bộ điểm và lịch sử?')) return;
+  scoreAi = { me: 0, draw: 0, ai: 0 };
+  score2p = { me: 0, draw: 0, ai: 0 };
+  try { localStorage.removeItem('ttt.score'); } catch (e) {}
+  await sh('rm -f ' + FILE + ' ' + HIST);
+  await loadHistory();
+  render();
+};
+
+(async () => {
+  board = Array(9).fill('');
+  over = true;
+  render();
+  await loadScore();
+  await loadHistory();
+  await newGame();
+})();
+</script>
+</body>
+</html>
