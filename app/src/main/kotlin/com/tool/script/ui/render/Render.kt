@@ -55,6 +55,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.withFrameNanos
+import com.tool.script.ui.html.HtmlWebHolder
+import com.tool.script.ui.html.HtmlWarmup
 import com.tool.script.config.Item
 import com.tool.script.config.SelectOption
 import com.tool.script.config.pageKey
@@ -1533,21 +1544,69 @@ private fun HtmlCardItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
     val theme = rememberHtmlTheme()
     val auto = item.heightDp == null
     var contentHeight by remember(item) { mutableIntStateOf(0) }
-    val holder = remember(item, env) {
-        createHtmlWebView(
+    var loaded by remember(item, env) { mutableStateOf(false) }
+    var holder by remember(item, env) { mutableStateOf<HtmlWebHolder?>(null) }
+    // Tạo WebView sau khi trang đã vẽ 2 khung hình: tạo ngay lúc dựng sẽ làm đứng hình cả animation chuyển trang.
+    LaunchedEffect(item, env) {
+        withFrameNanos { }
+        withFrameNanos { }
+        holder = createHtmlWebView(
             context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it },
             // Lệnh có hiển thị chạy qua RenderEnv.run: đủ live, full, banner, notice, snackbar, hidden và nối vào lịch sử log của app.
             onRun = { r -> env.run(item.copy(shell = r.mode, title = r.title.ifBlank { item.title }, timeoutSec = r.timeoutSec ?: item.timeoutSec, confirm = null), r.command, onDone = r.done) },
+            onLoaded = { loaded = true },
         ).also { it.load() }
     }
-    DisposableEffect(holder) { onDispose { holder.destroy() } }
-    SideEffect { holder.setTheme(theme) }
+    DisposableEffect(item, env) { onDispose { holder?.destroy() } }
+    SideEffect { holder?.setTheme(theme) }
     ItemSurface(modifier, inGroup) {
         if (item.title.isNotBlank()) {
             BasicComponent(insideMargin = CardInsideMargin, title = item.title, summary = item.desc)
         }
-        val heightModifier = if (auto) Modifier.height(contentHeight.coerceAtLeast(1).dp) else Modifier.height(item.heightDp!!.dp)
-        AndroidView(factory = { holder.webView }, modifier = Modifier.fillMaxWidth().then(heightModifier))
+        val ready = loaded && (!auto || contentHeight > 0)
+        // Chưa sẵn sàng: giữ chỗ cao [HtmlSkeletonHeight] (hoặc `height` nếu có) với khung xương; xong thì đổi sang chiều cao thật.
+        val heightModifier = when {
+            !auto -> Modifier.height(item.heightDp!!.dp)
+            ready -> Modifier.height(contentHeight.dp)
+            else -> Modifier.height(HtmlSkeletonHeight)
+        }
+        Box(Modifier.fillMaxWidth().then(heightModifier)) {
+            holder?.let { h -> AndroidView(factory = { h.webView }, modifier = Modifier.fillMaxSize()) }
+            if (!ready) HtmlSkeleton(Modifier.fillMaxSize())
+        }
+    }
+}
+
+private val HtmlSkeletonHeight = 84.dp
+
+/** Khung xương của thẻ html: 3 thanh bo góc có dải sáng chạy ngang, hiện cho đến khi WebView nạp xong. */
+@Composable
+private fun HtmlSkeleton(modifier: Modifier) {
+    val base = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    val shine = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val transition = rememberInfiniteTransition(label = "htmlSkeleton")
+    val phase by transition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing)),
+        label = "htmlSkeletonPhase",
+    )
+    Column(
+        modifier.clipToBounds().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        listOf(1f, 0.82f, 0.56f).forEach { fraction ->
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .drawBehind {
+                        val w = size.width
+                        drawRect(Brush.horizontalGradient(listOf(base, shine, base), startX = phase * w, endX = (phase + 0.6f) * w))
+                    },
+            )
+        }
     }
 }
 

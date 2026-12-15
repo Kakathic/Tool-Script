@@ -303,6 +303,20 @@ class HtmlBridge(
     }
 }
 
+/** Engine WebView nạp lần đầu trong process rất nặng: tạo sẵn một WebView rồi hủy để các WebView sau tạo nhanh. */
+object HtmlWarmup {
+    @Volatile var done = false
+
+    fun ensure(context: Context) {
+        if (done) return
+        try {
+            WebView(context.applicationContext).destroy()
+        } catch (_: Throwable) {
+        }
+        done = true
+    }
+}
+
 /** WebView đã gắn cầu nối; [setTheme] đổi biến CSS khi app đổi giao diện sáng / tối. */
 class HtmlWebHolder(val webView: WebView, private val bridge: HtmlBridge, private var theme: HtmlTheme, private val source: HtmlSource, private val card: Boolean, private val auto: Boolean) {
     internal fun prelude(): String = buildPrelude(theme, card, auto)
@@ -390,8 +404,10 @@ fun createHtmlWebView(
     onClose: () -> Unit,
     onHeight: (Int) -> Unit,
     onRun: (HtmlRun) -> Unit,
+    onLoaded: () -> Unit = {},
 ): HtmlWebHolder {
     val webView = WebView(context)
+    HtmlWarmup.done = true
     lateinit var holder: HtmlWebHolder
     val bridge = HtmlBridge(webView, ctx, onClose, onHeight, onRun)
     if (card) {
@@ -443,6 +459,10 @@ fun createHtmlWebView(
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             // Dự phòng: trang nạp bằng đường khác (không qua shouldInterceptRequest) thì chèn cầu nối ở đây; có rồi thì SHIM tự bỏ qua.
             view.evaluateJavascript(SHIM.replace("__AUTO__", if (auto) "true" else "false"), null)
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            onLoaded()
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
