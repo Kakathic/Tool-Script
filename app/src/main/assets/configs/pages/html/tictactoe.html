@@ -11,7 +11,8 @@
   h2 { margin: 4px 0 2px; text-align: center; }
   .sub { text-align: center; opacity: .65; font-size: 12px; margin-bottom: 10px; }
   #status { text-align: center; font-size: 17px; font-weight: 600; min-height: 28px; margin: 6px 0 10px; }
-  #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 60vh); margin: 0 auto; }
+  #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 420px; margin: 0 auto; }
+  @media (orientation: landscape) { #board { max-width: 300px; } }
   .cell { aspect-ratio: 1; border: 0; border-radius: 14px; background: rgba(127,127,127,.16); color: var(--fg); font-size: clamp(40px, 16vw, 78px); font-weight: 700; line-height: 1; padding: 0; transition: transform .08s, background .15s; }
   .cell:active:not(:disabled) { transform: scale(.94); }
   .cell.x { color: var(--accent); }
@@ -60,7 +61,7 @@
   <pre id="hist">...</pre>
 
   <h3>Thiết bị (cập nhật mỗi 10 giây bằng data-sh)</h3>
-  <pre data-sh="echo &quot;Máy: $(getprop ro.product.model)  |  Android $(getprop ro.build.version.release)&quot;; echo &quot;Pin: $(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo ?)%  |  $(date +%T)&quot;" data-interval="10000"></pre>
+  <pre data-sh="echo &quot;Máy: $(getprop ro.product.model)  |  Android $(getprop ro.build.version.release)&quot;; echo &quot;Pin: $(cat /sys/class/power_supply/battery/capacity 2>/dev/null || dumpsys battery 2>/dev/null | sed -n 's/^ *level: //p' | head -n 1)%&quot;" data-interval="10000"></pre>
   <div class="note">Điểm lưu ở /sdcard/ToolScript/tictactoe.score. Không ghi được file thì dùng bộ nhớ của trang.</div>
 </div>
 
@@ -223,7 +224,9 @@ async function finish(r) {
   render(r.line);
   if (!two) {
     await saveScore();
-    await sh('echo "$(date \'+%d/%m %H:%M\') ' + mode() + ' - ' + key + '" >> ' + HIST);
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    const when = z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+    await sh('mkdir -p ' + DIR + ' && echo "' + when + ' ' + mode() + ' - ' + key + '" >> ' + HIST);
     await loadHistory();
   }
 }

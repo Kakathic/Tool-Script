@@ -138,6 +138,8 @@ data class Item(
     val heightDp: Float? = null,
     // webpage: true = mở trang ở chế độ toàn màn hình (ẩn thanh trên và thanh điều hướng; Back hai lần để thoát toàn màn hình)
     val fullscreen: Boolean = false,
+    // webpage / html: chế độ hiển thị mặc định cho lệnh chạy bằng ToolScript.run / data-run (live, full, banner, notice, snackbar, hidden); null = không khai báo `shell`, lệnh chạy im lặng và kết quả hiện trong trang
+    val htmlShell: ShellMode? = null,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -878,6 +880,7 @@ object TomlParser {
             htmlBase = if (isHtml) pathBase else "",
             heightDp = if (type == ItemType.Html) t.float("height")?.takeIf { it > 0f } else null,
             fullscreen = fullscreen,
+            htmlShell = if (isHtml && t.str("shell") != null) shell else null,
         )
     }
 }

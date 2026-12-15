@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,16 +119,18 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
         onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
     }
     // Vào toàn màn hình (kể cả mở sẵn bằng TOML, lúc đó không có thanh trên để tìm menu) thì nhắc cách thoát.
+    val backAgainText = if (ctx.fullscreen) R.string.html_back_again_close else R.string.html_back_again
     LaunchedEffect(fullscreen) {
-        if (fullscreen) Toast.makeText(context, R.string.html_back_again, Toast.LENGTH_SHORT).show()
+        if (fullscreen) Toast.makeText(context, backAgainText, Toast.LENGTH_SHORT).show()
     }
     BackHandler(enabled = fullscreen) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000L) {
-            fullscreen = false
+            // Mở sẵn toàn màn hình bằng TOML thì Back hai lần thoát luôn trang; vào toàn màn hình từ menu thì chỉ thoát toàn màn hình.
+            if (ctx.fullscreen) onClose() else fullscreen = false
         } else {
             lastBack = now
-            Toast.makeText(context, R.string.html_back_again, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, backAgainText, Toast.LENGTH_SHORT).show()
         }
     }
     val moreState = rememberPageMenuState()
@@ -145,8 +148,10 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                         actions = { FileMenuButton(rows, moreState, stringResource(R.string.html_more)) },
                     )
                 }
+                val scope = rememberCoroutineScope()
+                val runner = remember(ctx) { HtmlRunner(ctx, scope, context) }
                 val holder = remember(ctx) {
-                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}).also { it.load() }
+                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}, onRun = runner::start).also { it.load() }
                 }
                 DisposableEffect(holder) {
                     onHolder(holder)
@@ -156,6 +161,7 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                     }
                 }
                 SideEffect { holder.setTheme(theme) }
+                runner.log?.let { entry -> HtmlLogDialog(entry) { runner.log = null } }
                 AndroidView(
                     factory = { holder.webView },
                     modifier = Modifier

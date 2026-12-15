@@ -326,8 +326,8 @@ init  = "echo Xin chào"
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
-| `webpage` | `file` hoặc `html` (nội dung HTML), `fullscreen`, `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
-| `html` | `file` hoặc `html`, `height` (dp), `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
+| `webpage` | `file` hoặc `html` (nội dung HTML), `fullscreen`, `shell`, `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
+| `html` | `file` hoặc `html`, `height` (dp), `shell`, `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
 | `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
@@ -506,7 +506,9 @@ html   = '''
 - Là WebView với JavaScript, DOM storage và truy cập file luôn bật (không có tùy chọn tắt). Tài nguyên đi kèm (CSS, JS, ảnh, `fetch()` file cạnh trang) nạp được: trang chạy ở `https://app.local/`, thư mục `assets/configs` hoặc thư mục ngoài APK chứa file là gốc để tính đường dẫn tương đối. `html` viết trong TOML tính tương đối từ thư mục của file TOML (thư mục cấu hình). File HTML phải mã hóa UTF-8.
 - Link `http` / `https` trỏ ra ngoài mở bằng Custom Tabs; scheme khác (`tel:`, `mailto:`...) mở bằng ứng dụng tương ứng. `alert()`, `confirm()`, `prompt()` hiện hộp thoại của hệ thống.
 - Biến CSS theo giao diện sáng / tối của app: `--bg`, `--fg`, `--accent`; chữ mặc định của trang dùng `--fg` (trang `webpage` còn có nền `--bg`). Trang có CSS riêng thì ghi đè được.
-- `webpage`: nút X ở thanh trên đóng trang; nút Back lùi lịch sử trang, hết lịch sử thì đóng (trừ khi `ToolScript.onBack` đã xử lý). Menu ba chấm ở thanh trên có mục **Toàn màn hình**: ẩn thanh trên và thanh điều hướng (giữ thanh trạng thái); thoát bằng bấm Back hai lần liên tiếp trong 2 giây (lần đầu hiện toast nhắc), trong lúc toàn màn hình Back không chuyển cho trang. `fullscreen = true` (mặc định `false`) mở trang sẵn ở chế độ toàn màn hình; chỉ dùng cho `webpage`, giá trị khác `true` / `false` thì cảnh báo và dùng `false`. `html`: không `height` thì thẻ đo chiều cao `body` và tự co giãn theo nội dung (trang đặt `height: 100%` cho `body` thì nên đặt `height` cho thẻ); có `height` thì cuộn bên trong thẻ.
+- `webpage`: nút X ở thanh trên đóng trang; nút Back lùi lịch sử trang, hết lịch sử thì đóng (trừ khi `ToolScript.onBack` đã xử lý). Menu ba chấm ở thanh trên có mục **Toàn màn hình**: ẩn thanh trên và thanh điều hướng (giữ thanh trạng thái); thoát bằng bấm Back hai lần liên tiếp trong 2 giây (lần đầu hiện toast nhắc), trong lúc toàn màn hình Back không chuyển cho trang. `fullscreen = true` (mặc định `false`) mở trang sẵn ở chế độ toàn màn hình, lúc đó Back hai lần **đóng luôn trang** (vì thanh trên đã ẩn, không có menu để quay lại chế độ thường); chỉ dùng cho `webpage`, giá trị khác `true` / `false` thì cảnh báo và dùng `false`. `html`: không `height` thì thẻ đo chiều cao `body` và tự co giãn theo nội dung (trang đặt `height: 100%` cho `body` thì nên đặt `height` cho thẻ); có `height` thì cuộn bên trong thẻ.
+- `shell` (tùy chọn, `live` / `full` / `banner` / `notice` / `snackbar` / `hidden`): chế độ hiển thị mặc định cho lệnh chạy bằng `ToolScript.run` và `data-run`. Thẻ `html` dùng đúng hệ thống của nút bấm thường (log live và toàn màn hình có nút Hủy, banner có tiến trình `@progress N`, thông báo, snackbar, lưu vào lịch sử log). Trang `webpage` mở Activity riêng nên hiển thị gọn hơn: `live` và `full` hiện hộp log chạy trực tiếp có nút Hủy (không có lịch sử log), `banner`, `notice`, `snackbar` hiện Toast lúc bắt đầu và lúc xong, `hidden` im lặng.
+- Thẻ `html` không nhận focus (tránh lỗi gỡ WebView đang giữ focus khỏi trang), nên ô nhập liệu trong thẻ không bật được bàn phím: form nhập dùng `webpage`.
 - `visible` / `readonly` / `lock` và `timeout` áp dụng như item khác. Không lưu giá trị, không dùng được trong dialog.
 
 **Cầu nối `window.ToolScript`** (có sẵn trước script của trang):
@@ -515,6 +517,7 @@ html   = '''
 |---|---|
 | `await ToolScript.exec(lệnh, {timeout})` | Chạy lệnh bằng bộ chạy lệnh của app (root / ROM / adb / thường như nút bấm). Trả về `{code, output, ok, timedOut, canceled}`. `timeout` tính bằng giây; bỏ trống thì dùng `timeout` của item (nếu có), không thì không giới hạn. Promise có thuộc tính `.id` để hủy |
 | `ToolScript.execStream(lệnh, onChunk, onDone, {timeout})` | Như `exec` nhưng `onChunk(text)` nhận từng đoạn đầu ra ngay khi lệnh in; `onDone(kết quả)` khi xong. Trả về `id` |
+| `await ToolScript.run(lệnh, {shell, title, timeout})` | Chạy lệnh **và để app hiển thị** theo chế độ `shell` (`live`, `full`, `banner`, `notice`, `snackbar`, `hidden`; bỏ trống thì dùng `shell` của item, không có nữa thì `live`). `title` là tên hiện trên log / banner (mặc định `title` của item). Trả về `{code, output, ok, timedOut, canceled}` khi xong. Khác `exec` / `execStream`: các hàm đó chạy im lặng, kết quả tự hiển thị trong trang |
 | `ToolScript.cancel(id)` | Dừng lệnh đang chạy (kill cả cây tiến trình); `exec` / `onDone` nhận `canceled: true` |
 | `ToolScript.get(id)` / `ToolScript.set(id, giá trị)` / `ToolScript.vars()` | Đọc / ghi biến của item trong TOML (dùng chung kho biến với trang đã mở nó, ghi `id` có lưu thì được lưu); `vars()` trả về đối tượng chứa mọi biến |
 | `ToolScript.onBack(fn)` | Đăng ký hàm xử lý nút Back của `webpage`; trả `true` là đã xử lý, không thì lùi lịch sử hoặc đóng trang |
@@ -531,7 +534,8 @@ html   = '''
 <pre data-sh="cat /proc/meminfo | head -3" data-interval="2000"></pre>
 ```
 
-- `data-run="lệnh"`: bấm phần tử thì chạy lệnh. Thêm `data-confirm="câu hỏi"` để hỏi trước, `data-timeout="giây"`, `data-out="#bộ-chọn"` để đổ đầu ra vào phần tử đó (bằng `textContent`). Khi lệnh đang chạy phần tử có lớp `ts-running`; xong phát sự kiện `ts-done` (`event.detail` là kết quả).
+- `data-run="lệnh"`: bấm phần tử thì chạy lệnh. Thêm `data-confirm="câu hỏi"` để hỏi trước, `data-timeout="giây"`, `data-out="#bộ-chọn"` để đổ đầu ra vào phần tử đó (bằng `textContent`): đầu ra hiện **từng dòng ngay khi lệnh in** (xóa nội dung cũ khi bắt đầu), không phải đợi lệnh chạy xong. Khi lệnh đang chạy phần tử có lớp `ts-running`; xong phát sự kiện `ts-done` (`event.detail` là kết quả).
+- `data-shell="live|full|banner|notice|snackbar|hidden"` (trên phần tử có `data-run`): chạy lệnh qua `ToolScript.run` để app hiển thị (log, banner...), kèm `data-title="tên"`. Không có `data-shell` mà item có khóa `shell` thì dùng `shell` của item; cả hai đều không có thì chạy im lặng và chỉ đổ đầu ra live vào `data-out`. Có `data-out` thì đầu ra cuối vẫn được ghi vào đó.
 - `data-sh="lệnh"`: chạy lệnh khi phần tử xuất hiện và đổ đầu ra vào chính nó. `data-interval="ms"` lặp lại (bỏ qua khi trang ẩn, không chồng lượt); `data-timeout="giây"`. Phần tử thêm vào sau bằng JS cũng được nhận.
 
 `select` với `multi = true` (mặc định) – chọn nhiều mục:

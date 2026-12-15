@@ -325,8 +325,16 @@
     <string name="terminal_title">Terminal</string>
     <string name="html_load_failed">Cannot load the page: %1$s</string>
     <string name="html_more">More</string>
+    <string name="html_run_running">Running: %1$s</string>
+    <string name="html_run_ok">%1$s: done</string>
+    <string name="html_run_failed">%1$s: failed (code %2$d)</string>
+    <string name="html_log_running">Running…</string>
+    <string name="html_log_ok">Done</string>
+    <string name="html_log_failed">Failed (code %1$d)</string>
+    <string name="html_log_cancelled">Cancelled</string>
     <string name="html_fullscreen">Full screen</string>
     <string name="html_back_again">Press Back again to exit full screen</string>
+    <string name="html_back_again_close">Press Back again to close the page</string>
     <string name="terminal_copy">Copy all</string>
     <string name="terminal_paste">Paste</string>
     <string name="terminal_new_tab">New session</string>

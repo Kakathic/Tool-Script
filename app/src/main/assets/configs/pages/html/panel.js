@@ -16,6 +16,11 @@ $('btnStream').onclick = () => {
 };
 $('btnCancel').onclick = () => { if (streamId) ToolScript.cancel(streamId); };
 
+$('btnRunLive').onclick = async () => {
+  const r = await ToolScript.run('for i in 1 2 3; do echo "bước $i"; sleep 1; done', { shell: 'live', title: 'Chạy thử' });
+  $('outRun').textContent = 'Xong, mã ' + r.code;
+};
+
 $('btnPane').onclick = () => { $('pane').hidden = false; };
 ToolScript.onBack(() => {
   if ($('pane').hidden) return false;

@@ -24,7 +24,12 @@
   <pre id="outDate"></pre>
   <pre data-sh="date +%T" data-interval="1000"></pre>
 
-  <h3>4. Back và biến</h3>
+  <h3>4. Hiển thị bằng app (ToolScript.run / data-shell)</h3>
+  <button id="btnRunLive">Log live (hộp log)</button>
+  <button data-run="echo bắt đầu; sleep 2; echo xong" data-shell="banner" data-title="Banner demo">Banner / Toast</button>
+  <pre id="outRun"></pre>
+
+  <h3>5. Back và biến</h3>
   <button id="btnPane">Mở màn con (Back để quay lại)</button>
   <div id="pane" hidden>Màn con: nhấn Back sẽ đóng màn này trước, nhấn lần nữa mới thoát trang.</div>
   <pre id="outVars"></pre>

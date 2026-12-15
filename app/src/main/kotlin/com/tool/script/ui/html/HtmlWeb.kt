@@ -23,6 +23,7 @@ import android.webkit.WebViewClient
 import androidx.browser.customtabs.CustomTabsIntent
 import com.tool.script.R
 import com.tool.script.executor.ExecResult
+import com.tool.script.config.ShellMode
 import com.tool.script.executor.ShellExecutor
 import com.tool.script.state.VariableStore
 import com.tool.script.util.ShellText
@@ -60,7 +61,15 @@ class HtmlContext(
     val source: HtmlSource,
     val title: String,
     val fullscreen: Boolean = false,
+    /** Chế độ hiển thị mặc định của `ToolScript.run` / `data-run` (khóa `shell` của item); rỗng = không khai báo. */
+    val defaultShell: String = "",
 )
+
+/** Yêu cầu chạy lệnh có hiển thị của app (`ToolScript.run`, `data-shell`): bên mở trang hiển thị theo [mode] rồi gọi [done] khi xong. */
+class HtmlRun(val command: String, val mode: ShellMode, val title: String, val timeoutSec: Int?, val done: (ExecResult) -> Unit)
+
+/** `live`, `full`, `banner`, `notice`, `snackbar`, `hidden` (không phân biệt hoa thường); giá trị khác dùng `live`. */
+fun htmlShellMode(raw: String): ShellMode = ShellMode.values().firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: ShellMode.Live
 
 /** Giữ ngữ cảnh của các trang `webpage` đang mở (HtmlActivity lấy theo khóa, vì Intent không chở được đối tượng). Chỉ giữ vài bản gần nhất. */
 object HtmlContexts {
@@ -129,6 +138,7 @@ var N=window.__tsNative,seq=0,calls={},backFn=null;
 function trim(s){return String(s==null?'':s).replace(/\n+${'$'}/,'');}
 var TS=window.ToolScript={
  exec:function(cmd,o){var id='c'+(++seq);var p=new Promise(function(res){calls[id]={done:res};N.execStart(id,String(cmd),(o&&o.timeout)|0,false);});p.id=id;return p;},
+ run:function(cmd,o){o=o||{};var id='c'+(++seq);var p=new Promise(function(res){calls[id]={done:res};N.runStart(id,String(cmd),String(o.shell||N.shell()||'live'),String(o.title||''),(o.timeout)|0);});p.id=id;return p;},
  execStream:function(cmd,onChunk,onDone,o){var id='c'+(++seq);calls[id]={chunk:onChunk,done:onDone};N.execStart(id,String(cmd),(o&&o.timeout)|0,true);return id;},
  cancel:function(id){N.cancel(String(id));},
  get:function(n){return N.get(String(n));},
@@ -147,12 +157,25 @@ document.addEventListener('click',function(e){
  var m=el.getAttribute('data-confirm');
  if(m&&!window.confirm(m))return;
  el.classList.add('ts-running');
- TS.exec(el.getAttribute('data-run'),{timeout:+el.getAttribute('data-timeout')||0}).then(function(r){
+ var out=el.getAttribute('data-out'),t=out?document.querySelector(out):null,acc='';
+ if(t)t.textContent='';
+ var mode=el.getAttribute('data-shell')||N.shell();
+ if(mode){
+  TS.run(el.getAttribute('data-run'),{shell:mode,title:el.getAttribute('data-title')||'',timeout:+el.getAttribute('data-timeout')||0}).then(function(r){
+   el.classList.remove('ts-running');
+   if(t&&!r.canceled)t.textContent=trim(r.output);
+   el.dispatchEvent(new CustomEvent('ts-done',{bubbles:true,detail:r}));
+  });
+  return;
+ }
+ TS.execStream(el.getAttribute('data-run'),function(c){
+  acc+=c;
+  if(t)t.textContent=trim(acc);
+ },function(r){
   el.classList.remove('ts-running');
-  var out=el.getAttribute('data-out');
-  if(out){var t=document.querySelector(out);if(t)t.textContent=trim(r.output);}
+  if(t&&!r.canceled)t.textContent=trim(r.output);
   el.dispatchEvent(new CustomEvent('ts-done',{bubbles:true,detail:r}));
- });
+ },{timeout:+el.getAttribute('data-timeout')||0});
 },true);
 function poll(el){
  if(el.__ts)return;el.__ts=1;
@@ -192,6 +215,7 @@ class HtmlBridge(
     private val ctx: HtmlContext,
     private val onClose: () -> Unit,
     private val onHeight: (Int) -> Unit,
+    private val onRun: (HtmlRun) -> Unit,
 ) {
     // Chạy trên luồng chính như RenderEnv.run: executor.exec là suspend, kho biến là snapshot state.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -230,6 +254,19 @@ class HtmlBridge(
             }
             jobs[id] = job
             job.invokeOnCompletion { jobs.remove(id) }
+        }
+    }
+
+    @JavascriptInterface
+    fun shell(): String = ctx.defaultShell
+
+    /** `ToolScript.run`: bên mở trang ([onRun]) hiển thị lệnh theo chế độ [mode] (log, banner...) rồi trả kết quả về trang. */
+    @JavascriptInterface
+    fun runStart(id: String, command: String, mode: String, title: String, timeoutSec: Int) {
+        webView.post {
+            if (destroyed) return@post
+            val idJs = JSONObject.quote(id)
+            onRun(HtmlRun(command, htmlShellMode(mode), title, timeoutSec.takeIf { it > 0 }) { r -> js("ToolScript._done($idJs,${resultJson(r)})") })
         }
     }
 
@@ -287,6 +324,7 @@ class HtmlWebHolder(val webView: WebView, private val bridge: HtmlBridge, privat
     }
 
     fun destroy() {
+        webView.clearFocus()
         bridge.destroy()
         webView.stopLoading()
         webView.removeJavascriptInterface("__tsNative")
@@ -351,10 +389,17 @@ fun createHtmlWebView(
     auto: Boolean,
     onClose: () -> Unit,
     onHeight: (Int) -> Unit,
+    onRun: (HtmlRun) -> Unit,
 ): HtmlWebHolder {
     val webView = WebView(context)
     lateinit var holder: HtmlWebHolder
-    val bridge = HtmlBridge(webView, ctx, onClose, onHeight)
+    val bridge = HtmlBridge(webView, ctx, onClose, onHeight, onRun)
+    if (card) {
+        // Thẻ nhúng trong trang Compose: WebView không nhận focus. WebView đang giữ focus mà bị gỡ khỏi cây Compose (đổi trang, tải lại cấu hình)
+        // thì Compose ném "LayoutNode should be attached to an owner". Hệ quả: ô nhập liệu trong thẻ không bật được bàn phím, dùng `webpage` cho form nhập.
+        webView.isFocusable = false
+        webView.isFocusableInTouchMode = false
+    }
     with(webView.settings) {
         javaScriptEnabled = true
         domStorageEnabled = true

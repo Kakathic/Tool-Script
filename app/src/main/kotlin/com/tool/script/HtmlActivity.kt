@@ -33,7 +33,7 @@ class HtmlActivity : BaseAppActivity() {
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     val h = holder
-                    if (h == null) finish() else h.handleBack { finish() }
+                    if (h == null) finish() else h.handleBack { closePage() }
                 }
             },
         )
@@ -44,9 +44,15 @@ class HtmlActivity : BaseAppActivity() {
                 prefsEpoch = prefsEpoch,
                 ctx = ctx,
                 onHolder = { holder = it },
-                onClose = { finish() },
+                onClose = { closePage() },
             )
         }
+    }
+
+    /** Bỏ focus của WebView trước khi đóng, để không còn view đang giữ focus lúc Compose gỡ cây giao diện. */
+    private fun closePage() {
+        holder?.webView?.clearFocus()
+        finish()
     }
 
     companion object {

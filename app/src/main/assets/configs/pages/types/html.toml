@@ -40,5 +40,20 @@ html   = '''
 '''
 
 [[group.item]]
+type   = "html"
+title  = "Hiển thị bằng app (shell)"
+shell  = "live"             # mặc định cho mọi nút data-run trong thẻ: log live; đổi bằng data-shell="banner|notice|snackbar|full|hidden"
+height = 120
+html   = '''
+<style>
+  body { margin: 0; padding: 4px 16px 12px; font-family: sans-serif; }
+  button { padding: 8px 14px; margin: 2px 4px 2px 0; border: 0; border-radius: 10px; background: var(--accent); color: #fff; }
+</style>
+<button data-run="for i in 1 2 3; do echo bước $i; sleep 1; done" data-title="Đếm số">Log live</button>
+<button data-run="echo xong; sleep 1" data-shell="banner" data-title="Banner demo">Banner</button>
+<button data-run="echo im lặng" data-shell="hidden">Hidden</button>
+'''
+
+[[group.item]]
 type  = "html"
 file  = "pages/html/card.html"

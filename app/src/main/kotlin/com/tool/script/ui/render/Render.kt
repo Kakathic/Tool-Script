@@ -1494,6 +1494,7 @@ private fun Item.htmlContext(env: RenderEnv) = HtmlContext(
     source = HtmlSource(file = htmlFile, text = htmlText, base = htmlBase),
     title = title,
     fullscreen = fullscreen,
+    defaultShell = htmlShell?.name?.lowercase().orEmpty(),
 )
 
 /**
@@ -1533,8 +1534,11 @@ private fun HtmlCardItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
     val auto = item.heightDp == null
     var contentHeight by remember(item) { mutableIntStateOf(0) }
     val holder = remember(item, env) {
-        createHtmlWebView(context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it })
-            .also { it.load() }
+        createHtmlWebView(
+            context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it },
+            // Lệnh có hiển thị chạy qua RenderEnv.run: đủ live, full, banner, notice, snackbar, hidden và nối vào lịch sử log của app.
+            onRun = { r -> env.run(item.copy(shell = r.mode, title = r.title.ifBlank { item.title }, timeoutSec = r.timeoutSec ?: item.timeoutSec, confirm = null), r.command, onDone = r.done) },
+        ).also { it.load() }
     }
     DisposableEffect(holder) { onDispose { holder.destroy() } }
     SideEffect { holder.setTheme(theme) }
