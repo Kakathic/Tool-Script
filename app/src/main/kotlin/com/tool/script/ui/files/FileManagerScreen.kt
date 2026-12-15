@@ -65,6 +65,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -870,15 +873,25 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     }
 }
 
+private const val NAME_FOCUS_RETRY_MILLIS = 400L
+
 /** Ô nhập tên trong hộp thoại tạo mới / đổi tên. [onConfirm] trả lỗi (hiện dưới ô nhập) hoặc null khi xong. */
 @Composable
 private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (String) -> FileOps.NameError?) {
     var text by remember(dialog) { mutableStateOf(dialog.initial) }
     var error by remember(dialog) { mutableStateOf<FileOps.NameError?>(null) }
     val focus = remember(dialog) { FocusRequester() }
+    var focused by remember(dialog) { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(dialog) {
         withFrameNanos { }
         runCatching { focus.requestFocus() }
+        // Hộp thoại menu vừa đóng còn animation, khi nó bị gỡ khỏi cây giao diện thì ô nhập mất focus và bàn phím tự ẩn: xin lại focus sau đó.
+        delay(NAME_FOCUS_RETRY_MILLIS)
+        if (!focused) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppTextField(
@@ -887,7 +900,7 @@ private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (Stri
                 text = it
                 error = null
             },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
             label = stringResource(R.string.files_name_hint),
             singleLine = true,
             insideMargin = DpSize(16.dp, 13.dp),
