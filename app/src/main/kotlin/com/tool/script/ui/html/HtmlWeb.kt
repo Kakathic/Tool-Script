@@ -390,7 +390,6 @@ fun createHtmlWebView(
     onClose: () -> Unit,
     onHeight: (Int) -> Unit,
     onRun: (HtmlRun) -> Unit,
-    onLoaded: () -> Unit = {},
 ): HtmlWebHolder {
     val webView = WebView(context)
     lateinit var holder: HtmlWebHolder
@@ -444,10 +443,6 @@ fun createHtmlWebView(
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             // Dự phòng: trang nạp bằng đường khác (không qua shouldInterceptRequest) thì chèn cầu nối ở đây; có rồi thì SHIM tự bỏ qua.
             view.evaluateJavascript(SHIM.replace("__AUTO__", if (auto) "true" else "false"), null)
-        }
-
-        override fun onPageFinished(view: WebView, url: String?) {
-            onLoaded()
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
