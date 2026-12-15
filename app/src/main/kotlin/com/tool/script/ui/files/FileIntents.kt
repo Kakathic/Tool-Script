@@ -28,6 +28,17 @@ object FileIntents {
         return start(context, Intent.createChooser(view, title))
     }
 
+    /** Cài APK: mở thẳng trình cài đặt của hệ thống (không qua chooser). */
+    fun install(context: Context, file: File): Boolean {
+        val uri = uriOf(context, file)
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return start(context, view)
+    }
+
     /** Chỉnh sửa: ACTION_EDIT (cấp cả quyền ghi) cho ứng dụng thứ ba. */
     fun edit(context: Context, file: File, title: String): Boolean {
         val uri = uriOf(context, file)

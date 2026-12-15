@@ -1029,6 +1029,7 @@ private class FileAction(val icon: String, val label: String, val onClick: () ->
 private fun fileActionsFor(item: FileItem, onInfo: () -> Unit, onRename: () -> Unit, onSelectMulti: (() -> Unit)?): List<FileAction> {
     val context = LocalContext.current
     val openTitle = stringResource(R.string.files_open_quick)
+    val installTitle = stringResource(R.string.update_install)
     val editTitle = stringResource(R.string.files_edit)
     val shareTitle = stringResource(R.string.files_share)
     val infoTitle = stringResource(R.string.files_info)
@@ -1037,6 +1038,9 @@ private fun fileActionsFor(item: FileItem, onInfo: () -> Unit, onRename: () -> U
     val noApp = stringResource(R.string.files_no_app)
     val tryStart = { ok: Boolean -> if (!ok) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }
     return buildList {
+        if (!item.isDir && item.file.extension.equals("apk", ignoreCase = true)) {
+            add(FileAction(AppIcons.BarExternal, installTitle) { tryStart(FileIntents.install(context, item.file)) })
+        }
         if (!item.isDir) {
             add(FileAction(AppIcons.BarExternal, openTitle) { tryStart(FileIntents.open(context, item.file, openTitle)) })
             add(FileAction(AppIcons.BarEdit, editTitle) { tryStart(FileIntents.edit(context, item.file, editTitle)) })
