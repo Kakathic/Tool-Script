@@ -161,9 +161,6 @@ import com.tool.script.util.rememberUpdateController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.withFrameNanos
-import com.tool.script.ui.html.HtmlWarmup
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.basic.NavigationBar
@@ -305,16 +302,6 @@ fun MainScreen(
                 }
             },
         )
-    }
-
-    // Cấu hình có thẻ `html` / `webpage`: khởi động sẵn engine WebView lúc app rảnh, để lần mở trang đầu tiên không bị đứng hình.
-    val usesWeb = remember(config) { config.pages.any { p -> p.items.any { it.usesWebView() } } || config.entries.values.any { p -> p.items.any { it.usesWebView() } } }
-    LaunchedEffect(usesWeb) {
-        if (usesWeb && !HtmlWarmup.done) {
-            delay(1500)
-            withFrameNanos { }
-            HtmlWarmup.ensure(context)
-        }
     }
 
     // Chuyển tab sau khi đã về màn hình chính (pager chỉ chạy khi đang hiện).
@@ -1468,6 +1455,3 @@ private const val PAGE_PARALLAX = 4
 
 /** Item là thẻ `html`, hoặc group chứa thẻ `html` ở bất kỳ cấp nào. */
 private fun Item.hasHtmlCard(): Boolean = type == ItemType.Html || children.any { it.hasHtmlCard() }
-
-/** Item là thẻ `html` / `webpage`, hoặc group chứa chúng ở bất kỳ cấp nào. */
-private fun Item.usesWebView(): Boolean = type == ItemType.Html || type == ItemType.WebPage || children.any { it.usesWebView() }
