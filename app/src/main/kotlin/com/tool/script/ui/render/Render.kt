@@ -1484,7 +1484,7 @@ private fun TerminalItem(item: Item, modifier: Modifier, enabled: Boolean, inGro
             enabled = enabled,
             endActions = {
                 Icon(
-                    painter = painterResource(R.drawable.ic_open_in_new),
+                    painter = painterResource(R.drawable.ic_terminal),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
