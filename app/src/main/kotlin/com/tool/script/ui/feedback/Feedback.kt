@@ -749,7 +749,7 @@ private val LogYellow = Color(0xFFFFC107)
 private val LogRed = Color(0xFFE5534B)
 
 // Bảng log thường (shell = "live", hoặc Thu nhỏ từ toàn màn hình). Bố cục y hệt toàn màn hình: hàng tiêu đề có icon Toàn màn hình và icon menu,
-// nhãn trạng thái + thanh tiến trình (chỉ khi đang chạy hoặc lỗi), khung log chọn / sao chép được, hàng nút Chia sẻ và Hủy / Thoát.
+// nhãn trạng thái + thanh tiến trình (chỉ khi đang chạy hoặc lỗi), khung log chọn / sao chép được, hàng nút Sao chép và Hủy / Thoát.
 // Xoay DỌC: tấm trượt từ ĐÁY màn hình lên (BottomSheet, nổi cách mép trái / phải 16dp, cách đáy 12dp, cao 60% màn hình).
 // Xoay NGANG: dialog giữa màn hình như dialog nhỏ gọn (FitDialog), khung log giãn hết chiều cao khả dụng.
 @Composable
@@ -839,12 +839,13 @@ fun LogFullScreen(entry: LogEntry?, onDismiss: () -> Unit, onCancel: () -> Unit,
 }
 
 /**
- * Hàng tiêu đề dùng chung: tên lệnh bên trái, bên phải là một thanh công cụ dạng viên thuốc gom các icon Ẩn (chỉ khi đang chạy),
+ * Hàng tiêu đề dùng chung: tên lệnh bên trái, bên phải là một thanh công cụ dạng viên thuốc gom các icon Ẩn (đang chạy) / Chia sẻ (xong),
  * Toàn màn hình / Thu nhỏ và menu (ba chấm). Menu thả xuống ngay dưới icon; các tính năng của log thêm vào đây bằng DropdownImpl của Miuix.
  */
 @Composable
 private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var menuOpen by remember { mutableStateOf(false) }
     // Toàn màn hình có blur: viên thuốc nằm trên lớp kính nên phủ trắng nhẹ cho nổi (tối 14%, sáng 60%); còn lại giữ nền onSurface 8%.
     val glass = entry.full && LocalBlurRequests.current != null
@@ -887,15 +888,13 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
                 LogIconButton(R.drawable.ic_hide, stringResource(R.string.log_hide_background), onClick = onHide)
                 LogToolbarDivider()
             } else {
-                // Lệnh xong: nút Ẩn biến mất, thay bằng nút sao chép toàn bộ log.
-                LogIconButton(R.drawable.ic_copy, stringResource(R.string.log_copy), iconSize = 16.dp) {
-                    val copied = copyToClipboard(context, entry.title, entry.output)
-                    val message = when (copied) {
-                        CopyResult.Full -> R.string.log_copied
-                        CopyResult.Truncated -> R.string.log_copied_truncated
-                        CopyResult.Failed -> R.string.log_copy_failed
+                // Lệnh xong: nút Ẩn biến mất, thay bằng nút chia sẻ log (nút Sao chép nằm ở hàng nút dưới cùng).
+                LogIconButton(R.drawable.ic_share, stringResource(R.string.action_share), iconSize = 16.dp) {
+                    scope.launch {
+                        val file = withContext(Dispatchers.IO) { runCatching { entry.exportFile(context) }.getOrNull() }
+                        if (file != null) shareFile(context, entry.title, file)
+                        else Toast.makeText(context, context.getString(R.string.log_share_failed), Toast.LENGTH_LONG).show()
                     }
-                    Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
                 }
                 LogToolbarDivider()
             }
@@ -943,7 +942,7 @@ private fun LogHeader(entry: LogEntry, onHide: () -> Unit) {
     }
 }
 
-/** Hàng nút dưới cùng: Chia sẻ, và nút Hủy (vàng) / Thoát (xanh dương) / Thoát: <mã> (đỏ nhạt) theo trạng thái. */
+/** Hàng nút dưới cùng: Sao chép, và nút Hủy (vàng) / Thoát (xanh dương) / Thoát: <mã> (đỏ nhạt) theo trạng thái. */
 @Composable
 private fun LogActionRow(entry: LogEntry, onCancel: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -952,13 +951,15 @@ private fun LogActionRow(entry: LogEntry, onCancel: () -> Unit, onDismiss: () ->
     Row(horizontalArrangement = Arrangement.spacedBy(LogFullMargin)) {
         DialogButton(
             glass = glassButtons,
-            text = stringResource(R.string.action_share),
+            text = stringResource(R.string.action_copy),
             onClick = {
-                scope.launch {
-                    val file = withContext(Dispatchers.IO) { runCatching { entry.exportFile(context) }.getOrNull() }
-                    if (file != null) shareFile(context, entry.title, file)
-                    else Toast.makeText(context, context.getString(R.string.log_share_failed), Toast.LENGTH_LONG).show()
+                val copied = copyToClipboard(context, entry.title, entry.output)
+                val message = when (copied) {
+                    CopyResult.Full -> R.string.log_copied
+                    CopyResult.Truncated -> R.string.log_copied_truncated
+                    CopyResult.Failed -> R.string.log_copy_failed
                 }
+                Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
             },
             modifier = Modifier.weight(1f),
         )

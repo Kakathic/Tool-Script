@@ -5,6 +5,7 @@
     <string name="action_run">Chạy</string>
     <string name="action_hide">Ẩn</string>
     <string name="action_share">Chia sẻ</string>
+    <string name="action_copy">Sao chép</string>
     <string name="action_view">Xem</string>
     <string name="action_close">Đóng</string>
     <string name="action_back">Quay lại</string>
