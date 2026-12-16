@@ -52,6 +52,8 @@ enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
 object FileOps {
     private const val BUFFER_BYTES = 64 * 1024
 
+    private const val EMULATED_ROOT = "/storage/emulated"
+
     // Dòng `stat -c '%F|%s|%Y|%n'`: loại, dung lượng, ngày sửa (giây), tên.
     private val LINK_LINE = Regex("""^@l\|(\d+)\|(.*)$""")
     private val STAT_LINE = Regex("""^([^|]+)\|(\d+)\|(\d+)\|(.*)$""")
@@ -79,10 +81,19 @@ object FileOps {
      * nên liên kết tới thư mục hiện là thư mục (liên kết hỏng không hiện).
      */
     fun listViaShell(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): ShellListing {
-        val command = "if cd ${ShellText.quote(dir.absolutePath)}; then\n" +
-            "find . -maxdepth 1 -mindepth 1 -exec stat -L -c '%F|%s|%Y|%n' {} + 2>/dev/null\n" +
-            "find . -maxdepth 1 -mindepth 1 -type l -exec stat -c '@l|%Y|%n' {} + 2>/dev/null\n" +
-            "true\nelse\nfalse\nfi"
+        val command = if (dir.absolutePath.trimEnd('/') == EMULATED_ROOT) {
+            // /storage/emulated không cho liệt kê (kể cả root) nhưng vào / stat từng thư mục con được: lấy tên người dùng (toàn số) từ /data/media rồi kiểm tra từng cái.
+            "if cd $EMULATED_ROOT; then\n" +
+                "for n in 0 \$(ls /data/media 2>/dev/null); do\n" +
+                "case \"\$n\" in ''|*[!0-9]*) continue;; esac\n" +
+                "stat -L -c '%F|%s|%Y|%n' \"./\$n\" 2>/dev/null\n" +
+                "done\ntrue\nelse\nfalse\nfi"
+        } else {
+            "if cd ${ShellText.quote(dir.absolutePath)}; then\n" +
+                "find . -maxdepth 1 -mindepth 1 -exec stat -L -c '%F|%s|%Y|%n' {} + 2>/dev/null\n" +
+                "find . -maxdepth 1 -mindepth 1 -type l -exec stat -c '@l|%Y|%n' {} + 2>/dev/null\n" +
+                "true\nelse\nfalse\nfi"
+        }
         val result = FileShell.exec(command)
         if (!result.ok) {
             val text = result.output.trim().lines().take(4).joinToString("\n").take(400)
@@ -100,6 +111,7 @@ object FileOps {
             val m = STAT_LINE.matchEntire(line) ?: return@forEach
             val name = m.groupValues[4].removePrefix("./")
             val isDir = m.groupValues[1] == "directory"
+            if (resolved.any { it.name == name }) return@forEach
             resolved += FileItem(File(dir, name), name, isDir, if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L, (m.groupValues[3].toLongOrNull() ?: 0L) * 1000L)
         }
         // Đánh dấu liên kết; liên kết hỏng (stat -L không đọc được) vẫn hiện như tệp.
