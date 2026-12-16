@@ -404,6 +404,11 @@
     <string name="files_progress_copy">Đang sao chép…</string>
     <string name="files_progress_move">Đang di chuyển…</string>
     <string name="files_op_failed">%1$d mục không thực hiện được: %2$s</string>
+    <string name="files_errors_title">%1$d mục lỗi</string>
+    <string name="files_reason_no_source">Không tìm thấy mục nguồn</string>
+    <string name="files_reason_unreadable">Không đọc được mục nguồn</string>
+    <string name="files_reason_dest_readonly">Không ghi được vào thư mục đích</string>
+    <string name="files_reason_into_itself">Không thể chép / chuyển thư mục vào chính nó</string>
     <string name="files_op_cancelled">Đã hủy</string>
     <string name="files_copied">Đã sao chép</string>
     <string name="files_info_checksum">Checksum</string>

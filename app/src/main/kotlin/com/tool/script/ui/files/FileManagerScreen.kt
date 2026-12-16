@@ -260,6 +260,10 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var lastNameDialog by remember { mutableStateOf<NameDialog?>(null) }
     nameDialog?.let { lastNameDialog = it }
     var pendingDelete by remember { mutableStateOf<List<FileItem>?>(null) }
+    var errorReport by remember { mutableStateOf<String?>(null) }
+    var errorCount by remember { mutableStateOf(0) }
+    var lastErrorReport by remember { mutableStateOf("") }
+    errorReport?.let { lastErrorReport = it }
     var lastDelete by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     pendingDelete?.let { lastDelete = it }
     var infoItems by remember { mutableStateOf<List<FileItem>?>(null) }
@@ -373,17 +377,28 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
             task = null
             selected = emptySet()
             tick++
-            val message = when {
-                result.failed.isNotEmpty() ->
-                    context.getString(R.string.files_op_failed, result.failed.size, result.failed.take(3).joinToString(", "))
-                result.cancelled -> context.getString(R.string.files_op_cancelled)
-                else -> null
+            if (result.errors.isNotEmpty()) {
+                // Lỗi hiện đủ trong hộp thoại (tên mục + lý do + nội dung lỗi của lệnh) thay cho Toast bị cắt.
+                errorReport = result.errors.joinToString("\n\n") { e ->
+                    val reason = context.getString(
+                        when (e.reason) {
+                            Reason.Shell, Reason.Failed -> R.string.files_err_failed
+                            Reason.NoSource -> R.string.files_reason_no_source
+                            Reason.Unreadable -> R.string.files_reason_unreadable
+                            Reason.DestReadOnly -> R.string.files_reason_dest_readonly
+                            Reason.IntoItself -> R.string.files_reason_into_itself
+                        },
+                    )
+                    "• " + e.name + ": " + reason + (e.detail?.let { "\n" + it } ?: "")
+                }
+                errorCount = result.errors.size
+            } else if (result.cancelled) {
+                Toast.makeText(context, context.getString(R.string.files_op_cancelled), Toast.LENGTH_LONG).show()
             }
-            if (message != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
-    val anyDialog = menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null || conflictAsk != null || editAttr != null
+    val anyDialog = errorReport != null || menuState.open || fabState.open || nameDialog != null || pendingDelete != null || infoItems != null || task != null || conflictAsk != null || editAttr != null
     BackHandler(enabled = !anyDialog) {
         val parent = dir.parentFile
         when {
@@ -670,7 +685,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         val error = when (d.kind) {
                             NameKind.Folder -> FileOps.createFolder(dir, name)
                             NameKind.File -> FileOps.createFile(dir, name)
-                            NameKind.Rename -> if (d.target != null) FileOps.rename(d.target, name) else FileOps.NameError.Failed
+                            NameKind.Rename -> if (d.target != null) FileOps.rename(d.target, name) else FileOps.NameFail(FileOps.NameError.Failed)
                         }
                         if (error == null) {
                             nameDialog = null
@@ -680,6 +695,25 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                         error
                     },
                 )
+            }
+        }
+
+        // Lỗi thao tác tệp: liệt kê từng mục kèm lý do và nội dung lỗi của lệnh.
+        BlurDialog(
+            show = errorReport != null,
+            onDismissRequest = { errorReport = null },
+            title = stringResource(R.string.files_errors_title, errorCount),
+            centered = true,
+            fullScreen = true,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = lastErrorReport,
+                    color = Color(0xFFE5484D),
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.5f).dp).verticalScroll(rememberScrollState()),
+                )
+                DialogButton(text = stringResource(R.string.action_close), onClick = { errorReport = null }, modifier = Modifier.fillMaxWidth(), primary = true)
             }
         }
 
@@ -891,9 +925,9 @@ private const val RENAME_OPEN_DELAY_MILLIS = 300L
 
 /** Ô nhập tên trong hộp thoại tạo mới / đổi tên. [onConfirm] trả lỗi (hiện dưới ô nhập) hoặc null khi xong. */
 @Composable
-private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (String) -> FileOps.NameError?) {
+private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (String) -> FileOps.NameFail?) {
     var text by remember(dialog) { mutableStateOf(dialog.initial) }
-    var error by remember(dialog) { mutableStateOf<FileOps.NameError?>(null) }
+    var error by remember(dialog) { mutableStateOf<FileOps.NameFail?>(null) }
     val focus = remember(dialog) { FocusRequester() }
     LaunchedEffect(dialog) {
         withFrameNanos { }
@@ -912,16 +946,17 @@ private fun NameInput(dialog: NameDialog, onCancel: () -> Unit, onConfirm: (Stri
             insideMargin = DpSize(16.dp, 13.dp),
         )
         error?.let {
+            val message = stringResource(
+                when (it.kind) {
+                    FileOps.NameError.Empty -> R.string.files_err_empty
+                    FileOps.NameError.Invalid -> R.string.files_err_invalid
+                    FileOps.NameError.TooLong -> R.string.files_err_too_long
+                    FileOps.NameError.Exists -> R.string.files_err_exists
+                    FileOps.NameError.Failed -> R.string.files_err_failed
+                },
+            )
             Text(
-                text = stringResource(
-                    when (it) {
-                        FileOps.NameError.Empty -> R.string.files_err_empty
-                        FileOps.NameError.Invalid -> R.string.files_err_invalid
-                        FileOps.NameError.TooLong -> R.string.files_err_too_long
-                        FileOps.NameError.Exists -> R.string.files_err_exists
-                        FileOps.NameError.Failed -> R.string.files_err_failed
-                    },
-                ),
+                text = if (it.detail.isNullOrBlank()) message else message + "\n" + it.detail,
                 color = Color(0xFFE5484D),
                 style = MiuixTheme.textStyles.body2,
             )

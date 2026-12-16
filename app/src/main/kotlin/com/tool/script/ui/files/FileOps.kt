@@ -38,7 +38,13 @@ data class FileDetail(val perms: String?, val octal: String?, val uid: Int, val 
 data class FileChecksums(val md5: String, val sha1: String, val sha256: String)
 
 /** Kết quả một lần thao tác nhiều mục: [failed] là tên các mục không làm được. */
-data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false)
+data class FileOpResult(val done: Int, val failed: List<String>, val cancelled: Boolean = false, val errors: List<FileError> = emptyList())
+
+/** Lý do một mục lỗi: [Shell] kèm [FileError.detail] là nội dung lỗi của lệnh hệ thống. */
+enum class Reason { Shell, NoSource, Unreadable, DestReadOnly, IntoItself, Failed }
+
+/** Lỗi của một mục trong thao tác nhiều mục. */
+data class FileError(val name: String, val reason: Reason, val detail: String? = null)
 
 /** Cách xử lý khi mục đích đã tồn tại: ghi đè (thư mục thì gộp, tệp trùng bị thay), ghi đè nhưng đổi bản cũ thành `.bak` trước (đã có `.bak` thì bị thay), giữ cả hai (mục mới đặt tên "tên (1)"), hoặc bỏ qua mục đó. */
 enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
@@ -114,33 +120,52 @@ object FileOps {
 
     enum class NameError { Empty, Invalid, TooLong, Exists, Failed }
 
+    /** Lỗi đặt tên / tạo / đổi tên: [kind] và [detail] là nội dung lỗi của lệnh hệ thống (nếu có). */
+    data class NameFail(val kind: NameError, val detail: String? = null)
+
     /** Đổi tên [file] thành [newName] cùng thư mục. */
-    fun rename(file: File, newName: String): NameError? {
-        checkName(newName)?.let { return it }
-        val parent = file.parentFile ?: return NameError.Failed
+    fun rename(file: File, newName: String): NameFail? {
+        checkName(newName)?.let { return NameFail(it) }
+        val parent = file.parentFile ?: return NameFail(NameError.Failed)
         val target = File(parent, newName)
         if (target.name == file.name) return null
-        // Đổi hoa thường trên hệ thống không phân biệt hoa thường: target "tồn tại" nhưng chính là file này.
-        if (target.exists() && !sameFile(target, file)) return NameError.Exists
-        return if (file.renameTo(target)) null else NameError.Failed
-    }
-
-    fun createFolder(parent: File, name: String): NameError? {
-        checkName(name)?.let { return it }
-        val target = File(parent, name)
-        if (target.exists()) return NameError.Exists
-        return if (target.mkdir()) null else NameError.Failed
-    }
-
-    fun createFile(parent: File, name: String): NameError? {
-        checkName(name)?.let { return it }
-        val target = File(parent, name)
-        if (target.exists()) return NameError.Exists
-        return try {
-            if (target.createNewFile()) null else NameError.Failed
-        } catch (_: IOException) {
-            NameError.Failed
+        if (FileShell.needsWrite(file)) {
+            if (FileShell.exists(target)) return NameFail(NameError.Exists)
+            return FileShell.mv(file, target)?.let { NameFail(NameError.Failed, it) }
         }
+        // Đổi hoa thường trên hệ thống không phân biệt hoa thường: target "tồn tại" nhưng chính là file này.
+        if (target.exists() && !sameFile(target, file)) return NameFail(NameError.Exists)
+        if (file.renameTo(target)) return null
+        return FileShell.mv(file, target)?.let { NameFail(NameError.Failed, it) }
+    }
+
+    fun createFolder(parent: File, name: String): NameFail? {
+        checkName(name)?.let { return NameFail(it) }
+        val target = File(parent, name)
+        if (FileShell.needsWrite(target)) {
+            if (FileShell.exists(target)) return NameFail(NameError.Exists)
+            return FileShell.mkdir(target)?.let { NameFail(NameError.Failed, it) }
+        }
+        if (target.exists()) return NameFail(NameError.Exists)
+        if (target.mkdir()) return null
+        return FileShell.mkdir(target)?.let { NameFail(NameError.Failed, it) }
+    }
+
+    fun createFile(parent: File, name: String): NameFail? {
+        checkName(name)?.let { return NameFail(it) }
+        val target = File(parent, name)
+        if (FileShell.needsWrite(target)) {
+            if (FileShell.exists(target)) return NameFail(NameError.Exists)
+            return FileShell.touch(target)?.let { NameFail(NameError.Failed, it) }
+        }
+        if (target.exists()) return NameFail(NameError.Exists)
+        val created = try {
+            target.createNewFile()
+        } catch (_: IOException) {
+            false
+        }
+        if (created) return null
+        return FileShell.touch(target)?.let { NameFail(NameError.Failed, it) }
     }
 
     /**
@@ -150,12 +175,25 @@ object FileOps {
     fun delete(items: List<File>, onItem: (Int, String) -> Unit, cancelled: () -> Boolean): FileOpResult {
         var done = 0
         val failed = mutableListOf<String>()
+        val errors = mutableListOf<FileError>()
         items.forEachIndexed { index, file ->
-            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+            if (cancelled()) return FileOpResult(done, failed, cancelled = true, errors = errors)
             onItem(index, file.name)
-            if (deleteTree(file, cancelled)) done++ else failed += file.name
+            // Mục cần root xóa bằng lệnh; xóa bằng java.io.File dở dang thì thử lại bằng lệnh để lấy lỗi thật.
+            val err = when {
+                FileShell.needsWrite(file) -> FileShell.rm(file)
+                deleteTree(file, cancelled) -> null
+                cancelled() -> return FileOpResult(done, failed, cancelled = true, errors = errors)
+                else -> FileShell.rm(file)
+            }
+            if (err == null) {
+                done++
+            } else {
+                failed += file.name
+                errors += FileError(file.name, Reason.Shell, err)
+            }
         }
-        return FileOpResult(done, failed)
+        return FileOpResult(done, failed, errors = errors)
     }
 
     private fun deleteTree(file: File, cancelled: () -> Boolean): Boolean {
@@ -193,61 +231,102 @@ object FileOps {
     ): FileOpResult {
         var done = 0
         val failed = mutableListOf<String>()
+        val errors = mutableListOf<FileError>()
+        val fail = { name: String, reason: Reason, detail: String? ->
+            failed += name
+            errors += FileError(name, reason, detail)
+        }
         items.forEachIndexed { index, src ->
-            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+            if (cancelled()) return FileOpResult(done, failed, cancelled = true, errors = errors)
             onItem(index, src.name)
-            if (isInside(destDir, src)) {
-                failed += src.name
+            // Nguồn hoặc thư mục đích cần root: làm bằng lệnh hệ thống thay cho java.io.File.
+            val viaShell = FileShell.needsRead(src) || !destDir.canWrite()
+            if (isInside(destDir, src) || isInsidePath(destDir, src)) {
+                fail(src.name, Reason.IntoItself, null)
                 return@forEachIndexed
             }
             if (move && sameFile(src.parentFile, destDir)) {
                 done++
                 return@forEachIndexed
             }
+            val exists: (File) -> Boolean = { if (viaShell) FileShell.exists(it) else it.exists() }
             var target = File(destDir, src.name)
             var overwrite = false
-            if (target.exists()) {
+            if (exists(target)) {
                 if (sameFile(src, target)) {
                     // Chép vào chính thư mục chứa nó: không thể ghi đè lên chính mình, nhân bản với tên mới.
-                    target = uniqueTarget(destDir, src.name)
+                    target = uniqueTarget(destDir, src.name, exists)
                 } else {
                     when (onConflict(target)) {
                         Conflict.Skip -> {
-                            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                            if (cancelled()) return FileOpResult(done, failed, cancelled = true, errors = errors)
                             done++
                             return@forEachIndexed
                         }
                         Conflict.Overwrite -> overwrite = true
                         Conflict.OverwriteBackup -> {
-                            if (cancelled()) return FileOpResult(done, failed, cancelled = true)
+                            if (cancelled()) return FileOpResult(done, failed, cancelled = true, errors = errors)
                             val backup = File(destDir, src.name + ".bak")
-                            if ((backup.exists() && !deleteTree(backup, cancelled)) || !target.renameTo(backup)) {
-                                failed += src.name
+                            if (viaShell) {
+                                val err = FileShell.rm(backup) ?: FileShell.mv(target, backup)
+                                if (err != null) {
+                                    fail(src.name, Reason.Shell, err)
+                                    return@forEachIndexed
+                                }
+                            } else if ((backup.exists() && !deleteTree(backup, cancelled)) || !target.renameTo(backup)) {
+                                fail(src.name, Reason.Failed, null)
                                 return@forEachIndexed
                             }
                         }
-                        Conflict.Rename -> target = uniqueTarget(destDir, src.name)
+                        Conflict.Rename -> target = uniqueTarget(destDir, src.name, exists)
                     }
                 }
             }
-            val merge = overwrite && src.isDirectory && !isSymlink(src) && target.isDirectory && !isSymlink(target)
-            val ok = when {
-                // Gộp thư mục: giữ các tệp khác ở đích, chỉ thay tệp trùng tên.
-                merge -> mergeTree(src, target, cancelled) && (!move || deleteTree(src, cancelled))
-                overwrite && target.exists() && !deleteTree(target, cancelled) -> false
-                move -> src.renameTo(target) || (copyTree(src, target, cancelled) && deleteTree(src, cancelled))
-                else -> copyTree(src, target, cancelled)
+            var shellErr: String? = null
+            val merge: Boolean
+            val ok: Boolean
+            if (viaShell) {
+                merge = overwrite && FileShell.isDir(src) && FileShell.isDir(target)
+                if (overwrite && !merge && FileShell.exists(target)) shellErr = FileShell.rm(target)
+                if (shellErr == null) shellErr = FileShell.transfer(src, target, move, merge)
+                ok = shellErr == null
+            } else {
+                merge = overwrite && src.isDirectory && !isSymlink(src) && target.isDirectory && !isSymlink(target)
+                ok = when {
+                    // Gộp thư mục: giữ các tệp khác ở đích, chỉ thay tệp trùng tên.
+                    merge -> mergeTree(src, target, cancelled) && (!move || deleteTree(src, cancelled))
+                    overwrite && target.exists() && !deleteTree(target, cancelled) -> false
+                    move -> src.renameTo(target) || (copyTree(src, target, cancelled) && deleteTree(src, cancelled))
+                    else -> copyTree(src, target, cancelled)
+                }
             }
             if (ok) {
                 done++
             } else {
                 // Chép dở (lỗi hoặc bị hủy) thì dọn phần đã chép (trừ khi đang gộp vào thư mục có sẵn); bản gốc còn nguyên vì chỉ xóa sau khi chép xong.
-                if (!merge && target.exists()) deleteTree(target) { false }
-                if (cancelled()) return FileOpResult(done, failed, cancelled = true)
-                failed += src.name
+                if (!merge) {
+                    if (viaShell) FileShell.rm(target) else if (target.exists()) deleteTree(target) { false }
+                }
+                if (cancelled()) return FileOpResult(done, failed, cancelled = true, errors = errors)
+                if (shellErr != null) fail(src.name, Reason.Shell, shellErr) else fail(src.name, reasonOf(src, destDir), null)
             }
         }
-        return FileOpResult(done, failed)
+        return FileOpResult(done, failed, errors = errors)
+    }
+
+    /** Đoán lý do khi sao chép / di chuyển bằng java.io.File thất bại. */
+    private fun reasonOf(src: File, destDir: File): Reason = when {
+        !src.exists() -> Reason.NoSource
+        !src.canRead() -> Reason.Unreadable
+        !destDir.canWrite() -> Reason.DestReadOnly
+        else -> Reason.Failed
+    }
+
+    /** Như [isInside] nhưng so theo đường dẫn chuỗi, dùng được khi thư mục không truy cập được bằng java.io.File. */
+    private fun isInsidePath(dir: File, folder: File): Boolean {
+        val d = dir.absolutePath
+        val f = folder.absolutePath
+        return d == f || d.startsWith("$f/")
     }
 
     /** Gộp thư mục [src] vào thư mục có sẵn [dest]: thư mục cùng tên thì gộp tiếp, mục trùng tên khác loại hoặc là tệp thì bị thay. */
@@ -296,15 +375,15 @@ object FileOps {
     }
 
     /** Tên chưa dùng trong [dir]: giữ nguyên nếu chưa có, không thì "tên (1).đuôi", "tên (2).đuôi"... */
-    fun uniqueTarget(dir: File, name: String): File {
+    fun uniqueTarget(dir: File, name: String, exists: (File) -> Boolean = { it.exists() }): File {
         var target = File(dir, name)
-        if (!target.exists()) return target
+        if (!exists(target)) return target
         val dot = name.lastIndexOf('.')
         val hasExt = dot > 0
         val stem = if (hasExt) name.substring(0, dot) else name
         val ext = if (hasExt) name.substring(dot) else ""
         var n = 1
-        while (target.exists()) {
+        while (exists(target)) {
             target = File(dir, "$stem ($n)$ext")
             n++
         }
