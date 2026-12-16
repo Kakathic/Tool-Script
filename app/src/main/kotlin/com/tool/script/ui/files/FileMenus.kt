@@ -56,7 +56,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này;
- * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, chỉ hiện ở popup thường.
+ * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, hiện ở cả popup thường và menu kính.
  */
 internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val icon: String? = null, val onClick: () -> Unit)
 
@@ -77,6 +77,16 @@ private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
                     onClick = {
                         state.open = false
                         row.onClick()
+                    },
+                    icon = row.icon?.let { path ->
+                        { modifier ->
+                            AsyncImage(
+                                model = Util.iconModel(path),
+                                contentDescription = null,
+                                modifier = modifier.size(20.dp),
+                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+                            )
+                        }
                     },
                 )
             },
