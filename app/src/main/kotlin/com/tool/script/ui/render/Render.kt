@@ -1522,7 +1522,7 @@ private fun WebPageItem(item: Item, env: RenderEnv, modifier: Modifier, enabled:
             enabled = enabled,
             endActions = {
                 Icon(
-                    painter = painterResource(R.drawable.ic_open_in_new),
+                    painter = painterResource(R.drawable.ic_web_page),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
