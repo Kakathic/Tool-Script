@@ -508,6 +508,32 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 }
                                 when {
                                     loading -> item(key = "note") { Note(stringResource(R.string.path_loading)) }
+                                    // "/" không đọc được hoặc rỗng (thường do chưa có root): hiện lối vào cố định sdcard và thư mục dữ liệu của app.
+                                    dir.absolutePath == "/" && (failed || entries.isEmpty()) -> {
+                                        item(key = "quick_title") {
+                                            Text(
+                                                text = stringResource(R.string.path_quick_open),
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                style = MiuixTheme.textStyles.body2,
+                                                modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp),
+                                            )
+                                        }
+                                        items(listOf("/sdcard", context.applicationInfo.dataDir).distinct(), key = { "quick:$it" }) { shortcut ->
+                                            Column {
+                                                BasicComponent(
+                                                    insideMargin = RowMargin,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                        go(File(shortcut))
+                                                    },
+                                                    title = shortcut,
+                                                    startAction = { FileIcon(AppIcons.BarFolder) },
+                                                )
+                                                HorizontalDivider(Modifier.padding(horizontal = ScreenMargin))
+                                            }
+                                        }
+                                    }
                                     failed -> item(key = "note") {
                                         Note(stringResource(R.string.path_read_failed) + (shellError?.let { "\n[" + ExecutorManager.current.rootMode + "] " + it } ?: ""))
                                     }
