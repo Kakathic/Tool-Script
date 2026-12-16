@@ -34,9 +34,7 @@ import com.tool.script.ui.main.TopBarIcon
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.util.AppIcons
 import com.tool.script.util.Util
-import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
@@ -44,11 +42,14 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
@@ -71,30 +72,6 @@ import top.yukonga.miuix.kmp.utils.MiuixIndication
  * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, hiện ở cả popup thường và menu kính (menu kính có icon vẽ bằng IconGlassMenu).
  */
 internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val icon: String? = null, val onClick: () -> Unit)
-
-// Kính: mỗi dòng có dividerBefore mở một nhóm mới, Miuix tự vẽ vạch giữa các nhóm.
-private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
-    val groups = mutableListOf<MutableList<MenuRow>>()
-    forEachIndexed { index, row ->
-        if (index == 0 || row.dividerBefore) groups.add(mutableListOf())
-        groups.last().add(row)
-    }
-    return groups.map { group ->
-        DropdownEntry(
-            group.map { row ->
-                DropdownItem(
-                    text = row.text,
-                    selected = row.selected,
-                    enabled = row.enabled,
-                    onClick = {
-                        state.open = false
-                        row.onClick()
-                    },
-                )
-            },
-        )
-    }
-}
 
 /** Độ mờ của dòng menu bị khóa ([MenuRow.enabled] = false) trong popup thường. */
 private const val DisabledRowAlpha = 0.4f
@@ -253,25 +230,14 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
             ),
         )
     }
-    // GlassIconDropdownMenu của Miuix bỏ qua icon của dòng (GlassPopupItem chỉ nhận ImageVector): menu có icon tự vẽ bằng GlassTransformPopup.
-    if (rows.any { it.icon != null }) {
-        IconGlassMenu(rows, state, backdrop, anchorContent)
-        return
-    }
-    GlassIconDropdownMenu(
-        show = state.open,
-        onDismissRequest = { state.open = false },
-        anchor = state.anchor,
-        anchorContent = anchorContent,
-        entries = rows.toEntries(state),
-        backdrop = backdrop,
-    )
+    // Mọi menu kính tự vẽ bằng GlassTransformPopup: GlassIconDropdownMenu của Miuix bỏ qua icon của dòng và cố định đệm quanh vạch ngăn nhóm.
+    IconGlassMenu(rows, state, backdrop, anchorContent)
 }
 
 /** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
 private val IconMenuDividerGap = 0.dp
 
-/** Menu kính có icon bên trái nhãn: cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
+/** Menu kính (icon bên trái nhãn nếu có, dấu tick bên phải cho mục đang chọn): cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
 @Composable
 private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdrop?, anchorContent: @Composable () -> Unit) {
     var hasOpened by remember { mutableStateOf(state.open) }
@@ -329,12 +295,14 @@ private fun IconGlassItem(row: MenuRow, onClick: () -> Unit) {
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = Util.iconModel(row.icon.orEmpty()),
-            contentDescription = null,
-            modifier = Modifier.padding(end = GlassPopupDefaults.ItemIconGap + 4.dp).size(22.dp),
-            colorFilter = ColorFilter.tint(color),
-        )
+        if (row.icon != null) {
+            AsyncImage(
+                model = Util.iconModel(row.icon),
+                contentDescription = null,
+                modifier = Modifier.padding(end = GlassPopupDefaults.ItemIconGap + 4.dp).size(22.dp),
+                colorFilter = ColorFilter.tint(color),
+            )
+        }
         Text(
             text = row.text,
             fontSize = MiuixTheme.textStyles.body1.fontSize,
@@ -342,6 +310,13 @@ private fun IconGlassItem(row: MenuRow, onClick: () -> Unit) {
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = MiuixIcons.Basic.Check,
+            contentDescription = null,
+            modifier = Modifier.padding(start = GlassPopupDefaults.ItemIconGap).size(GlassPopupDefaults.ItemTickSize),
+            tint = if (row.selected) MiuixTheme.colorScheme.primary else Color.Transparent,
         )
     }
 }
