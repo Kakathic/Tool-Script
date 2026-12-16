@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -482,7 +483,10 @@ fun MainScreen(
                         ) { file ->
                             val subPage = file?.let { config.entries[it] }
                             if (subPage != null) {
-                                SubPageScreen(subPage, env, feedback, onBack = { closeIfTop(file.orEmpty(), false) }, onConfirm = { closeIfTop(file.orEmpty(), true) }, blur = blurEnabled)
+                                val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+                                CompositionLocalProvider(LocalPageSettled provides settled) {
+                                    SubPageScreen(subPage, env, feedback, onBack = { closeIfTop(file.orEmpty(), false) }, onConfirm = { closeIfTop(file.orEmpty(), true) }, blur = blurEnabled)
+                                }
                             } else {
                                 val backdrop = rememberBarBackdrop(blurEnabled)
                                 // Giao diện kính: thanh tab là viên thuốc kính nổi ở đáy (FloatingTabBar), nội dung cuộn tràn xuống dưới nó.

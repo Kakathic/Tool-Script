@@ -47,6 +47,9 @@ val LocalBackdropEpoch = compositionLocalOf { 0 }
 /** Tăng (sau 2 frame) mỗi lần app quay lại từ nền; [PageList] dựng lại item theo số này để thẻ không biến mất khi HWUI hủy tài nguyên GPU. */
 val LocalResumeEpoch = compositionLocalOf { 0 }
 
+/** false trong lúc trang con đang trượt vào; true khi animation chuyển trang đã xong. Thẻ `html` chờ tới lúc đó mới tạo WebView. */
+val LocalPageSettled = compositionLocalOf { true }
+
 /**
  * Backdrop ghi lại nội dung để làm mờ; null khi [enabled] = false hoặc máy không hỗ trợ blur.
  * [baseAlpha]: độ đục của lớp nền `surface` vẽ sau nội dung trong backdrop (mặc định 1 = nền đặc, khớp nền đặc của trang).

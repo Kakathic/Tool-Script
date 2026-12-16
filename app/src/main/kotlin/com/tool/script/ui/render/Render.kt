@@ -64,6 +64,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import com.tool.script.ui.html.HtmlWebHolder
 import com.tool.script.config.Item
 import com.tool.script.config.SelectOption
@@ -94,6 +96,7 @@ import com.tool.script.util.formatNumber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -135,6 +138,7 @@ import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import com.tool.script.ui.main.BlurDialog
 import com.tool.script.ui.main.LocalGlassBackdrop
+import com.tool.script.ui.main.LocalPageSettled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.DialogButton
@@ -1543,11 +1547,13 @@ private fun HtmlCardItem(item: Item, env: RenderEnv, modifier: Modifier, inGroup
     val theme = rememberHtmlTheme()
     val auto = item.heightDp == null
     var contentHeight by remember(item) { mutableIntStateOf(0) }
+    val settled = rememberUpdatedState(LocalPageSettled.current)
     var loaded by remember(item, env) { mutableStateOf(false) }
     var holder by remember(item, env) { mutableStateOf<HtmlWebHolder?>(null) }
     // Tạo WebView sau khi trang đã vẽ 2 khung hình: tạo ngay lúc dựng sẽ làm đứng hình cả animation chuyển trang.
     LaunchedEffect(item, env) {
-        withFrameNanos { }
+        // Chờ trang chuyển cảnh xong hẳn (xem LocalPageSettled) rồi thêm một khung hình, để việc tạo WebView không làm khựng animation.
+        snapshotFlow { settled.value }.first { it }
         withFrameNanos { }
         holder = createHtmlWebView(
             context, item.htmlContext(env), theme, card = true, auto = auto, onClose = {}, onHeight = { contentHeight = it },
