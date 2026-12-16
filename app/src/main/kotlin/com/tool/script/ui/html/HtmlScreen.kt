@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -165,23 +166,34 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                 val runner = remember(ctx) { HtmlRunner(ctx, scope, context) }
                 // Trang chưa tải xong thì WebView còn trống: hiện vòng loading ở giữa màn hình.
                 var loaded by remember(ctx) { mutableStateOf(false) }
-                val holder = remember(ctx) {
-                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}, onRun = runner::start, onLoaded = { loaded = true }).also { it.load() }
+                var holder by remember(ctx) { mutableStateOf<HtmlWebHolder?>(null) }
+                // Tạo WebView sau khi trang đã vẽ vài khung hình: tạo ngay lúc dựng (nhất là lần đầu, phải khởi động Chromium) sẽ chặn luồng chính,
+                // làm vòng loading chưa kịp hiện và hoạt ảnh mở trang bị khựng.
+                LaunchedEffect(ctx) {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    val h = createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}, onRun = runner::start, onLoaded = { loaded = true })
+                    h.load()
+                    holder = h
+                    onHolder(h)
                 }
-                DisposableEffect(holder) {
-                    onHolder(holder)
+                DisposableEffect(ctx) {
                     onDispose {
-                        onHolder(null)
-                        holder.destroy()
+                        holder?.let { h ->
+                            onHolder(null)
+                            h.destroy()
+                        }
                     }
                 }
-                SideEffect { holder.setTheme(theme) }
+                SideEffect { holder?.setTheme(theme) }
                 runner.log?.let { entry -> HtmlLogDialog(entry) { runner.log = null } }
                 Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-                    AndroidView(
-                        factory = { holder.webView },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    holder?.let { h ->
+                        AndroidView(
+                            factory = { h.webView },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     if (!loaded) HtmlLoadingSpinner(Modifier.align(Alignment.Center))
                 }
             }
