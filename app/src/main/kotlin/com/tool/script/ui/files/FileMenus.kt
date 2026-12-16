@@ -50,13 +50,25 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.utils.MiuixIndication
 
 // Menu thả xuống và nút nổi của Quản lý file (không đi qua TOML như PageMenu / PageFab): cùng kiểu với menu ba chấm và nút nổi của các trang,
 // dùng lại [PageMenuState] cho trạng thái mở và điểm neo của menu kính.
 
 /**
  * Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này;
- * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, hiện ở cả popup thường và menu kính.
+ * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, hiện ở cả popup thường và menu kính (menu kính có icon vẽ bằng IconGlassMenu).
  */
 internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val icon: String? = null, val onClick: () -> Unit)
 
@@ -77,16 +89,6 @@ private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
                     onClick = {
                         state.open = false
                         row.onClick()
-                    },
-                    icon = row.icon?.let { path ->
-                        { modifier ->
-                            AsyncImage(
-                                model = Util.iconModel(path),
-                                contentDescription = null,
-                                modifier = modifier.size(20.dp),
-                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-                            )
-                        }
                     },
                 )
             },
@@ -241,21 +243,102 @@ internal fun FileFab(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdr
 @Composable
 internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdrop?, icon: String, iconSize: Dp) {
     if (!LocalGlassEnabled.current) return
+    val anchorContent: @Composable () -> Unit = {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = null,
+            modifier = Modifier.size(iconSize),
+            colorFilter = ColorFilter.tint(
+                if (icon == AppIcons.FabAdd) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+            ),
+        )
+    }
+    // GlassIconDropdownMenu của Miuix bỏ qua icon của dòng (GlassPopupItem chỉ nhận ImageVector): menu có icon tự vẽ bằng GlassTransformPopup.
+    if (rows.any { it.icon != null }) {
+        IconGlassMenu(rows, state, backdrop, anchorContent)
+        return
+    }
     GlassIconDropdownMenu(
         show = state.open,
         onDismissRequest = { state.open = false },
         anchor = state.anchor,
-        anchorContent = {
-            AsyncImage(
-                model = Util.iconModel(icon),
-                contentDescription = null,
-                modifier = Modifier.size(iconSize),
-                colorFilter = ColorFilter.tint(
-                    if (icon == AppIcons.FabAdd) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-                ),
-            )
-        },
+        anchorContent = anchorContent,
         entries = rows.toEntries(state),
         backdrop = backdrop,
     )
+}
+
+/** Menu kính có icon bên trái nhãn: cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
+@Composable
+private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdrop?, anchorContent: @Composable () -> Unit) {
+    var hasOpened by remember { mutableStateOf(state.open) }
+    if (state.open) hasOpened = true
+    if (!hasOpened) return
+    var popupShow by remember { mutableStateOf(false) }
+    LaunchedEffect(state.open) { popupShow = state.open }
+    GlassTransformPopup(
+        show = popupShow,
+        onDismissRequest = { state.open = false },
+        anchor = state.anchor,
+        backdrop = backdrop,
+        anchorContent = anchorContent,
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (row.dividerBefore && index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(
+                        horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                        vertical = GlassPopupDefaults.DividerPaddingVertical,
+                    ),
+                    thickness = GlassPopupDefaults.DividerThickness,
+                )
+            }
+            IconGlassItem(row) {
+                state.open = false
+                row.onClick()
+            }
+        }
+    }
+}
+
+/** Một dòng của [IconGlassMenu]: kích thước, lề và hiệu ứng nhấn theo GlassPopupItem; icon vẽ bằng AsyncImage cùng màu chữ. */
+@Composable
+private fun IconGlassItem(row: MenuRow, onClick: () -> Unit) {
+    val pressedColor = GlassPopupDefaults.itemPressedColor()
+    val itemShape = remember { RoundedCornerShape(GlassPopupDefaults.ItemPressRadius) }
+    val indication = remember(pressedColor) { MiuixIndication(color = pressedColor.copy(alpha = 1f), pressAlpha = pressedColor.alpha) }
+    val base = MiuixTheme.colorScheme.onSurfaceContainer
+    val color = when {
+        !row.enabled -> base.copy(alpha = 0.4f)
+        row.selected -> MiuixTheme.colorScheme.primary
+        else -> base
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = GlassPopupDefaults.ItemMinHeight)
+            .padding(horizontal = GlassPopupDefaults.ItemPressInset)
+            .clip(itemShape)
+            .selectable(selected = row.selected, enabled = row.enabled, interactionSource = remember { MutableInteractionSource() }, indication = indication) { onClick() }
+            .padding(
+                horizontal = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
+                vertical = GlassPopupDefaults.ItemPaddingVertical,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(row.icon.orEmpty()),
+            contentDescription = null,
+            modifier = Modifier.padding(end = GlassPopupDefaults.ItemIconGap + 4.dp).size(22.dp),
+            colorFilter = ColorFilter.tint(color),
+        )
+        Text(
+            text = row.text,
+            fontSize = MiuixTheme.textStyles.body1.fontSize,
+            fontWeight = FontWeight.Medium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
