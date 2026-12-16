@@ -635,11 +635,11 @@ private const val SETTINGS_LOG_SHOWN = 10
  * Các kiểu tắt / khởi động lại máy trong dropdown Nguồn (chế độ root). Chạy bằng root: [command] thử `svc power` trước,
  * không được thì dùng `reboot` (cùng cách Magisk gọi). [confirmRes] là câu hỏi xác nhận trước khi chạy.
  */
-enum class PowerAction(@StringRes val labelRes: Int, @StringRes val confirmRes: Int, val command: String) {
-    PowerOff(R.string.power_off, R.string.power_off_confirm, "/system/bin/svc power shutdown || /system/bin/reboot -p"),
-    Reboot(R.string.power_reboot, R.string.power_reboot_confirm, rebootCommand("")),
-    Recovery(R.string.power_recovery, R.string.power_recovery_confirm, rebootCommand("recovery")),
-    Bootloader(R.string.power_bootloader, R.string.power_bootloader_confirm, rebootCommand("bootloader")),
+enum class PowerAction(@StringRes val labelRes: Int, @StringRes val confirmRes: Int, val command: String, val icon: String) {
+    PowerOff(R.string.power_off, R.string.power_off_confirm, "/system/bin/svc power shutdown || /system/bin/reboot -p", AppIcons.BarPower),
+    Reboot(R.string.power_reboot, R.string.power_reboot_confirm, rebootCommand(""), AppIcons.BarRestart),
+    Recovery(R.string.power_recovery, R.string.power_recovery_confirm, rebootCommand("recovery"), AppIcons.BarSettings),
+    Bootloader(R.string.power_bootloader, R.string.power_bootloader_confirm, rebootCommand("bootloader"), AppIcons.BarTerminal),
 }
 
 private fun rebootCommand(reason: String): String {
@@ -684,13 +684,13 @@ internal fun buildPowerRows(
     if (hasRoot) {
         // Dải ngăn cách dưới "Khởi động lại": tách nhóm Tắt máy / Khởi động lại khỏi nhóm khởi động vào recovery / bootloader.
         PowerAction.entries.map { action ->
-            MenuRow(stringResource(action.labelRes), dividerBefore = action == PowerAction.Recovery) { onDeviceAction(action) }
+            MenuRow(stringResource(action.labelRes), dividerBefore = action == PowerAction.Recovery, icon = action.icon) { onDeviceAction(action) }
         }
     } else {
         listOf(
-            MenuRow(stringResource(R.string.power_restart_app), onClick = onRestartApp),
-            MenuRow(stringResource(R.string.power_close_app), onClick = onCloseApp),
-            MenuRow(stringResource(R.string.power_need_root), dividerBefore = true, enabled = false) {},
+            MenuRow(stringResource(R.string.power_restart_app), icon = AppIcons.BarRestart, onClick = onRestartApp),
+            MenuRow(stringResource(R.string.power_close_app), icon = AppIcons.BarClose, onClick = onCloseApp),
+            MenuRow(stringResource(R.string.power_need_root), dividerBefore = true, enabled = false, icon = AppIcons.BarLock) {},
         )
     }
 

@@ -4,9 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +25,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.tool.script.ui.main.FabSize
 import com.tool.script.ui.main.LocalInGlassBar
@@ -35,6 +40,7 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -50,9 +56,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Một dòng của menu: [selected] đánh dấu mục đang chọn (dấu tick của Miuix); [dividerBefore] chèn một dải ngăn cách phía trên dòng này;
- * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm).
+ * [enabled] = false: dòng mờ và không bấm được (menu không đóng khi chạm). [icon] (đường dẫn kiểu AppIcons, tùy chọn): icon bên trái nhãn, chỉ hiện ở popup thường.
  */
-internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
+internal class MenuRow(val text: String, val selected: Boolean = false, val dividerBefore: Boolean = false, val enabled: Boolean = true, val icon: String? = null, val onClick: () -> Unit)
 
 // Kính: mỗi dòng có dividerBefore mở một nhóm mới, Miuix tự vẽ vạch giữa các nhóm.
 private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
@@ -81,6 +87,32 @@ private fun List<MenuRow>.toEntries(state: PageMenuState): List<DropdownEntry> {
 /** Độ mờ của dòng menu bị khóa ([MenuRow.enabled] = false) trong popup thường. */
 private const val DisabledRowAlpha = 0.4f
 
+/** Dòng menu có icon bên trái nhãn ([MenuRow.icon]); cùng cỡ chữ và lề với dòng DropdownImpl, dòng đầu / cuối đệm thêm để khớp bo góc popup. */
+@Composable
+private fun IconMenuRow(row: MenuRow, index: Int, count: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = row.enabled, onClick = onClick)
+            .padding(
+                start = 20.dp,
+                end = 28.dp,
+                top = if (index == 0) 16.dp else 12.dp,
+                bottom = if (index == count - 1) 16.dp else 12.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(row.icon.orEmpty()),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(text = row.text, fontSize = 16.sp, color = MiuixTheme.colorScheme.onSurface)
+    }
+}
+
 /** Popup Miuix thường (không kính), neo theo nơi gọi và căn mép phải. */
 @Composable
 private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
@@ -95,7 +127,14 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 1.5.dp)
                 }
                 Box(Modifier.graphicsLayer { alpha = if (row.enabled) 1f else DisabledRowAlpha }) {
-                    DropdownImpl(
+                    if (row.icon != null) {
+                        IconMenuRow(row, index, rows.size) {
+                            if (row.enabled) {
+                                state.open = false
+                                row.onClick()
+                            }
+                        }
+                    } else DropdownImpl(
                         text = row.text,
                         optionSize = rows.size,
                         isSelected = row.selected,
