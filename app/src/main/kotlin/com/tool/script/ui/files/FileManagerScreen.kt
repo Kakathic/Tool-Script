@@ -242,7 +242,6 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     val haptic = LocalHapticFeedback.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val startDir = remember { defaultStartDir() }
-    val linkLabel = stringResource(R.string.files_link)
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
 
     var dir by remember { mutableStateOf(startDir) }
@@ -293,10 +292,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     LaunchedEffect(dir, sort, ascending, showHidden, tick) {
         loading = true
         var result = withContext(Dispatchers.IO) { FileOps.list(dir, sort, ascending, showHidden) }
-        // java.io.File không đọc được (thư mục cần root): liệt kê bằng lệnh qua trình thực thi của app.
+        // java.io.File không đọc được hoặc cho danh sách rỗng (hệ thống có thể ẩn nội dung với app): liệt kê lại bằng lệnh qua trình thực thi của app.
         shellError = null
-        if (result == null || (result.isEmpty() && !dir.canRead())) {
-            val listing = FileOps.listViaShell(dir, sort, ascending, showHidden)
+        if (result.isNullOrEmpty()) {
+            // listViaShell chặn luồng gọi (runBlocking trong FileShell): chạy ở luồng nền.
+            val listing = withContext(Dispatchers.IO) { FileOps.listViaShell(dir, sort, ascending, showHidden) }
             if (listing.items != null) result = listing.items else shellError = listing.error
         }
         failed = result == null
@@ -556,13 +556,17 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             } else {
                                                 BasicComponentDefaults.titleColor()
                                             },
-                                            summary = (if (entry.isLink) linkLabel + " • " else "") + if (entry.isDir) {
+                                            summary = if (entry.isDir) {
                                                 dateFormat.format(Date(entry.modified))
                                             } else {
                                                 "${Formatter.formatShortFileSize(context, entry.size)} • ${dateFormat.format(Date(entry.modified))}"
                                             },
-                                            startAction = { FileIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile, entry.isLink) },
+                                            startAction = { FileIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile) },
                                             endActions = {
+                                                // Liên kết mềm: ký tự -> ở góc phải dòng.
+                                                if (entry.isLink) {
+                                                    Text(text = "->", color = MiuixTheme.colorScheme.onSurfaceVariantActions, style = MiuixTheme.textStyles.body2)
+                                                }
                                                 if (selecting) {
                                                     Checkbox(
                                                         state = if (checked) ToggleableState.On else ToggleableState.Off,
@@ -1015,24 +1019,13 @@ private fun Breadcrumbs(dir: File, haptic: () -> Unit, onGo: (File) -> Unit) {
 }
 
 @Composable
-private fun FileIcon(icon: String, link: Boolean = false) {
-    Box(Modifier.size(24.dp)) {
-        AsyncImage(
-            model = Util.iconModel(icon),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
-        )
-        // Liên kết mềm: dấu mắt xích nhỏ ở góc dưới phải biểu tượng.
-        if (link) {
-            AsyncImage(
-                model = Util.iconModel(AppIcons.BarLink),
-                contentDescription = null,
-                modifier = Modifier.size(12.dp).align(Alignment.BottomEnd),
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
-            )
-        }
-    }
+private fun FileIcon(icon: String) {
+    AsyncImage(
+        model = Util.iconModel(icon),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+    )
 }
 
 @Composable

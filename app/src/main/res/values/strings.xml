@@ -420,7 +420,6 @@
     <string name="files_reason_unreadable">Cannot read the source</string>
     <string name="files_reason_dest_readonly">Cannot write to the destination folder</string>
     <string name="files_reason_into_itself">Cannot copy or move a folder into itself</string>
-    <string name="files_link">Link</string>
     <string name="files_op_cancelled">Cancelled</string>
     <string name="files_copied">Copied</string>
     <string name="files_info_checksum">Checksum</string>
