@@ -47,7 +47,7 @@ enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
 
 /**
  * Thao tác tệp bằng `java.io.File` (không qua shell), dùng quyền "Truy cập tất cả tệp" đã xin lúc khởi động. Mọi hàm chạy trên luồng gọi,
- * nơi gọi đưa sang luồng nền. Chưa hỗ trợ thư mục cần root.
+ * nơi gọi đưa sang luồng nền. Mục cần root đi qua [FileShell] (lệnh hệ thống).
  */
 object FileOps {
     private const val BUFFER_BYTES = 64 * 1024
@@ -448,19 +448,50 @@ object FileOps {
             val st = try {
                 Os.lstat(f.absolutePath)
             } catch (_: Exception) {
-                bad++
+                null
+            }
+            val kids = if (st != null && OsConstants.S_ISDIR(st.st_mode)) f.listFiles() else null
+            // Không đọc được bằng java.io.File (mục cần root): đếm cả mục / cây thư mục bằng lệnh.
+            if (st == null || (OsConstants.S_ISDIR(st.st_mode) && kids == null)) {
+                val viaShell = scanViaShell(f)
+                if (viaShell == null) {
+                    bad++
+                } else {
+                    files += viaShell.files
+                    dirs += viaShell.dirs
+                    bytes += viaShell.bytes
+                    bad += viaShell.unreadable
+                }
                 continue
             }
             if (OsConstants.S_ISDIR(st.st_mode)) {
                 dirs++
-                val kids = f.listFiles()
-                if (kids == null) bad++ else stack.addAll(kids)
+                stack.addAll(kids!!)
             } else {
                 files++
                 bytes += st.st_size
             }
         }
         return FileStat(files, dirs, bytes, bad)
+    }
+
+    /** Đếm tệp, thư mục và cộng dung lượng cả cây [f] bằng `find` + `stat` (không theo liên kết mềm); null nếu không đọc được gì. */
+    private fun scanViaShell(f: File): FileStat? {
+        val r = FileShell.exec("find ${ShellText.quote(f.absolutePath)} -exec stat -c '%F|%s' {} + 2>/dev/null")
+        var files = 0
+        var dirs = 0
+        var bytes = 0L
+        var n = 0
+        r.output.lineSequence().forEach { line ->
+            val p = line.split('|')
+            if (p.size != 2) return@forEach
+            n++
+            if (p[0] == "directory") dirs++ else {
+                files++
+                bytes += p[1].toLongOrNull() ?: 0L
+            }
+        }
+        return if (n == 0) null else FileStat(files, dirs, bytes, if (r.ok) 0 else 1)
     }
 
     /** MD5, SHA-1 và SHA-256 của tệp [file], tính một lượt đọc; kiểm tra [cancelled] mỗi khối. Lỗi đọc hoặc bị hủy thì trả null. */
@@ -478,7 +509,16 @@ object FileOps {
         val hex = digests.map { d -> d.digest().joinToString("") { "%02x".format(it) } }
         FileChecksums(hex[0], hex[1], hex[2])
     } catch (_: Exception) {
-        null
+        checksumViaShell(file)
+    }
+
+    /** Băm tệp cần root bằng `md5sum`, `sha1sum`, `sha256sum`; null nếu thiếu lệnh hoặc không đọc được. */
+    private fun checksumViaShell(file: File): FileChecksums? {
+        val q = ShellText.quote(file.absolutePath)
+        val r = FileShell.exec("md5sum $q 2>/dev/null\nsha1sum $q 2>/dev/null\nsha256sum $q 2>/dev/null")
+        val hashes = r.output.lineSequence().mapNotNull { it.trim().substringBefore(' ').takeIf { h -> h.isNotEmpty() && h.all { c -> c in "0123456789abcdefABCDEF" } } }.toList()
+        if (hashes.size != 3 || hashes[0].length != 32 || hashes[1].length != 40 || hashes[2].length != 64) return null
+        return FileChecksums(hashes[0].lowercase(), hashes[1].lowercase(), hashes[2].lowercase())
     }
 
     /** Quyền, chủ sở hữu và đích liên kết của [file] (đọc bằng lstat, không theo liên kết). */
@@ -492,6 +532,17 @@ object FileOps {
         val target = if (isLink) try { Os.readlink(path) } catch (_: Exception) { null } else null
         FileDetail(perms, String.format("%04o", mode and 0xFFF), st.st_uid, st.st_gid, target, isLink)
     } catch (_: Exception) {
-        FileDetail(null, null, -1, -1, null, false)
+        detailViaShell(file) ?: FileDetail(null, null, -1, -1, null, false)
+    }
+
+    /** Quyền, chủ sở hữu và đích liên kết bằng `stat` + `readlink` cho mục `Os.lstat` không đọc được (cần root). */
+    private fun detailViaShell(file: File): FileDetail? {
+        val q = ShellText.quote(file.absolutePath)
+        val lines = FileShell.exec("stat -c '%A|%a|%u|%g|%F' $q 2>/dev/null\nreadlink $q 2>/dev/null\ntrue").output.lines()
+        val p = lines.firstOrNull()?.split('|') ?: return null
+        if (p.size != 5) return null
+        val isLink = p[4] == "symbolic link"
+        val target = if (isLink) lines.getOrNull(1)?.takeIf { it.isNotBlank() } else null
+        return FileDetail(p[0].takeLast(9), p[1].padStart(4, '0'), p[2].toIntOrNull() ?: -1, p[3].toIntOrNull() ?: -1, target, isLink)
     }
 }
