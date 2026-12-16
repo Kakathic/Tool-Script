@@ -285,7 +285,11 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     // Mở thư mục / đổi cách sắp xếp / sau mỗi thao tác ([tick]) thì đọc lại danh sách ở luồng nền.
     LaunchedEffect(dir, sort, ascending, showHidden, tick) {
         loading = true
-        val result = withContext(Dispatchers.IO) { FileOps.list(dir, sort, ascending, showHidden) }
+        var result = withContext(Dispatchers.IO) { FileOps.list(dir, sort, ascending, showHidden) }
+        // java.io.File không đọc được (thư mục cần root): liệt kê bằng lệnh qua trình thực thi của app.
+        if (result == null || (result.isEmpty() && !dir.canRead())) {
+            result = FileOps.listViaShell(dir, sort, ascending, showHidden) ?: result
+        }
         failed = result == null
         entries = result.orEmpty()
         // Bỏ chọn các mục đã không còn trong danh sách (xóa, đổi tên, đổi thư mục).

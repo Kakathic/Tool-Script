@@ -3,6 +3,11 @@ package com.tool.script.ui.files
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.util.Locale
+import java.text.SimpleDateFormat
+import kotlinx.coroutines.CancellationException
+import com.tool.script.util.ShellText
+import com.tool.script.executor.ExecutorManager
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -44,14 +49,47 @@ enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
  */
 object FileOps {
     private const val BUFFER_BYTES = 64 * 1024
+    private const val SHELL_LIST_TIMEOUT_SEC = 30
+
+    // Dòng `ls -l`: kiểu + quyền, số liên kết, chủ, nhóm, dung lượng (hoặc "major, minor"), ngày, giờ, tên.
+    private val LS_LINE = Regex("""^([-dlbcps])\S*\s+\d+\s+\S+\s+\S+\s+(\d+(?:,\s*\d+)?)\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?\s+(.+)$""")
 
     /** Liệt kê [dir]; null nếu không đọc được (không có quyền, không phải thư mục). */
     fun list(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
         val children = dir.listFiles() ?: return null
-        val items = children.asSequence()
-            .filter { showHidden || !it.name.startsWith(".") }
-            .map { FileItem(it, it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified()) }
-            .toList()
+        val items = children.map { FileItem(it, it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified()) }
+        return arrange(items, sort, ascending, showHidden)
+    }
+
+    /**
+     * Liệt kê [dir] bằng `ls -lAL` qua trình thực thi của app (su, ROM, adb...) cho thư mục `java.io.File` không đọc được.
+     * `-L` đi theo liên kết mềm nên liên kết tới thư mục hiện là thư mục. Null nếu lệnh lỗi hoặc không đọc được dòng nào.
+     */
+    suspend fun listViaShell(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
+        val result = try {
+            ExecutorManager.current.exec(ShellText.silenceStderr("ls -lAL ${ShellText.quote(dir.absolutePath)}"), SHELL_LIST_TIMEOUT_SEC)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        val format = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
+        val items = result.output.lineSequence().mapNotNull { line ->
+            val m = LS_LINE.matchEntire(line.trimEnd()) ?: return@mapNotNull null
+            val name = m.groupValues[5]
+            val isDir = m.groupValues[1] == "d"
+            // Tệp thiết bị hiển thị "major, minor" thay cho dung lượng.
+            val size = if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L
+            val modified = runCatching { format.parse(m.groupValues[3] + " " + m.groupValues[4])?.time }.getOrNull() ?: 0L
+            FileItem(File(dir, name), name, isDir, size, modified)
+        }.toList()
+        // Thư mục rỗng thật cũng ra danh sách rỗng; chỉ coi là lỗi khi lệnh thất bại và không có dòng nào.
+        if (items.isEmpty() && !result.ok) return null
+        return arrange(items, sort, ascending, showHidden)
+    }
+
+    private fun arrange(all: List<FileItem>, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem> {
+        val items = all.filter { showHidden || !it.name.startsWith(".") }
         val byName = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         val key: Comparator<FileItem> = when (sort) {
             FileSort.Name -> byName
