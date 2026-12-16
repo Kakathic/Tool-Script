@@ -232,10 +232,10 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
 }
 
 /** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
-private val IconMenuDividerGap = 0.dp
+private val IconMenuDividerGap = 4.dp
 
 /** Đệm của dòng phía sát vạch ngăn nhóm (dòng ngay trên: đệm dưới; dòng ngay dưới: đệm trên); các phía khác giữ đệm mặc định của Miuix. */
-private val IconMenuDividerSideGap = 7.dp
+private val IconMenuDividerSideGap = 10.dp
 
 /** Menu kính (icon bên trái nhãn nếu có, dấu tick bên phải cho mục đang chọn): cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
 @Composable
