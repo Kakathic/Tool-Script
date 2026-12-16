@@ -268,6 +268,9 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
     )
 }
 
+/** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
+private val IconMenuDividerGap = 0.dp
+
 /** Menu kính có icon bên trái nhãn: cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
 @Composable
 private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, backdrop: Backdrop?, anchorContent: @Composable () -> Unit) {
@@ -288,7 +291,7 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
                 HorizontalDivider(
                     modifier = Modifier.padding(
                         horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
-                        vertical = GlassPopupDefaults.DividerPaddingVertical,
+                        vertical = IconMenuDividerGap,
                     ),
                     thickness = GlassPopupDefaults.DividerThickness,
                 )
