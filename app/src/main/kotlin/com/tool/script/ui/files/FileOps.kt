@@ -3,11 +3,7 @@ package com.tool.script.ui.files
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
-import java.util.Locale
-import java.text.SimpleDateFormat
-import kotlinx.coroutines.CancellationException
 import com.tool.script.util.ShellText
-import com.tool.script.executor.ExecutorManager
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -55,10 +51,9 @@ enum class Conflict { Overwrite, OverwriteBackup, Rename, Skip }
  */
 object FileOps {
     private const val BUFFER_BYTES = 64 * 1024
-    private const val SHELL_LIST_TIMEOUT_SEC = 30
 
-    // Dòng `ls -l`: kiểu + quyền, số liên kết, chủ, nhóm, dung lượng (hoặc "major, minor"), ngày, giờ, tên.
-    private val LS_LINE = Regex("""^([-dlbcps])\S*\s+\d+\s+\S+\s+\S+\s+(\d+(?:,\s*\d+)?)\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?\s+(.+)$""")
+    // Dòng `stat -c '%F|%s|%Y|%n'`: loại, dung lượng, ngày sửa (giây), tên.
+    private val STAT_LINE = Regex("""^([^|]+)\|(\d+)\|(\d+)\|(.*)$""")
 
     /** Liệt kê [dir]; null nếu không đọc được (không có quyền, không phải thư mục). */
     fun list(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
@@ -67,31 +62,30 @@ object FileOps {
         return arrange(items, sort, ascending, showHidden)
     }
 
+    /** Kết quả liệt kê bằng lệnh: [items] null khi lỗi, kèm [error] là nội dung lỗi của lệnh. */
+    class ShellListing(val items: List<FileItem>?, val error: String?)
+
     /**
-     * Liệt kê [dir] bằng `ls -lAL` qua trình thực thi của app (su, ROM, adb...) cho thư mục `java.io.File` không đọc được.
-     * `-L` đi theo liên kết mềm nên liên kết tới thư mục hiện là thư mục. Null nếu lệnh lỗi hoặc không đọc được dòng nào.
+     * Liệt kê [dir] bằng lệnh `find` + `stat` qua trình thực thi của app (su, ROM, adb...) cho thư mục `java.io.File` không đọc được.
+     * `stat -L -c '%F|%s|%Y|%n'` cho loại, dung lượng, ngày (giây) dạng số nên không phụ thuộc định dạng của `ls`; `-L` đi theo liên kết mềm
+     * nên liên kết tới thư mục hiện là thư mục (liên kết hỏng không hiện).
      */
-    suspend fun listViaShell(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
-        val result = try {
-            ExecutorManager.current.exec(ShellText.silenceStderr("ls -lAL ${ShellText.quote(dir.absolutePath)}"), SHELL_LIST_TIMEOUT_SEC)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return null
+    fun listViaShell(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): ShellListing {
+        val command = "if cd ${ShellText.quote(dir.absolutePath)}; then\n" +
+            "find . -maxdepth 1 -mindepth 1 -exec stat -L -c '%F|%s|%Y|%n' {} + 2>/dev/null\n" +
+            "true\nelse\nfalse\nfi"
+        val result = FileShell.exec(command)
+        if (!result.ok) {
+            val text = result.output.trim().lines().take(4).joinToString("\n").take(400)
+            return ShellListing(null, if (result.timedOut) "timeout" else text.ifEmpty { "exit ${result.code}" })
         }
-        val format = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
         val items = result.output.lineSequence().mapNotNull { line ->
-            val m = LS_LINE.matchEntire(line.trimEnd()) ?: return@mapNotNull null
-            val name = m.groupValues[5]
-            val isDir = m.groupValues[1] == "d"
-            // Tệp thiết bị hiển thị "major, minor" thay cho dung lượng.
-            val size = if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L
-            val modified = runCatching { format.parse(m.groupValues[3] + " " + m.groupValues[4])?.time }.getOrNull() ?: 0L
-            FileItem(File(dir, name), name, isDir, size, modified)
+            val m = STAT_LINE.matchEntire(line) ?: return@mapNotNull null
+            val name = m.groupValues[4].removePrefix("./")
+            val isDir = m.groupValues[1] == "directory"
+            FileItem(File(dir, name), name, isDir, if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L, (m.groupValues[3].toLongOrNull() ?: 0L) * 1000L)
         }.toList()
-        // Thư mục rỗng thật cũng ra danh sách rỗng; chỉ coi là lỗi khi lệnh thất bại và không có dòng nào.
-        if (items.isEmpty() && !result.ok) return null
-        return arrange(items, sort, ascending, showHidden)
+        return ShellListing(arrange(items, sort, ascending, showHidden), null)
     }
 
     private fun arrange(all: List<FileItem>, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem> {

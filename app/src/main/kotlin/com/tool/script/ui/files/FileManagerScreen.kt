@@ -87,6 +87,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import coil3.compose.AsyncImage
 import com.tool.script.R
+import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurDialog
 import com.tool.script.ui.main.BlurRequests
@@ -250,6 +251,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     var entries by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var shellError by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var clip by remember { mutableStateOf<FileClip?>(null) }
@@ -291,8 +293,10 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
         loading = true
         var result = withContext(Dispatchers.IO) { FileOps.list(dir, sort, ascending, showHidden) }
         // java.io.File không đọc được (thư mục cần root): liệt kê bằng lệnh qua trình thực thi của app.
+        shellError = null
         if (result == null || (result.isEmpty() && !dir.canRead())) {
-            result = FileOps.listViaShell(dir, sort, ascending, showHidden) ?: result
+            val listing = FileOps.listViaShell(dir, sort, ascending, showHidden)
+            if (listing.items != null) result = listing.items else shellError = listing.error
         }
         failed = result == null
         entries = result.orEmpty()
@@ -503,7 +507,9 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                 }
                                 when {
                                     loading -> item(key = "note") { Note(stringResource(R.string.path_loading)) }
-                                    failed -> item(key = "note") { Note(stringResource(R.string.path_read_failed)) }
+                                    failed -> item(key = "note") {
+                                        Note(stringResource(R.string.path_read_failed) + (shellError?.let { "\n[" + ExecutorManager.current.rootMode + "] " + it } ?: ""))
+                                    }
                                     entries.isEmpty() -> item(key = "note") { Note(stringResource(R.string.path_empty)) }
                                     else -> items(entries, key = { it.path }) { entry ->
                                         val checked = entry.path in selected
