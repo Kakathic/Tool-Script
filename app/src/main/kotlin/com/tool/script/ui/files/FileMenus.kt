@@ -47,9 +47,6 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import androidx.compose.ui.graphics.Color
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
@@ -325,11 +322,11 @@ private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Icon(
-            imageVector = MiuixIcons.Basic.Check,
+        AsyncImage(
+            model = Util.iconModel(AppIcons.BarCheck),
             contentDescription = null,
             modifier = Modifier.padding(start = GlassPopupDefaults.ItemIconGap).size(GlassPopupDefaults.ItemTickSize),
-            tint = if (row.selected) MiuixTheme.colorScheme.primary else Color.Transparent,
+            colorFilter = ColorFilter.tint(if (row.selected) MiuixTheme.colorScheme.primary else Color.Transparent),
         )
     }
 }
