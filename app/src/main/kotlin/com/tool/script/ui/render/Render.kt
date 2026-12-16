@@ -149,9 +149,7 @@ import kotlin.math.roundToInt
 // Renderer: ánh xạ type trong TOML sang composable Miuix.
 // Lề 2 bên 16dp, khoảng cách giữa các thẻ 16dp (do trang đặt). Áp dụng visible (ẩn / hiện), readonly (mờ, không bấm được) và lock (bấm thì hiện snackbar lý do).
 
-private const val SELECTED_ALPHA = 0.16f
-
-// Nền nhạt của thẻ chưa chọn trong hộp thoại chọn (thẻ không viền).
+// Nền nhạt của thẻ trong hộp thoại chọn (thẻ không viền), giữ nguyên cả khi đã chọn.
 private const val UNSELECTED_ALPHA = 0.06f
 
 // Độ đậm nền nút Chạy (0 = trong suốt, 1 = đặc). Muốn nhạt hơn nữa thì giảm số này.
@@ -801,7 +799,7 @@ private fun MultiSelectItem(item: Item, env: RenderEnv, modifier: Modifier, enab
 
 /**
  * Một lựa chọn dạng thẻ trong hộp thoại `select`: thẻ bo góc không viền, chữ bên trái,
- * ô tích bên phải. Mục chưa chọn có nền xám nhạt; mục đã chọn có nền màu chủ đạo nhạt và chữ màu chủ đạo.
+ * ô tích bên phải. Khung luôn là nền xám nhạt (kể cả khi đã chọn); mục đã chọn chỉ đổi chữ sang màu chủ đạo.
  * [framed] = false: bỏ nền, chỉ còn chữ và ô tích / nút tròn; dùng khi 1 cột. [radio] = true (chọn một): nút tròn thay ô tích, dòng đã chọn đổi chữ sang màu chủ đạo.
  */
 @Composable
@@ -815,17 +813,14 @@ private fun ChoiceCard(
 ) {
     val shape = RoundedCornerShape(12.dp)
     val primary = MiuixTheme.colorScheme.primary
-    // Giao diện kính: mục chưa chọn dùng nền thẻ kính của Miuix (GlassCardDefaults), mục đã chọn vẫn pha màu chủ đạo.
+    // Giao diện kính: khung dùng nền thẻ kính của Miuix (GlassCardDefaults).
     val unselected = if (LocalGlassEnabled.current) GlassCardDefaults.color() else MiuixTheme.colorScheme.onSurface.copy(alpha = UNSELECTED_ALPHA)
     Row(
         modifier = modifier
             .clip(shape)
             .background(
-                when {
-                    !framed -> Color.Transparent
-                    checked -> primary.copy(alpha = SELECTED_ALPHA)
-                    else -> unselected
-                },
+                // Khung luôn giữ màu lúc chưa chọn; mục đã chọn chỉ đổi màu chữ.
+                if (framed) unselected else Color.Transparent,
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -834,8 +829,8 @@ private fun ChoiceCard(
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            // Mục đã chọn đổi chữ sang màu chủ đạo (thẻ có nền, hoặc chọn một dùng nút tròn). Chỉ select chọn nhiều 1 cột không nền giữ nguyên màu chữ.
-            color = if (checked && (framed || radio)) primary else MiuixTheme.colorScheme.onSurface,
+            // Mục đã chọn (chọn nhiều hoặc chọn một, 1 hoặc 2 cột) đổi chữ sang màu chủ đạo.
+            color = if (checked) primary else MiuixTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.width(8.dp))
         if (radio) {
