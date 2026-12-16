@@ -15,6 +15,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +64,7 @@ import com.tool.script.ui.theme.ToolScriptTheme
 import com.tool.script.ui.theme.isDarkTheme
 import com.tool.script.util.LanguagePrefs
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Màu giao diện hiện tại của Miuix, đổi thành biến CSS cho trang HTML. */
@@ -194,7 +197,7 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    if (!loaded) HtmlLoadingSpinner(Modifier.align(Alignment.Center))
+                    if (!loaded) HtmlLoadingSpinner(Modifier.align(Alignment.Center), stringResource(R.string.html_loading))
                 }
             }
         }
@@ -203,7 +206,7 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
 
 /** Vòng quay loading ở giữa trang trong lúc WebView còn trống. Vẽ bằng Canvas để không phụ thuộc thành phần của thư viện giao diện. */
 @Composable
-private fun HtmlLoadingSpinner(modifier: Modifier = Modifier) {
+private fun HtmlLoadingSpinner(modifier: Modifier = Modifier, label: String) {
     val color = MiuixTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "htmlLoading")
     val rotation by transition.animateFloat(
@@ -212,16 +215,20 @@ private fun HtmlLoadingSpinner(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
         label = "rotation",
     )
-    Canvas(modifier.size(36.dp)) {
-        val stroke = 3.dp.toPx()
-        drawArc(
-            color = color,
-            startAngle = rotation,
-            sweepAngle = 270f,
-            useCenter = false,
-            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-            size = Size(size.width - stroke, size.height - stroke),
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(36.dp)) {
+            val stroke = 3.dp.toPx()
+            drawArc(
+                color = color,
+                startAngle = rotation,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(label, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }

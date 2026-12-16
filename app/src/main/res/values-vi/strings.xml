@@ -329,6 +329,7 @@
     <string name="html_fullscreen">Toàn màn hình</string>
     <string name="html_back_again">Nhấn Back lần nữa để thoát toàn màn hình</string>
     <string name="html_back_again_close">Nhấn Back lần nữa để đóng trang</string>
+    <string name="html_loading">Vui lòng chờ…</string>
     <string name="terminal_copy">Sao chép tất cả</string>
     <string name="terminal_paste">Dán</string>
     <string name="terminal_new_tab">Phiên mới</string>
