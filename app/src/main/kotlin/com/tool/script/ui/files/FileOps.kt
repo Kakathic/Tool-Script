@@ -7,8 +7,8 @@ import com.tool.script.util.ShellText
 import java.io.IOException
 import java.security.MessageDigest
 
-/** Một dòng trong danh sách của trình Quản lý file. [size] chỉ có nghĩa với tệp (thư mục để 0). */
-data class FileItem(val file: File, val name: String, val isDir: Boolean, val size: Long, val modified: Long) {
+/** Một dòng trong danh sách của trình Quản lý file. [size] chỉ có nghĩa với tệp (thư mục để 0). [isLink]: mục là liên kết mềm ([isDir] đã đi theo liên kết). */
+data class FileItem(val file: File, val name: String, val isDir: Boolean, val size: Long, val modified: Long, val isLink: Boolean = false) {
     val path: String get() = file.absolutePath
 }
 
@@ -53,13 +53,21 @@ object FileOps {
     private const val BUFFER_BYTES = 64 * 1024
 
     // Dòng `stat -c '%F|%s|%Y|%n'`: loại, dung lượng, ngày sửa (giây), tên.
+    private val LINK_LINE = Regex("""^@l\|(\d+)\|(.*)$""")
     private val STAT_LINE = Regex("""^([^|]+)\|(\d+)\|(\d+)\|(.*)$""")
 
     /** Liệt kê [dir]; null nếu không đọc được (không có quyền, không phải thư mục). */
     fun list(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): List<FileItem>? {
         val children = dir.listFiles() ?: return null
-        val items = children.map { FileItem(it, it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified()) }
+        val items = children.map { FileItem(it, it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified(), isLinkFile(it)) }
         return arrange(items, sort, ascending, showHidden)
+    }
+
+    /** Liên kết mềm: kiểu tệp của chính mục (lstat, không đi theo liên kết) là S_IFLNK. */
+    private fun isLinkFile(file: File): Boolean = try {
+        OsConstants.S_ISLNK(Os.lstat(file.absolutePath).st_mode)
+    } catch (_: Exception) {
+        false
     }
 
     /** Kết quả liệt kê bằng lệnh: [items] null khi lỗi, kèm [error] là nội dung lỗi của lệnh. */
@@ -73,18 +81,31 @@ object FileOps {
     fun listViaShell(dir: File, sort: FileSort, ascending: Boolean, showHidden: Boolean): ShellListing {
         val command = "if cd ${ShellText.quote(dir.absolutePath)}; then\n" +
             "find . -maxdepth 1 -mindepth 1 -exec stat -L -c '%F|%s|%Y|%n' {} + 2>/dev/null\n" +
+            "find . -maxdepth 1 -mindepth 1 -type l -exec stat -c '@l|%Y|%n' {} + 2>/dev/null\n" +
             "true\nelse\nfalse\nfi"
         val result = FileShell.exec(command)
         if (!result.ok) {
             val text = result.output.trim().lines().take(4).joinToString("\n").take(400)
             return ShellListing(null, if (result.timedOut) "timeout" else text.ifEmpty { "exit ${result.code}" })
         }
-        val items = result.output.lineSequence().mapNotNull { line ->
-            val m = STAT_LINE.matchEntire(line) ?: return@mapNotNull null
+        // Dòng `@l|ngày|tên` là liên kết mềm (đo bằng stat không có -L); các dòng còn lại đã đi theo liên kết.
+        val links = HashMap<String, Long>()
+        val resolved = ArrayList<FileItem>()
+        result.output.lineSequence().forEach { line ->
+            val l = LINK_LINE.matchEntire(line)
+            if (l != null) {
+                links[l.groupValues[2].removePrefix("./")] = (l.groupValues[1].toLongOrNull() ?: 0L) * 1000L
+                return@forEach
+            }
+            val m = STAT_LINE.matchEntire(line) ?: return@forEach
             val name = m.groupValues[4].removePrefix("./")
             val isDir = m.groupValues[1] == "directory"
-            FileItem(File(dir, name), name, isDir, if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L, (m.groupValues[3].toLongOrNull() ?: 0L) * 1000L)
-        }.toList()
+            resolved += FileItem(File(dir, name), name, isDir, if (isDir) 0L else m.groupValues[2].toLongOrNull() ?: 0L, (m.groupValues[3].toLongOrNull() ?: 0L) * 1000L)
+        }
+        // Đánh dấu liên kết; liên kết hỏng (stat -L không đọc được) vẫn hiện như tệp.
+        val names = resolved.mapTo(HashSet()) { it.name }
+        val items = resolved.map { if (it.name in links) it.copy(isLink = true) else it } +
+            links.filterKeys { it !in names }.map { (name, modified) -> FileItem(File(dir, name), name, false, 0L, modified, isLink = true) }
         return ShellListing(arrange(items, sort, ascending, showHidden), null)
     }
 

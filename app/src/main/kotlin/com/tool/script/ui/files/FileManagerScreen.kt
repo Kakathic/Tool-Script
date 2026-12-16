@@ -242,6 +242,7 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
     val haptic = LocalHapticFeedback.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val startDir = remember { defaultStartDir() }
+    val linkLabel = stringResource(R.string.files_link)
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
 
     var dir by remember { mutableStateOf(startDir) }
@@ -555,12 +556,12 @@ private fun FileManagerScreen(blurEnabled: Boolean, glassEnabled: Boolean, onClo
                                             } else {
                                                 BasicComponentDefaults.titleColor()
                                             },
-                                            summary = if (entry.isDir) {
+                                            summary = (if (entry.isLink) linkLabel + " • " else "") + if (entry.isDir) {
                                                 dateFormat.format(Date(entry.modified))
                                             } else {
                                                 "${Formatter.formatShortFileSize(context, entry.size)} • ${dateFormat.format(Date(entry.modified))}"
                                             },
-                                            startAction = { FileIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile) },
+                                            startAction = { FileIcon(if (entry.isDir) AppIcons.BarFolder else AppIcons.BarFile, entry.isLink) },
                                             endActions = {
                                                 if (selecting) {
                                                     Checkbox(
@@ -1014,13 +1015,24 @@ private fun Breadcrumbs(dir: File, haptic: () -> Unit, onGo: (File) -> Unit) {
 }
 
 @Composable
-private fun FileIcon(icon: String) {
-    AsyncImage(
-        model = Util.iconModel(icon),
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
-        colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
-    )
+private fun FileIcon(icon: String, link: Boolean = false) {
+    Box(Modifier.size(24.dp)) {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+        )
+        // Liên kết mềm: dấu mắt xích nhỏ ở góc dưới phải biểu tượng.
+        if (link) {
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarLink),
+                contentDescription = null,
+                modifier = Modifier.size(12.dp).align(Alignment.BottomEnd),
+                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
+            )
+        }
+    }
 }
 
 @Composable
