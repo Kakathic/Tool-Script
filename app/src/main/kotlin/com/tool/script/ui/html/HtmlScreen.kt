@@ -6,12 +6,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -24,7 +32,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -106,7 +119,7 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
     val theme = rememberHtmlTheme()
     val context = LocalContext.current
     val view = LocalView.current
-    // Toàn màn hình (menu ba chấm hoặc `fullscreen = true`): ẩn thanh trên và thanh điều hướng (giữ thanh trạng thái); thoát bằng bấm Back hai lần liên tiếp.
+    // Toàn màn hình (menu ba chấm hoặc `fullscreen = true`): ẩn thanh trên, thanh trạng thái và thanh điều hướng (vuốt từ mép để hiện tạm); thoát bằng bấm Back hai lần liên tiếp.
     var fullscreen by remember { mutableStateOf(ctx.fullscreen) }
     var lastBack by remember { mutableLongStateOf(0L) }
     val activity = remember(context) { context.findActivity() }
@@ -114,9 +127,9 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
         if (fullscreen && controller != null) {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
     // Vào toàn màn hình (kể cả mở sẵn bằng TOML, lúc đó không có thanh trên để tìm menu) thì nhắc cách thoát.
     val backAgainText = if (ctx.fullscreen) R.string.html_back_again_close else R.string.html_back_again
@@ -150,8 +163,10 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                 }
                 val scope = rememberCoroutineScope()
                 val runner = remember(ctx) { HtmlRunner(ctx, scope, context) }
+                // Trang chưa tải xong thì WebView còn trống: hiện vòng loading ở giữa màn hình.
+                var loaded by remember(ctx) { mutableStateOf(false) }
                 val holder = remember(ctx) {
-                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}, onRun = runner::start).also { it.load() }
+                    createHtmlWebView(context, ctx, theme, card = false, auto = false, onClose = onClose, onHeight = {}, onRun = runner::start, onLoaded = { loaded = true }).also { it.load() }
                 }
                 DisposableEffect(holder) {
                     onHolder(holder)
@@ -162,15 +177,39 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                 }
                 SideEffect { holder.setTheme(theme) }
                 runner.log?.let { entry -> HtmlLogDialog(entry) { runner.log = null } }
-                AndroidView(
-                    factory = { holder.webView },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (fullscreen) Modifier.statusBarsPadding() else Modifier)
-                        .navigationBarsPadding()
-                        .imePadding(),
-                )
+                Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                    AndroidView(
+                        factory = { holder.webView },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (!loaded) HtmlLoadingSpinner(Modifier.align(Alignment.Center))
+                }
             }
         }
+    }
+}
+
+/** Vòng quay loading ở giữa trang trong lúc WebView còn trống. Vẽ bằng Canvas để không phụ thuộc thành phần của thư viện giao diện. */
+@Composable
+private fun HtmlLoadingSpinner(modifier: Modifier = Modifier) {
+    val color = MiuixTheme.colorScheme.primary
+    val transition = rememberInfiniteTransition(label = "htmlLoading")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
+        label = "rotation",
+    )
+    Canvas(modifier.size(36.dp)) {
+        val stroke = 3.dp.toPx()
+        drawArc(
+            color = color,
+            startAngle = rotation,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+            size = Size(size.width - stroke, size.height - stroke),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
     }
 }
