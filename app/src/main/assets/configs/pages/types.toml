@@ -137,6 +137,12 @@ page  = "pages/types/terminal.toml"
 
 [[group.item]]
 type  = "link"
+title = "chat"
+desc  = "Thẻ mở trang chat nhiều phiên, mỗi lượt chạy một script"
+page  = "pages/types/chat.toml"
+
+[[group.item]]
+type  = "link"
 title = "subapp"
 desc  = "Thẻ mở app phụ có cấu hình TOML riêng, tạo lối tắt"
 page  = "pages/types/subapp.toml"

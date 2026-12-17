@@ -1,0 +1,31 @@
+# type = "chat": bấm thẻ mở trang chat; mỗi phiên chạy `script` một lần cho mỗi câu hỏi, với CHAT_ID riêng.
+# Trường riêng: script (bắt buộc), greeting (lời chào đầu phiên), fold-stderr (true = thu gọn khối tiến trình).
+# Mục con switch / checkbox là công tắc trong dialog của nút Menu; giá trị truyền cho script qua biến môi trường `id` (1 hoặc 0).
+# Script nhận: TASK (câu hỏi), CHAT_ID, CACHE_DIR, CHAT_DIR, CHAT_INBOX (thư mục nhận tin gửi thêm khi đang chạy).
+# stdout = câu trả lời, stderr = tiến trình.
+
+[[item]]
+type  = "text"
+title = "chat"
+desc  = "Không lưu giá trị. Bấm thẻ mở trang chat nhiều phiên; menu ba chấm: Tạo phiên, Đổi tên, Đóng phiên. Script mẫu chỉ lặp lại câu hỏi."
+
+[[item]]
+type     = "chat"
+id       = "demo_chat"
+title    = "Chat mẫu"
+desc     = "Script mẫu in lại câu hỏi, có tiến trình ở stderr"
+greeting = "Xin chào! Gõ câu hỏi bên dưới."
+script   = '''
+echo "Đang nghĩ…" >&2
+sleep 1
+echo "Bạn hỏi: $TASK"
+[ "$demo_upper" = 1 ] && echo "(chế độ in hoa: $(echo "$TASK" | tr a-z A-Z))"
+echo "Phiên $CHAT_ID" >&2
+'''
+
+[[item.item]]
+type    = "switch"
+id      = "demo_upper"
+title   = "In hoa thêm"
+desc    = "Biến demo_upper = 1 khi bật"
+default = "0"

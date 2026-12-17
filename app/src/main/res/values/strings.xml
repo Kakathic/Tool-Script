@@ -211,6 +211,34 @@
     <string name="cfg_html_fullscreen_invalid">%1$s \"%2$s\": fullscreen = \"%3$s\" is invalid (true or false), using false</string>
     <string name="cfg_html_height_invalid">%1$s \"%2$s\": height = \"%3$s\" is invalid (a number greater than 0), sizing to content</string>
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" has cwd \"%3$s\" that is not an absolute path (must start with /), using the default folder</string>
+    <string name="cfg_chat_missing_script">%1$s: chat \"%2$s\" has no script, skipped</string>
+    <string name="cfg_chat_fold_invalid">%1$s: chat \"%2$s\" has fold-stderr \"%3$s\" that is not true/false, using true</string>
+    <string name="cfg_chat_item_unsupported">%1$s: chat only supports switch and checkbox items, ignoring %2$s \"%3$s\"</string>
+    <string name="notice_channel_chat">Chat running in background</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_new">New session</string>
+    <string name="chat_rename">Rename session</string>
+    <string name="chat_close">Close current session</string>
+    <string name="chat_sessions">Sessions</string>
+    <string name="chat_session_default">New session</string>
+    <string name="chat_hint">Type a message</string>
+    <string name="chat_menu">Menu</string>
+    <string name="chat_cancel">Cancel</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_progress">Progress</string>
+    <string name="chat_progress_running">Working…</string>
+    <string name="chat_close_confirm">Close this session? Its history and data will be deleted.</string>
+    <string name="chat_close_running_confirm">This session is still running. Stop it and delete its history and data?</string>
+    <string name="chat_rename_hint">Session name</string>
+    <string name="chat_stopped">Stopped</string>
+    <string name="chat_no_answer">No answer</string>
+    <string name="chat_exit_code">Script exited with code %1$d</string>
+    <string name="chat_notice_stop_all">Stop all</string>
+    <string name="chat_done_title">%1$s finished</string>
+    <plurals name="chat_notice_running">
+        <item quantity="one">%1$d chat running</item>
+        <item quantity="other">%1$d chats running</item>
+    </plurals>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" is invalid, using page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" was removed, using live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" is invalid, using live</string>

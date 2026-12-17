@@ -2,6 +2,7 @@ package com.tool.script.ui.render
 
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
+import com.tool.script.ChatActivity
 import com.tool.script.TerminalActivity
 import com.tool.script.HtmlActivity
 import com.tool.script.ui.html.HtmlContext
@@ -361,6 +362,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
             ItemType.Url -> UrlItem(item, env, modifier, enabled, inGroup)
             ItemType.Terminal -> TerminalItem(item, modifier, enabled, inGroup)
+            ItemType.Chat -> ChatItem(item, modifier, enabled, inGroup)
             ItemType.WebPage -> WebPageItem(item, env, modifier, enabled, inGroup)
             ItemType.Html -> HtmlCardItem(item, env, modifier, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
@@ -1492,6 +1494,32 @@ private fun TerminalItem(item: Item, modifier: Modifier, enabled: Boolean, inGro
             onClick = withTapHaptic {
                 TerminalActivity.open(context, key = "type:" + (item.id ?: item.title), title = item.title, cwd = item.cwd, init = item.initCmd)
             },
+        )
+    }
+}
+
+/**
+ * Thẻ `type = "chat"`: bấm thì mở trang Chat (Activity riêng). Mỗi thẻ một nhóm phiên theo `id` (không có id thì theo tiêu đề), giữ lại khi đóng trang;
+ * các phiên đang chạy script vẫn chạy nền. Xem [ChatActivity].
+ */
+@Composable
+private fun ChatItem(item: Item, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val context = LocalContext.current
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            onClick = withTapHaptic { ChatActivity.open(context, item) },
         )
     }
 }

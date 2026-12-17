@@ -294,6 +294,32 @@ cwd   = "/storage/emulated/0/ToolScript"
 init  = "echo Xin chào"
 ```
 
+### 5.5 Chat (`type = "chat"`)
+
+Thẻ mở trang chat (Activity riêng `ChatActivity`, cùng chủ đề / ngôn ngữ / giao diện kính). Mỗi lượt hỏi chạy `script` một lần; stdout là câu trả lời, stderr là tiến trình.
+
+- Khóa của thẻ: `id`, `title`, `desc`, `script` (bắt buộc, thiếu thì bỏ thẻ và báo cảnh báo), `greeting` (lời chào hiện đầu phiên), `fold-stderr` (mặc định `true`: khối tiến trình thu gọn; `false` mở sẵn). Không có `cmd` / `cwd`. Không dùng được trong dialog.
+- Mục con: chỉ `switch` và `checkbox` (mục khác bị bỏ và báo cảnh báo). Chúng là các công tắc trong dialog của nút Menu (nút trái thanh nhập); giá trị lưu riêng cho thẻ và truyền cho script qua biến môi trường `id` (`1` / `0`).
+- Biến môi trường của script: `TASK` (câu hỏi), `CHAT_ID` (10 chữ số ngẫu nhiên, mỗi phiên một số), `CACHE_DIR` (thư mục dữ liệu của cả thẻ, nằm trong bộ nhớ ngoài riêng của app), `CHAT_DIR` (`CACHE_DIR/CHAT_ID`, xóa khi đóng phiên), `CHAT_INBOX` (`CHAT_DIR/inbox`).
+- Thanh nhập `[menu | ô nhập | gửi]`: rảnh thì nút trái là Menu và nút phải chạy script; đang chạy thì nút trái thành Hủy (giết cả cây tiến trình) và nút phải ghi tin vào `CHAT_INBOX` (tệp `msg_*.txt`, ghi `.tmp` rồi đổi tên) để script tự đọc. Khi stdout bắt đầu có chữ mà script chưa thoát, cả hai nút bị khóa tới khi script thoát (Hủy bật lại nếu script kẹt quá 60 giây). Tệp trong hộp thư còn sót khi script thoát được gửi lại thành lượt hỏi mới.
+- Phiên: menu ba chấm gồm Tạo phiên, Đổi tên phiên, Đóng phiên hiện tại (xóa lịch sử và `CHAT_DIR`; đang chạy thì hỏi xác nhận), rồi danh sách phiên (tick phiên đang mở, icon chạy). Tên tự đặt từ câu hỏi đầu (khoảng 24 ký tự), trùng thì thêm `(2)`. Các phiên chạy song song; rời trang script vẫn chạy nền (thông báo giữ nền) và có thông báo khi xong nếu người dùng cho phép.
+- Lịch sử lưu ra tệp nên còn sau khi khởi động lại app (khối tiến trình lưu tối đa ~20000 ký tự, mất màu ANSI).
+
+```toml
+[[item]]
+type     = "chat"
+id       = "ai_chat"
+title    = "Trợ lý"
+greeting = "Xin chào, bạn cần gì?"
+script   = "python3 $HOME/agent/Ai.py"
+
+[[item.item]]
+type    = "switch"
+id      = "AI_THINK"
+title   = "Suy nghĩ sâu"
+default = "0"
+```
+
 ## 6. Các trường chung của item
 
 | Trường | Bắt buộc | Mô tả |
@@ -329,6 +355,7 @@ init  = "echo Xin chào"
 | `webpage` | `file` hoặc `html` (nội dung HTML), `fullscreen`, `shell`, `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
 | `html` | `file` hoặc `html`, `height` (dp), `shell`, `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
 | `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
+| `chat` | `script` (bắt buộc), `greeting`, `fold-stderr`; mục con `switch` / `checkbox` là công tắc của nút Menu; bấm thẻ mở trang chat, xem mục 5.5 |
 | `subapp` | `id` (mã app phụ), `config` (đường dẫn `main.toml` của app phụ); mở app phụ có cấu hình riêng, xem mục 7.1 |
 | `checkbox` | `script`, `get` (giống `switch`, hiện ô tick) |
 | `radio` | `options`, `default`, `script` (hiện sẵn mọi lựa chọn, mỗi dòng một nút tròn) |

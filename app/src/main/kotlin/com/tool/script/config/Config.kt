@@ -32,6 +32,8 @@ enum class ItemType(val key: String) {
     Url("url"),
     /** Thẻ mở trang Terminal (gõ lệnh, chạy bằng trình thực thi của app) khi bấm; mỗi thẻ một phiên theo `id`. Không lưu giá trị (xem docs/schema.md, mục `terminal`). */
     Terminal("terminal"),
+    /** Thẻ mở trang chat chạy một `script` (agent AI...) khi bấm; nhiều phiên chạy song song, mỗi phiên một `CHAT_ID`. Các mục con (switch / checkbox) là công tắc trong menu của trang. Không lưu giá trị (xem docs/schema.md, mục `chat`). */
+    Chat("chat"),
     /** Thẻ mở trang HTML toàn màn hình (WebView, JS luôn bật, có cầu nối `ToolScript` chạy shell) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `webpage`). */
     WebPage("webpage"),
     /** Thẻ HTML nhúng ngay trong trang (WebView, JS luôn bật, có cầu nối `ToolScript`). Không lưu giá trị (xem docs/schema.md, mục `html`). */
@@ -140,6 +142,9 @@ data class Item(
     val fullscreen: Boolean = false,
     // webpage / html: chế độ hiển thị mặc định cho lệnh chạy bằng ToolScript.run / data-run (live, full, banner, notice, snackbar, hidden); null = không khai báo `shell`, lệnh chạy im lặng và kết quả hiện trong trang
     val htmlShell: ShellMode? = null,
+    // chat: lời chào hiện đầu mỗi phiên; foldStderr = true (mặc định) thì khối tiến trình (stderr) tự thu gọn khi có câu trả lời, lỗi thì mở sẵn
+    val greeting: String? = null,
+    val foldStderr: Boolean = true,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -288,7 +293,7 @@ object TomlParser {
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
         "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url", "cwd",
-        "html", "height", "fullscreen",
+        "html", "height", "fullscreen", "fold-stderr",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -307,7 +312,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
-        "file", "html", "height", "fullscreen",
+        "file", "html", "height", "fullscreen", "greeting", "fold-stderr",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -564,7 +569,7 @@ object TomlParser {
         label: String,
         isGroup: Boolean,
     ): Item? {
-        warnUnknownKeys(t, if (isGroup) ITEM_KEYS + setOf("item", "group") else ITEM_KEYS, label, warnings)
+        warnUnknownKeys(t, if (isGroup || t.str("type") == ItemType.Chat.key) ITEM_KEYS + setOf("item", "group") else ITEM_KEYS, label, warnings)
         val typeKey = t.str("type")
         if (!isGroup && typeKey == ItemType.Group.key) {
             warnings += AppText.get(R.string.cfg_type_group_renamed, label)
@@ -689,6 +694,12 @@ object TomlParser {
             // cwd phải là đường dẫn tuyệt đối; sai thì bỏ qua cwd (dùng thư mục mặc định) và báo cảnh báo.
             val rawCwd = t.str("cwd")?.trim().orEmpty()
             if (rawCwd.isNotEmpty() && !rawCwd.startsWith("/")) warnings += AppText.get(R.string.cfg_terminal_cwd_invalid, label, title, rawCwd)
+        }
+
+        if (type == ItemType.Chat && t.str("script").isNullOrBlank()) {
+            // Chat chạy `script` cho mỗi câu hỏi nên bắt buộc; thiếu thì bỏ thẻ và báo cảnh báo.
+            warnings += AppText.get(R.string.cfg_chat_missing_script, label, title)
+            return null
         }
 
         if (type == ItemType.AppList) {
@@ -822,10 +833,28 @@ object TomlParser {
                 false
             }
         }
-        val children = if (isGroup) {
+        val foldStderr = when (val raw = t.str("fold-stderr")?.lowercase()) {
+            null, "true" -> true
+            "false" -> false
+            else -> {
+                warnings += AppText.get(R.string.cfg_chat_fold_invalid, label, title, raw)
+                true
+            }
+        }
+        val parsedChildren = if (isGroup || type == ItemType.Chat) {
             parseChildren(t, warnings, ids, "$label \"$title\"")
         } else {
             emptyList()
+        }
+        // Chat: menu chỉ có công tắc bật / tắt (switch, checkbox); loại khác bỏ và báo cảnh báo.
+        val children = if (type != ItemType.Chat) {
+            parsedChildren
+        } else {
+            parsedChildren.filter { child ->
+                val ok = child.type == ItemType.Switch || child.type == ItemType.Checkbox
+                if (!ok) warnings += AppText.get(R.string.cfg_chat_item_unsupported, label, child.type.key, child.title)
+                ok
+            }
         }
 
         return Item(
@@ -881,6 +910,8 @@ object TomlParser {
             heightDp = if (type == ItemType.Html) t.float("height")?.takeIf { it > 0f } else null,
             fullscreen = fullscreen,
             htmlShell = if (isHtml && t.str("shell") != null) shell else null,
+            greeting = if (type == ItemType.Chat) t.str("greeting")?.takeIf { it.isNotBlank() } else null,
+            foldStderr = foldStderr,
         )
     }
 }
@@ -1114,7 +1145,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal, ItemType.WebPage, ItemType.Html -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal, ItemType.Chat, ItemType.WebPage, ItemType.Html -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }

@@ -205,6 +205,33 @@
     <string name="cfg_html_fullscreen_invalid">%1$s \"%2$s\": fullscreen = \"%3$s\" không hợp lệ (true hoặc false), dùng false</string>
     <string name="cfg_html_height_invalid">%1$s \"%2$s\": height = \"%3$s\" không hợp lệ (số lớn hơn 0), tự co theo nội dung</string>
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" có cwd \"%3$s\" không phải đường dẫn tuyệt đối (phải bắt đầu bằng /), dùng thư mục mặc định</string>
+    <string name="cfg_chat_missing_script">%1$s: chat \"%2$s\" không có script, bỏ qua</string>
+    <string name="cfg_chat_fold_invalid">%1$s: chat \"%2$s\" có fold-stderr \"%3$s\" không phải true/false, dùng true</string>
+    <string name="cfg_chat_item_unsupported">%1$s: chat chỉ hỗ trợ mục switch và checkbox, bỏ qua %2$s \"%3$s\"</string>
+    <string name="notice_channel_chat">Chat chạy nền</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_new">Tạo phiên</string>
+    <string name="chat_rename">Đổi tên phiên</string>
+    <string name="chat_close">Đóng phiên hiện tại</string>
+    <string name="chat_sessions">Phiên chat</string>
+    <string name="chat_session_default">Phiên mới</string>
+    <string name="chat_hint">Nhập tin nhắn</string>
+    <string name="chat_menu">Menu</string>
+    <string name="chat_cancel">Hủy</string>
+    <string name="chat_send">Gửi</string>
+    <string name="chat_progress">Tiến trình</string>
+    <string name="chat_progress_running">Đang xử lý…</string>
+    <string name="chat_close_confirm">Đóng phiên này? Lịch sử và dữ liệu của phiên sẽ bị xóa.</string>
+    <string name="chat_close_running_confirm">Phiên này đang chạy. Dừng và xóa lịch sử, dữ liệu của phiên?</string>
+    <string name="chat_rename_hint">Tên phiên</string>
+    <string name="chat_stopped">Đã dừng</string>
+    <string name="chat_no_answer">Không có câu trả lời</string>
+    <string name="chat_exit_code">Script thoát với mã %1$d</string>
+    <string name="chat_notice_stop_all">Dừng tất cả</string>
+    <string name="chat_done_title">%1$s đã xong</string>
+    <plurals name="chat_notice_running">
+        <item quantity="other">%1$d chat đang chạy</item>
+    </plurals>
     <string name="cfg_invalid_style">%1$s \"%2$s\": style = \"%3$s\" không hợp lệ, dùng page</string>
     <string name="cfg_shell_log_removed">%1$s \"%2$s\": shell = \"log\" đã bỏ, dùng live</string>
     <string name="cfg_invalid_shell">%1$s \"%2$s\": shell = \"%3$s\" không hợp lệ, dùng live</string>

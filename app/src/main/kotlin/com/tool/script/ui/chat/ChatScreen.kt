@@ -1,0 +1,470 @@
+package com.tool.script.ui.chat
+
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import coil3.compose.AsyncImage
+import com.tool.script.R
+import com.tool.script.ui.feedback.spanOf
+import com.tool.script.ui.files.FileGlassMenuHost
+import com.tool.script.ui.files.FileMenuButton
+import com.tool.script.ui.files.MenuRow
+import com.tool.script.ui.main.AppTopBar
+import com.tool.script.ui.main.BlurRequests
+import com.tool.script.ui.main.DialogBlurScrim
+import com.tool.script.ui.main.FitDialog
+import com.tool.script.ui.main.LocalBackdropEpoch
+import com.tool.script.ui.main.LocalBlurRequests
+import com.tool.script.ui.main.LocalGlassBackdrop
+import com.tool.script.ui.main.ProvideCorrectWindowSize
+import com.tool.script.ui.main.isBlurSupported
+import com.tool.script.ui.main.rememberBarBackdrop
+import com.tool.script.ui.main.rememberPageMenuState
+import com.tool.script.ui.theme.AppTextField
+import com.tool.script.ui.theme.DialogButton
+import com.tool.script.ui.theme.LocalGlassEnabled
+import com.tool.script.ui.theme.ThemePrefs
+import com.tool.script.ui.theme.ToolScriptTheme
+import com.tool.script.ui.theme.isDarkTheme
+import com.tool.script.util.AppIcons
+import com.tool.script.util.LanguagePrefs
+import com.tool.script.util.Util
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** Khung của [com.tool.script.ChatActivity]: ngôn ngữ, chủ đề, thanh hệ thống rồi tới [ChatScreen] (cùng cách dựng với TerminalHost). */
+@Composable
+fun ChatHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: Int, group: ChatGroup, onClose: () -> Unit) {
+    val activityContext = LocalContext.current
+    val systemConfig = LocalConfiguration.current
+    val language by remember(systemConfig, prefsEpoch) { mutableStateOf(LanguagePrefs.load(activityContext)) }
+    val context = remember(language, activityContext, systemConfig) { LanguagePrefs.localize(activityContext, language) }
+    val localeProviders: Array<ProvidedValue<*>> = if (Build.VERSION.SDK_INT < 33) {
+        arrayOf(LocalContext provides context, LocalConfiguration provides context.resources.configuration)
+    } else {
+        emptyArray()
+    }
+    val themeMode by remember(prefsEpoch) { mutableStateOf(ThemePrefs.load(context)) }
+    val haptic by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadHaptic(context)) }
+    val blur by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadBlur(context)) }
+    val glass by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadGlass(context)) }
+    val dark = isDarkTheme(themeMode)
+    DisposableEffect(dark) {
+        val barStyle = if (dark) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        activity.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        onDispose { }
+    }
+    CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch) {
+        ToolScriptTheme(themeMode, haptic) {
+            ProvideCorrectWindowSize {
+                ChatScreen(group = group, dark = dark, blurEnabled = blur, glassEnabled = glass, onClose = onClose)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    val session = group.current
+
+    // Đang xem trang: phiên hiện tại không bị đánh dấu chưa đọc và không bắn thông báo khi xong.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, group) {
+        val observer = LifecycleEventObserver { _, _ ->
+            group.watching = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (group.watching) group.current.unread = false
+        }
+        group.watching = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            group.watching = false
+        }
+    }
+    LaunchedEffect(group.selectedId) { group.current.unread = false }
+
+    var showMenu by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showClose by remember { mutableStateOf(false) }
+
+    val menuState = rememberPageMenuState()
+    val sessionRows = buildList {
+        add(MenuRow(stringResource(R.string.chat_new), icon = AppIcons.BarAdd) { group.create() })
+        add(MenuRow(stringResource(R.string.chat_rename), icon = AppIcons.BarEdit) { showRename = true })
+        add(MenuRow(stringResource(R.string.chat_close), icon = AppIcons.BarClose) { showClose = true })
+        group.sorted().forEachIndexed { i, s ->
+            val label = if (s.unread && s.chatId != group.selectedId) "● " + s.name else s.name
+            add(
+                MenuRow(
+                    label,
+                    selected = s.chatId == group.selectedId,
+                    dividerBefore = i == 0,
+                    icon = if (s.busy) AppIcons.BarRestart else AppIcons.BarTerminal,
+                ) { group.select(s) },
+            )
+        }
+    }
+
+    val fullBackdrop = rememberBarBackdrop(blurEnabled)
+    val listBackdrop = rememberBarBackdrop(blurEnabled)
+    val blurRequests = remember { BlurRequests() }
+    CompositionLocalProvider(
+        LocalBlurRequests provides (if (fullBackdrop != null) blurRequests else null),
+        LocalGlassEnabled provides (glassEnabled && isBlurSupported()),
+        LocalGlassBackdrop provides fullBackdrop,
+    ) {
+        Scaffold { _ ->
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
+                    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    Box(Modifier.fillMaxSize().background(scheme.surface)) {
+                        Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(top = topInset + TopAppBarDefaults.CollapsedHeight)
+                                    .imePadding()
+                                    .navigationBarsPadding(),
+                            ) {
+                                MessageList(group, session, dark, Modifier.weight(1f).fillMaxWidth())
+                                InputBar(group, session, onMenu = { showMenu = true })
+                            }
+                        }
+                        AppTopBar(
+                            title = group.def.title,
+                            backdrop = listBackdrop,
+                            scrolled = false,
+                            actions = { FileMenuButton(sessionRows, menuState, stringResource(R.string.chat_sessions)) },
+                        )
+                        FileGlassMenuHost(sessionRows, menuState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                    }
+                }
+                if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
+            }
+        }
+        ToggleDialog(showMenu, group) { showMenu = false }
+        RenameDialog(showRename, session) { name ->
+            showRename = false
+            if (name != null) group.rename(session, name)
+        }
+        CloseDialog(showClose, session) { ok ->
+            showClose = false
+            if (ok) group.close(session)
+        }
+    }
+}
+
+/** Danh sách tin: lời chào, câu hỏi (bên phải), câu trả lời (bên trái). Tự cuộn xuống đáy khi có chữ mới, trừ khi người dùng đã cuộn lên xem. */
+@Composable
+private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, modifier: Modifier) {
+    val state = rememberLazyListState()
+    val greeting = group.def.greeting
+    val offset = if (greeting != null) 1 else 0
+    var stick by remember(session.chatId) { mutableStateOf(true) }
+    LaunchedEffect(session.chatId) {
+        snapshotFlow { state.isScrollInProgress }.collect { moving -> if (!moving) stick = !state.canScrollForward }
+    }
+    val last = session.messages.lastOrNull()
+    val tick = (last?.rev ?: 0) + session.messages.size
+    LaunchedEffect(session.chatId, tick) {
+        if (stick) {
+            val count = session.messages.size + offset
+            if (count > 0) state.scrollToItem(count - 1)
+            state.scrollBy(10_000_000f)
+        }
+    }
+    LazyColumn(
+        modifier = modifier,
+        state = state,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        if (greeting != null) item(key = "greeting") { Bubble(user = false) { Text(greeting, color = MiuixTheme.colorScheme.onSurface, fontSize = 15.sp) } }
+        items(session.messages) { message ->
+            if (message.user) UserBubble(message) else AnswerBubble(message, group.def.foldStderr, dark)
+        }
+    }
+}
+
+@Composable
+private fun Bubble(user: Boolean, content: @Composable () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (user) scheme.primary else scheme.surfaceContainer)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun UserBubble(message: ChatMessage) {
+    Row(Modifier.fillMaxWidth().alpha(if (message.inbox) 0.7f else 1f), horizontalArrangement = Arrangement.End) {
+        Bubble(user = true) {
+            SelectionContainer { Text(message.text, color = MiuixTheme.colorScheme.onPrimary, fontSize = 15.sp) }
+        }
+    }
+}
+
+@Composable
+private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
+    val scheme = MiuixTheme.colorScheme
+    var expanded by remember(message) { mutableStateOf(!fold) }
+    val answer = styled(message, message.rev, message.answer, dark)
+    val log = styled(message, message.rev, message.log, dark)
+    Bubble(user = false) {
+        if (log.isNotBlank()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(if (message.running) R.string.chat_progress_running else R.string.chat_progress),
+                    color = scheme.onSurfaceVariantSummary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                AsyncImage(
+                    model = Util.iconModel(AppIcons.BarChevron),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+                    colorFilter = ColorFilter.tint(scheme.onSurfaceVariantSummary),
+                )
+            }
+            if (expanded || message.failed) {
+                SelectionContainer { Text(log, color = scheme.onSurfaceVariantSummary, fontSize = 12.sp, lineHeight = 16.sp) }
+            } else if (message.running) {
+                val line = log.text.lineSequence().lastOrNull { it.isNotBlank() }.orEmpty()
+                if (line.isNotEmpty()) Text(line, color = scheme.onSurfaceVariantSummary, fontSize = 12.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(8.dp))
+        } else if (message.running && answer.isBlank()) {
+            Text(stringResource(R.string.chat_progress_running), color = scheme.onSurfaceVariantSummary, fontSize = 14.sp)
+        }
+        if (answer.isNotBlank()) {
+            SelectionContainer { Text(answer, color = scheme.onSurface, fontSize = 15.sp) }
+        }
+        message.note?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = if (message.failed) scheme.error else scheme.onSurfaceVariantSummary, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Chữ có màu ANSI của một ô [AnsiTerminal]; tính lại khi [rev] đổi. */
+@Composable
+private fun styled(message: ChatMessage, rev: Int, term: com.tool.script.util.AnsiTerminal, dark: Boolean): AnnotatedString {
+    val scheme = MiuixTheme.colorScheme
+    val error = scheme.error
+    val text = scheme.onSurface
+    val background = scheme.surfaceContainer
+    return remember(message, rev, dark, error, text) {
+        val rows = term.snapshot()
+        // Bỏ dòng trống ở cuối (script hay in thêm \n).
+        var end = rows.size
+        while (end > 0 && rows[end - 1].all { it.text.isBlank() }) end--
+        buildAnnotatedString {
+            for (i in 0 until end) {
+                if (i > 0) append('\n')
+                for (run in rows[i]) {
+                    val span = spanOf(run.style, error, text, background, dark)
+                    if (span == null) append(run.text) else withStyle(span) { append(run.text) }
+                }
+            }
+        }
+    }
+}
+
+/** Thanh nhập: [menu / hủy] [ô nhập] [gửi]. Trạng thái nút theo [ChatSession.phase]. */
+@Composable
+private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit) {
+    val scheme = MiuixTheme.colorScheme
+    var input by remember(session.chatId) { mutableStateOf("") }
+    val idle = session.phase == ChatPhase.Idle
+    val leftEnabled = idle || session.cancelOpen
+    val rightEnabled = session.phase != ChatPhase.Locked && input.isNotBlank()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RoundButton(
+            icon = if (idle) AppIcons.BarSettings else AppIcons.BarStop,
+            description = stringResource(if (idle) R.string.chat_menu else R.string.chat_cancel),
+            enabled = leftEnabled,
+            background = if (idle) scheme.surfaceContainerHighest else scheme.errorContainer,
+            tint = if (idle) scheme.onSurface else scheme.onErrorContainer,
+        ) { if (idle) onMenu() else group.stop(session) }
+        AppTextField(
+            value = input,
+            onValueChange = { input = it },
+            modifier = Modifier.weight(1f),
+            label = stringResource(R.string.chat_hint),
+            maxLines = 5,
+            insideMargin = DpSize(14.dp, 10.dp),
+        )
+        RoundButton(
+            icon = AppIcons.BarSend,
+            description = stringResource(R.string.chat_send),
+            enabled = rightEnabled,
+            background = scheme.primary,
+            tint = scheme.onPrimary,
+        ) {
+            val text = input
+            input = ""
+            group.send(session, text)
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(icon: String, description: String, enabled: Boolean, background: Color, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = Util.iconModel(icon),
+            contentDescription = description,
+            modifier = Modifier.size(22.dp),
+            colorFilter = ColorFilter.tint(tint),
+        )
+    }
+}
+
+/** Dialog của nút menu: các công tắc khai báo trong thẻ `chat`; đổi là lưu ngay, script nhận qua biến môi trường ở lượt chạy kế tiếp. */
+@Composable
+private fun ToggleDialog(show: Boolean, group: ChatGroup, onDismiss: () -> Unit) {
+    FitDialog(show = show, onDismissRequest = onDismiss, title = group.def.title, autoBottomMargin = true) {
+        Column(Modifier.fillMaxWidth()) {
+            if (group.def.toggles.isEmpty()) {
+                Text(stringResource(R.string.chat_menu), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+            group.def.toggles.forEach { t ->
+                BasicComponent(
+                    title = t.title,
+                    summary = t.desc,
+                    endActions = { Switch(checked = group.toggle(t.id), onCheckedChange = { group.setToggle(t.id, it) }) },
+                    onClick = { group.setToggle(t.id, !group.toggle(t.id)) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            DialogButton(text = stringResource(R.string.action_close), onClick = onDismiss, modifier = Modifier.fillMaxWidth(), primary = true)
+        }
+    }
+}
+
+@Composable
+private fun RenameDialog(show: Boolean, session: ChatSession, onResult: (String?) -> Unit) {
+    var name by remember(show, session.chatId) { mutableStateOf(session.name) }
+    FitDialog(show = show, onDismissRequest = { onResult(null) }, title = stringResource(R.string.chat_rename), autoBottomMargin = true) {
+        Column(Modifier.fillMaxWidth()) {
+            AppTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.chat_rename_hint),
+                singleLine = true,
+                insideMargin = DpSize(14.dp, 12.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogButton(text = stringResource(R.string.action_cancel), onClick = { onResult(null) }, modifier = Modifier.weight(1f))
+                DialogButton(text = stringResource(R.string.action_confirm), onClick = { onResult(name) }, modifier = Modifier.weight(1f), primary = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloseDialog(show: Boolean, session: ChatSession, onResult: (Boolean) -> Unit) {
+    FitDialog(show = show, onDismissRequest = { onResult(false) }, title = stringResource(R.string.chat_close), autoBottomMargin = true) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(if (session.busy) R.string.chat_close_running_confirm else R.string.chat_close_confirm),
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 15.sp,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogButton(text = stringResource(R.string.action_cancel), onClick = { onResult(false) }, modifier = Modifier.weight(1f))
+                DialogButton(text = stringResource(R.string.action_confirm), onClick = { onResult(true) }, modifier = Modifier.weight(1f), primary = true)
+            }
+        }
+    }
+}
