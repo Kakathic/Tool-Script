@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,6 +37,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +89,7 @@ import com.tool.script.ui.theme.isDarkTheme
 import com.tool.script.util.AppIcons
 import com.tool.script.util.LanguagePrefs
 import com.tool.script.util.Util
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Switch
@@ -256,10 +260,12 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, m
 @Composable
 private fun Bubble(user: Boolean, content: @Composable () -> Unit) {
     val scheme = MiuixTheme.colorScheme
+    // Bóng ôm theo độ dài nội dung, tối đa 85% chiều rộng màn hình (và 560dp).
+    val maxWidth = (LocalConfiguration.current.screenWidthDp * 0.85f).dp.coerceAtMost(560.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
         Column(
             Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = maxWidth)
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (user) scheme.primary else scheme.surfaceContainer)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -280,20 +286,31 @@ private fun UserBubble(message: ChatMessage) {
 private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
     val scheme = MiuixTheme.colorScheme
     var expanded by remember(message) { mutableStateOf(!fold) }
+    // Thời gian chạy: đang chạy thì đếm mỗi giây, xong thì dùng giá trị đã chốt.
+    var now by remember(message) { mutableLongStateOf(System.currentTimeMillis()) }
+    if (message.running) {
+        LaunchedEffect(message) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1000)
+            }
+        }
+    }
+    val elapsed = if (message.running) (now - message.startedAt).coerceAtLeast(0) else message.elapsedMs
     val answer = styled(message, message.rev, message.answer, dark)
     val log = styled(message, message.rev, message.log, dark)
     Bubble(user = false) {
         if (log.isNotBlank()) {
             Row(
-                Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                Modifier.clickable { expanded = !expanded },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(if (message.running) R.string.chat_progress_running else R.string.chat_progress),
+                    stringResource(if (message.running) R.string.chat_progress_running else R.string.chat_progress) + " • " + formatElapsed(elapsed),
                     color = scheme.onSurfaceVariantSummary,
                     fontSize = 13.sp,
-                    modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(8.dp))
                 AsyncImage(
                     model = Util.iconModel(AppIcons.BarChevron),
                     contentDescription = null,
@@ -318,6 +335,16 @@ private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
             Spacer(Modifier.height(6.dp))
             Text(it, color = if (message.failed) scheme.error else scheme.onSurfaceVariantSummary, fontSize = 12.sp)
         }
+    }
+}
+
+/** 15s, 1m 05s, 1h 02m. */
+private fun formatElapsed(ms: Long): String {
+    val sec = ms / 1000
+    return when {
+        sec < 60 -> "${sec}s"
+        sec < 3600 -> "${sec / 60}m %02ds".format(sec % 60)
+        else -> "${sec / 3600}h %02dm".format(sec % 3600 / 60)
     }
 }
 
@@ -407,24 +434,34 @@ private fun RoundButton(icon: String, description: String, enabled: Boolean, bac
     }
 }
 
-/** Dialog của nút menu: các công tắc khai báo trong thẻ `chat`; đổi là lưu ngay, script nhận qua biến môi trường ở lượt chạy kế tiếp. */
+/** Dialog của nút Menu: các công tắc khai báo trong thẻ `chat`. Đổi tạm trong dialog, chỉ lưu khi bấm Xác nhận (Hủy hoặc chạm ra ngoài thì bỏ); script nhận giá trị qua biến môi trường ở lượt chạy kế tiếp. */
 @Composable
 private fun ToggleDialog(show: Boolean, group: ChatGroup, onDismiss: () -> Unit) {
+    val draft = remember(show) { mutableStateMapOf<String, Boolean>().also { m -> group.def.toggles.forEach { m[it.id] = group.toggle(it.id) } } }
     FitDialog(show = show, onDismissRequest = onDismiss, title = group.def.title, autoBottomMargin = true) {
         Column(Modifier.fillMaxWidth()) {
-            if (group.def.toggles.isEmpty()) {
-                Text(stringResource(R.string.chat_menu), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            }
             group.def.toggles.forEach { t ->
+                val on = draft[t.id] ?: false
                 BasicComponent(
                     title = t.title,
                     summary = t.desc,
-                    endActions = { Switch(checked = group.toggle(t.id), onCheckedChange = { group.setToggle(t.id, it) }) },
-                    onClick = { group.setToggle(t.id, !group.toggle(t.id)) },
+                    endActions = { Switch(checked = on, onCheckedChange = { draft[t.id] = it }) },
+                    onClick = { draft[t.id] = !on },
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            DialogButton(text = stringResource(R.string.action_close), onClick = onDismiss, modifier = Modifier.fillMaxWidth(), primary = true)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogButton(
+                    text = stringResource(R.string.action_confirm),
+                    onClick = {
+                        draft.forEach { (id, v) -> group.setToggle(id, v) }
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                )
+            }
         }
     }
 }

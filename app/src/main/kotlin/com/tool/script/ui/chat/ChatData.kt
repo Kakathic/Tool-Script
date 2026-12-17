@@ -104,6 +104,10 @@ class ChatMessage(val user: Boolean) {
     var rev by mutableIntStateOf(0)
         private set
     var running by mutableStateOf(false)
+
+    /** Thời điểm bắt đầu chạy (ms); [elapsedMs] chốt thời gian chạy khi script thoát (khôi phục từ tệp thì chỉ có [elapsedMs]). */
+    var startedAt = 0L
+    var elapsedMs by mutableLongStateOf(0L)
     var failed by mutableStateOf(false)
     var note by mutableStateOf<String?>(null)
 
@@ -347,6 +351,7 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
         }
         val reply = ChatMessage(false)
         reply.running = true
+        reply.startedAt = System.currentTimeMillis()
         session.messages.add(reply)
         autoName(session, text)
         session.phase = ChatPhase.Running
@@ -422,6 +427,7 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
         val rest = withContext(Dispatchers.IO) { tail.readNew() }
         if (rest.isNotEmpty()) reply.writeLog(rest)
         reply.running = false
+        reply.elapsedMs = System.currentTimeMillis() - reply.startedAt
         when {
             cancelled -> reply.note = app.getString(R.string.chat_stopped)
             result != null && (result.code != 0 || result.timedOut) -> {
@@ -467,6 +473,7 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
                         .put("user", m.user)
                         .put("text", if (m.user) m.text else m.answer.plainText())
                         .put("log", if (m.user) "" else m.log.plainText().takeLast(LOG_SAVE_CHARS))
+                        .put("ms", m.elapsedMs)
                         .put("failed", m.failed)
                         .put("note", m.note.orEmpty())
                         .put("inbox", m.inbox),
@@ -508,6 +515,7 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
                     message.writeAnswer(m.optString("text"))
                     message.writeLog(m.optString("log"))
                 }
+                message.elapsedMs = m.optLong("ms")
                 message.failed = m.optBoolean("failed")
                 message.note = m.optString("note").takeIf { it.isNotEmpty() }
                 message.inbox = m.optBoolean("inbox")
