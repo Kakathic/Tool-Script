@@ -34,30 +34,24 @@ import java.security.MessageDigest
 
 // Dữ liệu và bộ chạy của trang Chat (type = "chat"): nhóm phiên theo thẻ, mỗi phiên một CHAT_ID chạy script riêng.
 
-/** Công tắc trong menu của trang chat (mục con `switch` / `checkbox` của thẻ `chat`); giá trị truyền cho script qua biến môi trường `id`. */
-class ChatToggle(val id: String, val title: String, val desc: String?, val default: Boolean)
-
 /** Khai báo của một thẻ `chat` (đọc từ [Item]); lưu được thành JSON để mở lại trang từ thông báo. */
 class ChatDef(
     val key: String,
     val title: String,
     val greeting: String?,
+    val greetingSh: String?,
+    val botName: String?,
     val script: String,
     val foldStderr: Boolean,
-    val toggles: List<ChatToggle>,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("key", key)
         put("title", title)
         put("greeting", greeting.orEmpty())
+        put("greetingSh", greetingSh.orEmpty())
+        put("botName", botName.orEmpty())
         put("script", script)
         put("fold", foldStderr)
-        put(
-            "toggles",
-            JSONArray().also { array ->
-                toggles.forEach { array.put(JSONObject().put("id", it.id).put("title", it.title).put("desc", it.desc.orEmpty()).put("default", it.default)) }
-            },
-        )
     }.toString()
 
     companion object {
@@ -65,27 +59,22 @@ class ChatDef(
             key = "type:" + (item.id ?: item.title),
             title = item.title,
             greeting = item.greeting,
+            greetingSh = item.greetingSh,
+            botName = item.botName,
             script = item.script.orEmpty(),
             foldStderr = item.foldStderr,
-            toggles = item.children.mapNotNull { child ->
-                val id = child.id ?: return@mapNotNull null
-                ChatToggle(id, child.title, child.desc, child.default?.trim()?.lowercase() in setOf("1", "true", "on"))
-            },
         )
 
         fun fromJson(text: String): ChatDef? = runCatching {
             val o = JSONObject(text)
-            val array = o.optJSONArray("toggles") ?: JSONArray()
             ChatDef(
                 key = o.getString("key"),
                 title = o.getString("title"),
                 greeting = o.optString("greeting").takeIf { it.isNotEmpty() },
+                greetingSh = o.optString("greetingSh").takeIf { it.isNotEmpty() },
+                botName = o.optString("botName").takeIf { it.isNotEmpty() },
                 script = o.getString("script"),
                 foldStderr = o.optBoolean("fold", true),
-                toggles = (0 until array.length()).map { i ->
-                    val t = array.getJSONObject(i)
-                    ChatToggle(t.getString("id"), t.getString("title"), t.optString("desc").takeIf { it.isNotEmpty() }, t.optBoolean("default"))
-                },
             )
         }.getOrNull()
     }
@@ -114,7 +103,12 @@ class ChatMessage(val user: Boolean) {
     /** Tin của người dùng gửi vào hộp thư của phiên khi script đang chạy (không phải một lượt hỏi mới). */
     var inbox by mutableStateOf(false)
 
+    /** Đã có chữ trả lời đầu tiên (không tính dòng trống). */
+    var answered by mutableStateOf(false)
+        private set
+
     fun writeAnswer(chunk: String) {
+        if (chunk.isNotBlank()) answered = true
         answer.write(chunk)
         rev++
     }
@@ -216,15 +210,12 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
     var watching = false
 
     private val scope get() = ChatManager.scope
-    private val prefs = app.getSharedPreferences("chat", Context.MODE_PRIVATE)
-    private val toggles = mutableStateMapOf<String, Boolean>()
 
     /** Thư mục dữ liệu của cả nhóm (đưa cho script qua `CACHE_DIR`): mỗi phiên một thư mục con theo `CHAT_ID`; `notes.md` và `lessons.md` của agent dùng chung ở đây. */
     val baseDir: File = File(app.getExternalFilesDir(null) ?: app.filesDir, "chat/" + safeName(def.key))
     private val storeFile = File(app.filesDir, "chat/" + safeName(def.key) + ".json")
 
     init {
-        def.toggles.forEach { toggles[it.id] = prefs.getBoolean(toggleKey(it.id), it.default) }
         load()
         if (sessions.isEmpty()) create()
         if (sessions.none { it.chatId == selectedId }) selectedId = sessions.first().chatId
@@ -235,13 +226,23 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
     /** Phiên sắp theo hoạt động gần nhất lên đầu. */
     fun sorted(): List<ChatSession> = sessions.sortedByDescending { it.lastActive }
 
-    private fun toggleKey(id: String) = "t:" + def.key + ":" + id
+    /** Lời chào đang hiện: [ChatDef.greeting], hoặc đầu ra của `greeting-sh` sau khi [loadGreeting] chạy xong. */
+    var greeting by mutableStateOf(def.greeting)
+        private set
 
-    fun toggle(id: String): Boolean = toggles[id] ?: false
+    /** Tên hiện trên bong bóng của chat: `name` của thẻ, không có thì `title`. */
+    val botName: String get() = def.botName ?: def.title
 
-    fun setToggle(id: String, value: Boolean) {
-        toggles[id] = value
-        prefs.edit().putBoolean(toggleKey(id), value).apply()
+    /** Chạy `greeting-sh` (nếu có) lấy lời chào; lỗi hoặc đầu ra rỗng thì giữ `greeting`. Gọi mỗi lần mở trang. */
+    fun loadGreeting() {
+        val sh = def.greetingSh
+        greeting = def.greeting
+        if (sh == null) return
+        scope.launch {
+            val out = withContext(Dispatchers.IO) { runCatching { ExecutorManager.current.exec(sh, 30) }.getOrNull() }
+            val text = out?.takeIf { it.ok }?.output?.trim().orEmpty()
+            if (text.isNotEmpty()) greeting = text
+        }
     }
 
     fun select(session: ChatSession) {
@@ -383,7 +384,8 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
             vars["CACHE_DIR"] = baseDir.path
             vars["CHAT_DIR"] = dir.path
             vars["CHAT_INBOX"] = File(dir, "inbox").path
-            def.toggles.forEach { vars[it.id] = if (toggle(it.id)) "1" else "0" }
+            // Giá trị các item của menu (kho biến dùng chung với trang chính): script đọc như biến môi trường `id`.
+            ChatManager.menu(def.key)?.let { m -> m.ids.forEach { id -> vars[id] = m.env.store[id] } }
             val body = ShellText.withEnv(def.script, vars)
             // stderr ghi ra tệp riêng (trình thực thi chỉ có một pipe): app đọc tiếp tệp này để hiện tiến trình, còn stdout là câu trả lời.
             val command = "umask 000\nmkdir -p ${q(File(dir, "inbox"))}\n(\n$body\n) 2>>${q(errFile)}"

@@ -213,8 +213,8 @@
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" has cwd \"%3$s\" that is not an absolute path (must start with /), using the default folder</string>
     <string name="cfg_chat_missing_script">%1$s: chat \"%2$s\" has no script, skipped</string>
     <string name="cfg_chat_fold_invalid">%1$s: chat \"%2$s\" has fold-stderr \"%3$s\" that is not true/false, using true</string>
-    <string name="cfg_chat_item_unsupported">%1$s: chat only supports switch and checkbox items, ignoring %2$s \"%3$s\"</string>
     <string name="notice_channel_chat">Chat running in background</string>
+    <string name="chat_you">You</string>
     <string name="chat_title">Chat</string>
     <string name="chat_new">New session</string>
     <string name="chat_rename">Rename session</string>

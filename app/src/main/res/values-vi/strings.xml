@@ -207,8 +207,8 @@
     <string name="cfg_terminal_cwd_invalid">%1$s: terminal \"%2$s\" có cwd \"%3$s\" không phải đường dẫn tuyệt đối (phải bắt đầu bằng /), dùng thư mục mặc định</string>
     <string name="cfg_chat_missing_script">%1$s: chat \"%2$s\" không có script, bỏ qua</string>
     <string name="cfg_chat_fold_invalid">%1$s: chat \"%2$s\" có fold-stderr \"%3$s\" không phải true/false, dùng true</string>
-    <string name="cfg_chat_item_unsupported">%1$s: chat chỉ hỗ trợ mục switch và checkbox, bỏ qua %2$s \"%3$s\"</string>
     <string name="notice_channel_chat">Chat chạy nền</string>
+    <string name="chat_you">Bạn</string>
     <string name="chat_title">Chat</string>
     <string name="chat_new">Tạo phiên</string>
     <string name="chat_rename">Đổi tên phiên</string>

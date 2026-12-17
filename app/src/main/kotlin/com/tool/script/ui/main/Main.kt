@@ -284,6 +284,7 @@ fun MainScreen(
             feedback = feedback,
             scope = scope,
             executor = result.executor,
+            pageOf = { key -> config.entries[key] },
             openTab = { id ->
                 val index = pages.indexOfFirst { it.ref.id == id }
                 if (index >= 0) {

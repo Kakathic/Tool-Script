@@ -5,9 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import com.tool.script.ui.main.barBlur
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,6 +88,10 @@ import com.tool.script.ui.main.ProvideCorrectWindowSize
 import com.tool.script.ui.main.isBlurSupported
 import com.tool.script.ui.main.rememberBarBackdrop
 import com.tool.script.ui.main.rememberPageMenuState
+import com.tool.script.ui.render.ItemRenderer
+import com.tool.script.ui.render.LocalFilePickerHost
+import com.tool.script.ui.render.LocalSelectHost
+import com.tool.script.ui.render.isShown
 import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
@@ -153,7 +165,11 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
         }
     }
     LaunchedEffect(group.selectedId) { group.current.unread = false }
+    LaunchedEffect(group) { group.loadGreeting() }
 
+    val density = LocalDensity.current
+    var inputHeight by remember { mutableIntStateOf(0) }
+    var scrolled by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showClose by remember { mutableStateOf(false) }
@@ -189,22 +205,34 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                 Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
                     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     Box(Modifier.fillMaxSize().background(scheme.surface)) {
+                        // Danh sách tràn xuống dưới cả thanh trên và thanh nhập (chừa đệm) để lớp kính có nội dung phía sau để làm mờ.
                         Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(top = topInset + TopAppBarDefaults.CollapsedHeight)
-                                    .imePadding()
-                                    .navigationBarsPadding(),
-                            ) {
-                                MessageList(group, session, dark, Modifier.weight(1f).fillMaxWidth())
+                            MessageList(
+                                group = group,
+                                session = session,
+                                dark = dark,
+                                topPad = topInset + TopAppBarDefaults.CollapsedHeight,
+                                bottomPad = with(density) { (inputHeight + WindowInsets.ime.getBottom(density)).toDp() },
+                                onScrolled = { scrolled = it },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .imePadding()
+                                .onSizeChanged { inputHeight = it.height }
+                                .then(if (listBackdrop != null) Modifier.barBlur(listBackdrop) else Modifier.background(scheme.surface)),
+                        ) {
+                            Column(Modifier.navigationBarsPadding()) {
                                 InputBar(group, session, onMenu = { showMenu = true })
                             }
                         }
                         AppTopBar(
                             title = group.def.title,
                             backdrop = listBackdrop,
-                            scrolled = false,
+                            scrolled = scrolled,
                             actions = { FileMenuButton(sessionRows, menuState, stringResource(R.string.chat_sessions)) },
                         )
                         FileGlassMenuHost(sessionRows, menuState, listBackdrop, AppIcons.FabMenu, 22.dp)
@@ -213,7 +241,7 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                 if (fullBackdrop != null) DialogBlurScrim(blurRequests, fullBackdrop)
             }
         }
-        ToggleDialog(showMenu, group) { showMenu = false }
+        MenuDialog(showMenu, group) { showMenu = false }
         RenameDialog(showRename, session) { name ->
             showRename = false
             if (name != null) group.rename(session, name)
@@ -227,17 +255,21 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
 
 /** Danh sách tin: lời chào, câu hỏi (bên phải), câu trả lời (bên trái). Tự cuộn xuống đáy khi có chữ mới, trừ khi người dùng đã cuộn lên xem. */
 @Composable
-private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, modifier: Modifier) {
+private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, topPad: Dp, bottomPad: Dp, onScrolled: (Boolean) -> Unit, modifier: Modifier) {
     val state = rememberLazyListState()
-    val greeting = group.def.greeting
+    val greeting = group.greeting
     val offset = if (greeting != null) 1 else 0
     var stick by remember(session.chatId) { mutableStateOf(true) }
     LaunchedEffect(session.chatId) {
         snapshotFlow { state.isScrollInProgress }.collect { moving -> if (!moving) stick = !state.canScrollForward }
     }
+    LaunchedEffect(state) { snapshotFlow { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }.collect { onScrolled(it) } }
     val last = session.messages.lastOrNull()
     val tick = (last?.rev ?: 0) + session.messages.size
-    LaunchedEffect(session.chatId, tick) {
+    // Gửi tin mới hoặc có câu trả lời đầu tiên: luôn kéo xuống cuối, kể cả khi đang cuộn lên xem.
+    val answered = last?.answered == true
+    LaunchedEffect(session.chatId, session.messages.size, answered) { stick = true }
+    LaunchedEffect(session.chatId, tick, stick) {
         if (stick) {
             val count = session.messages.size + offset
             if (count > 0) state.scrollToItem(count - 1)
@@ -248,24 +280,23 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, m
         modifier = modifier,
         state = state,
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 12.dp, bottom = bottomPad + 12.dp),
     ) {
-        if (greeting != null) item(key = "greeting") { Bubble(user = false) { Text(greeting, color = MiuixTheme.colorScheme.onSurface, fontSize = 15.sp) } }
+        if (greeting != null) item(key = "greeting") { Bubble(user = false, name = group.botName) { Text(greeting, color = MiuixTheme.colorScheme.onSurface, fontSize = 15.sp) } }
         items(session.messages) { message ->
-            if (message.user) UserBubble(message) else AnswerBubble(message, group.def.foldStderr, dark)
+            if (message.user) UserBubble(message) else AnswerBubble(message, group.botName, group.def.foldStderr, dark)
         }
     }
 }
 
+/** Bong bóng ôm theo nội dung, rộng tối đa bằng vùng danh sách (chỉ chừa lề); [name] hiện nhỏ phía trên, cùng phía với bong bóng. */
 @Composable
-private fun Bubble(user: Boolean, content: @Composable () -> Unit) {
+private fun Bubble(user: Boolean, name: String, content: @Composable () -> Unit) {
     val scheme = MiuixTheme.colorScheme
-    // Bóng ôm theo độ dài nội dung, tối đa 85% chiều rộng màn hình (và 560dp).
-    val maxWidth = (LocalConfiguration.current.screenWidthDp * 0.85f).dp.coerceAtMost(560.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
+        Text(name, color = scheme.onSurfaceVariantSummary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         Column(
             Modifier
-                .widthIn(max = maxWidth)
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (user) scheme.primary else scheme.surfaceContainer)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -275,15 +306,15 @@ private fun Bubble(user: Boolean, content: @Composable () -> Unit) {
 
 @Composable
 private fun UserBubble(message: ChatMessage) {
-    Row(Modifier.fillMaxWidth().alpha(if (message.inbox) 0.7f else 1f), horizontalArrangement = Arrangement.End) {
-        Bubble(user = true) {
+    Box(Modifier.fillMaxWidth().alpha(if (message.inbox) 0.7f else 1f)) {
+        Bubble(user = true, name = stringResource(R.string.chat_you)) {
             SelectionContainer { Text(message.text, color = MiuixTheme.colorScheme.onPrimary, fontSize = 15.sp) }
         }
     }
 }
 
 @Composable
-private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
+private fun AnswerBubble(message: ChatMessage, name: String, fold: Boolean, dark: Boolean) {
     val scheme = MiuixTheme.colorScheme
     var expanded by remember(message) { mutableStateOf(!fold) }
     // Thời gian chạy: đang chạy thì đếm mỗi giây, xong thì dùng giá trị đã chốt.
@@ -299,10 +330,15 @@ private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
     val elapsed = if (message.running) (now - message.startedAt).coerceAtLeast(0) else message.elapsedMs
     val answer = styled(message, message.rev, message.answer, dark)
     val log = styled(message, message.rev, message.log, dark)
-    Bubble(user = false) {
+    Bubble(user = false, name = name) {
         if (log.isNotBlank()) {
+            val chip = RoundedCornerShape(10.dp)
             Row(
-                Modifier.clickable { expanded = !expanded },
+                Modifier
+                    .clip(chip)
+                    .border(1.dp, scheme.onSurfaceVariantSummary.copy(alpha = 0.5f), chip)
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -318,6 +354,7 @@ private fun AnswerBubble(message: ChatMessage, fold: Boolean, dark: Boolean) {
                     colorFilter = ColorFilter.tint(scheme.onSurfaceVariantSummary),
                 )
             }
+            Spacer(Modifier.height(6.dp))
             if (expanded || message.failed) {
                 SelectionContainer { Text(log, color = scheme.onSurfaceVariantSummary, fontSize = 12.sp, lineHeight = 16.sp) }
             } else if (message.running) {
@@ -378,7 +415,7 @@ private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit)
     val scheme = MiuixTheme.colorScheme
     var input by remember(session.chatId) { mutableStateOf("") }
     val idle = session.phase == ChatPhase.Idle
-    val leftEnabled = idle || session.cancelOpen
+    val leftEnabled = if (idle) ChatManager.menu(group.def.key) != null else session.cancelOpen
     val rightEnabled = session.phase != ChatPhase.Locked && input.isNotBlank()
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -434,33 +471,35 @@ private fun RoundButton(icon: String, description: String, enabled: Boolean, bac
     }
 }
 
-/** Dialog của nút Menu: các công tắc khai báo trong thẻ `chat`. Đổi tạm trong dialog, chỉ lưu khi bấm Xác nhận (Hủy hoặc chạm ra ngoài thì bỏ); script nhận giá trị qua biến môi trường ở lượt chạy kế tiếp. */
+/**
+ * Dialog của nút Menu: các item trong trang `page` của thẻ chat (giống dialog của link `style = "dialog"`): item chỉ đổi biến, giá trị lưu chung với trang chính.
+ * Xác nhận thì giữ giá trị; Hủy hoặc chạm ra ngoài thì khôi phục như lúc mở. Script nhận giá trị ở lượt chạy kế tiếp.
+ */
 @Composable
-private fun ToggleDialog(show: Boolean, group: ChatGroup, onDismiss: () -> Unit) {
-    val draft = remember(show) { mutableStateMapOf<String, Boolean>().also { m -> group.def.toggles.forEach { m[it.id] = group.toggle(it.id) } } }
-    FitDialog(show = show, onDismissRequest = onDismiss, title = group.def.title, autoBottomMargin = true) {
+private fun MenuDialog(show: Boolean, group: ChatGroup, onDismiss: () -> Unit) {
+    val menu = ChatManager.menu(group.def.key)
+    val snapshot = remember(show) { menu?.let { m -> m.ids.associateWith { m.env.store[it] } }.orEmpty() }
+    val cancel = {
+        menu?.let { m -> snapshot.forEach { (id, value) -> m.env.store[id] = value } }
+        onDismiss()
+    }
+    FitDialog(show = show && menu != null, onDismissRequest = cancel, title = group.def.title, autoBottomMargin = true) {
+        if (menu == null) return@FitDialog
+        val env = menu.env
+        val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth()) {
-            group.def.toggles.forEach { t ->
-                val on = draft[t.id] ?: false
-                BasicComponent(
-                    title = t.title,
-                    summary = t.desc,
-                    endActions = { Switch(checked = on, onCheckedChange = { draft[t.id] = it }) },
-                    onClick = { draft[t.id] = !on },
-                )
+            CompositionLocalProvider(LocalSelectHost provides null, LocalFilePickerHost provides null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    menu.items.filter { isShown(it, env) }.forEach { ItemRenderer(it, env) }
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
-                DialogButton(
-                    text = stringResource(R.string.action_confirm),
-                    onClick = {
-                        draft.forEach { (id, v) -> group.setToggle(id, v) }
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                    primary = true,
-                )
+                DialogButton(text = stringResource(R.string.action_cancel), onClick = cancel, modifier = Modifier.weight(1f))
+                DialogButton(text = stringResource(R.string.action_confirm), onClick = onDismiss, modifier = Modifier.weight(1f), primary = true)
             }
         }
     }

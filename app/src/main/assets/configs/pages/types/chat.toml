@@ -1,6 +1,6 @@
 # type = "chat": bấm thẻ mở trang chat; mỗi phiên chạy `script` một lần cho mỗi câu hỏi, với CHAT_ID riêng.
-# Trường riêng: script (bắt buộc), greeting (lời chào đầu phiên), fold-stderr (true = thu gọn khối tiến trình).
-# Mục con switch / checkbox là công tắc trong dialog của nút Menu; giá trị truyền cho script qua biến môi trường `id` (1 hoặc 0).
+# Trường riêng: script (bắt buộc), page (trang menu), greeting (lời chào đầu phiên), greeting-sh (lệnh in lời chào), name (tên trên bong bóng chat), fold-stderr (true = thu gọn khối tiến trình).
+# page = trang menu (mở dạng dialog) của nút Menu; giá trị các item trong đó truyền cho script qua biến môi trường `id`.
 # Script nhận: TASK (câu hỏi), CHAT_ID, CACHE_DIR, CHAT_DIR, CHAT_INBOX (thư mục nhận tin gửi thêm khi đang chạy).
 # stdout = câu trả lời, stderr = tiến trình.
 
@@ -15,6 +15,8 @@ id       = "demo_chat"
 title    = "Chat mẫu"
 desc     = "Script mẫu in lại câu hỏi, có tiến trình ở stderr"
 greeting = "Xin chào! Gõ câu hỏi bên dưới."
+name     = "Trợ lý"
+greeting-sh = 'echo "Xin chào! Bây giờ là $(date +%H:%M)."'
 script   = '''
 echo "Đang nghĩ…" >&2
 sleep 1
@@ -22,10 +24,4 @@ echo "Bạn hỏi: $TASK"
 [ "$demo_upper" = 1 ] && echo "(chế độ in hoa: $(echo "$TASK" | tr a-z A-Z))"
 echo "Phiên $CHAT_ID" >&2
 '''
-
-[[item.item]]
-type    = "switch"
-id      = "demo_upper"
-title   = "In hoa thêm"
-desc    = "Biến demo_upper = 1 khi bật"
-default = "0"
+page     = "pages/types/chat_menu.toml"

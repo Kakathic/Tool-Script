@@ -15,6 +15,7 @@ import com.tool.script.config.Item
 import com.tool.script.ui.chat.ChatDef
 import com.tool.script.ui.chat.ChatHost
 import com.tool.script.ui.chat.ChatManager
+import com.tool.script.ui.chat.ChatMenu
 
 /**
  * Trang chat của thẻ `type = "chat"`: mỗi thẻ một nhóm phiên, mỗi phiên chạy script riêng với CHAT_ID riêng.
@@ -61,7 +62,8 @@ class ChatActivity : BaseAppActivity() {
 
         fun intent(context: Context, def: ChatDef): Intent = Intent(context, ChatActivity::class.java).putExtra(EXTRA_DEF, def.toJson())
 
-        fun open(context: Context, item: Item) {
+        fun open(context: Context, item: Item, menu: ChatMenu? = null) {
+            ChatManager.setMenu(ChatDef.from(item).key, menu)
             val launch = intent(context, ChatDef.from(item))
             val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
             if (activity != null) activity.startActivity(launch) else context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

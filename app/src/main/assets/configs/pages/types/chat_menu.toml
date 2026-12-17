@@ -1,0 +1,8 @@
+# Trang menu của thẻ chat (page trong chat.toml): hiện trong dialog của nút Menu. Item chỉ đổi biến, giá trị truyền cho script chat qua biến môi trường `id`.
+
+[[item]]
+type    = "switch"
+id      = "demo_upper"
+title   = "In hoa thêm"
+desc    = "Biến demo_upper = 1 khi bật"
+default = "0"

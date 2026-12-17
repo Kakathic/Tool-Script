@@ -144,6 +144,9 @@ data class Item(
     val htmlShell: ShellMode? = null,
     // chat: lời chào hiện đầu mỗi phiên; foldStderr = true (mặc định) thì khối tiến trình (stderr) tự thu gọn khi có câu trả lời, lỗi thì mở sẵn
     val greeting: String? = null,
+    // chat: lệnh shell in lời chào (cả đầu ra, chạy mỗi lần mở trang; lỗi hoặc rỗng thì dùng greeting) và tên hiện trên bong bóng của chat (mặc định title)
+    val greetingSh: String? = null,
+    val botName: String? = null,
     val foldStderr: Boolean = true,
 ) : Conditions
 
@@ -312,7 +315,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
-        "file", "html", "height", "fullscreen", "greeting", "fold-stderr",
+        "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "name", "fold-stderr",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -569,7 +572,7 @@ object TomlParser {
         label: String,
         isGroup: Boolean,
     ): Item? {
-        warnUnknownKeys(t, if (isGroup || t.str("type") == ItemType.Chat.key) ITEM_KEYS + setOf("item", "group") else ITEM_KEYS, label, warnings)
+        warnUnknownKeys(t, ITEM_KEYS, label, warnings)
         val typeKey = t.str("type")
         if (!isGroup && typeKey == ItemType.Group.key) {
             warnings += AppText.get(R.string.cfg_type_group_renamed, label)
@@ -841,21 +844,7 @@ object TomlParser {
                 true
             }
         }
-        val parsedChildren = if (isGroup || type == ItemType.Chat) {
-            parseChildren(t, warnings, ids, "$label \"$title\"")
-        } else {
-            emptyList()
-        }
-        // Chat: menu chỉ có công tắc bật / tắt (switch, checkbox); loại khác bỏ và báo cảnh báo.
-        val children = if (type != ItemType.Chat) {
-            parsedChildren
-        } else {
-            parsedChildren.filter { child ->
-                val ok = child.type == ItemType.Switch || child.type == ItemType.Checkbox
-                if (!ok) warnings += AppText.get(R.string.cfg_chat_item_unsupported, label, child.type.key, child.title)
-                ok
-            }
-        }
+        val children = if (isGroup) parseChildren(t, warnings, ids, "$label \"$title\"") else emptyList()
 
         return Item(
             type = type,
@@ -894,7 +883,8 @@ object TomlParser {
             step = step,
             tab = t.str("tab")?.takeIf { it.isNotBlank() },
             page = t.str("page")?.takeIf { it.isNotBlank() },
-            dialog = dialog && t.str("page").isNullOrBlank().not(),
+            // Chat: `page` là trang menu của nút trái thanh nhập, luôn mở dạng dialog (không cần style).
+            dialog = (dialog || type == ItemType.Chat) && t.str("page").isNullOrBlank().not(),
             children = children,
             divider = divider,
             multi = multi,
@@ -911,6 +901,8 @@ object TomlParser {
             fullscreen = fullscreen,
             htmlShell = if (isHtml && t.str("shell") != null) shell else null,
             greeting = if (type == ItemType.Chat) t.str("greeting")?.takeIf { it.isNotBlank() } else null,
+            greetingSh = if (type == ItemType.Chat) t.str("greeting-sh")?.takeIf { it.isNotBlank() } else null,
+            botName = if (type == ItemType.Chat) t.str("name")?.takeIf { it.isNotBlank() } else null,
             foldStderr = foldStderr,
         )
     }
@@ -1157,6 +1149,6 @@ object ConfigRepository {
     }
 
     private fun links(items: List<Item>): List<Item> = items.flatMap {
-        if (it.type == ItemType.Group) links(it.children) else if (it.type == ItemType.Link) listOf(it) else emptyList()
+        if (it.type == ItemType.Group) links(it.children) else if (it.type == ItemType.Link || (it.type == ItemType.Chat && it.page != null)) listOf(it) else emptyList()
     }
 }

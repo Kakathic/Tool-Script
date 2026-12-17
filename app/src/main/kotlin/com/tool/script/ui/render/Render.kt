@@ -3,6 +3,7 @@ package com.tool.script.ui.render
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
 import com.tool.script.ChatActivity
+import com.tool.script.ui.chat.ChatMenu
 import com.tool.script.TerminalActivity
 import com.tool.script.HtmlActivity
 import com.tool.script.ui.html.HtmlContext
@@ -202,11 +203,13 @@ class RenderEnv(
     val executor: ShellExecutor = ExecutorManager.current,
     /** Kết quả các lệnh `-sh` (visible / readonly / lock). Dialog dùng chung bản của trang để không chạy lại. */
     val flags: ShellFlags = ShellFlags(store, scope) { executor.exec(it, FLAG_TIMEOUT_SEC) },
+    /** Trang con theo khóa [pageKey] (thẻ `chat` lấy trang menu của nó). */
+    val pageOf: (String) -> com.tool.script.config.SubPage? = { null },
 ) {
     var confirm by mutableStateOf<ConfirmRequest?>(null)
 
     /** Bản dùng trong dialog: cùng kho biến, nhưng item chỉ đổi biến, không chạy lệnh. */
-    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, executor = executor, flags = flags)
+    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, executor = executor, flags = flags, pageOf = pageOf)
 
     /** `refresh` đã được gộp lúc đọc TOML thành các id và lệnh `-sh` trong cùng trang: đọc lại `get` và chạy lại `-sh` của chúng. */
     private fun refresh(item: Item) {
@@ -362,7 +365,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.SubApp -> SubAppItem(item, env, modifier, enabled, inGroup)
             ItemType.Url -> UrlItem(item, env, modifier, enabled, inGroup)
             ItemType.Terminal -> TerminalItem(item, modifier, enabled, inGroup)
-            ItemType.Chat -> ChatItem(item, modifier, enabled, inGroup)
+            ItemType.Chat -> ChatItem(item, env, modifier, enabled, inGroup)
             ItemType.WebPage -> WebPageItem(item, env, modifier, enabled, inGroup)
             ItemType.Html -> HtmlCardItem(item, env, modifier, inGroup)
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
@@ -1503,7 +1506,7 @@ private fun TerminalItem(item: Item, modifier: Modifier, enabled: Boolean, inGro
  * các phiên đang chạy script vẫn chạy nền. Xem [ChatActivity].
  */
 @Composable
-private fun ChatItem(item: Item, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+private fun ChatItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val context = LocalContext.current
     ItemSurface(modifier, inGroup) {
         BasicComponent(
@@ -1519,7 +1522,11 @@ private fun ChatItem(item: Item, modifier: Modifier, enabled: Boolean, inGroup: 
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 )
             },
-            onClick = withTapHaptic { ChatActivity.open(context, item) },
+            onClick = withTapHaptic {
+                // Trang menu (khai báo `page`): đưa kho biến và các item cho ChatActivity dựng dialog.
+                val page = item.pageKey()?.let(env.pageOf)
+                ChatActivity.open(context, item, page?.let { ChatMenu(env.asVarsOnly(), it.items) })
+            },
         )
     }
 }
