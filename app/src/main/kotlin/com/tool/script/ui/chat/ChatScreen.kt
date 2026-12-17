@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import com.tool.script.ui.main.barBlur
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
@@ -508,13 +513,24 @@ private fun MenuDialog(show: Boolean, group: ChatGroup, onDismiss: () -> Unit) {
 
 @Composable
 private fun RenameDialog(show: Boolean, session: ChatSession, onResult: (String?) -> Unit) {
-    var name by remember(show, session.chatId) { mutableStateOf(session.name) }
+    // Chọn sẵn toàn bộ tên cũ để gõ đè luôn.
+    var name by remember(show, session.chatId) { mutableStateOf(TextFieldValue(session.name, TextRange(0, session.name.length))) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Hộp thoại hiện xong thì lấy focus và bật bàn phím.
+    LaunchedEffect(show) {
+        if (show) {
+            delay(250)
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+    }
     FitDialog(show = show, onDismissRequest = { onResult(null) }, title = stringResource(R.string.chat_rename), autoBottomMargin = true) {
         Column(Modifier.fillMaxWidth()) {
             AppTextField(
                 value = name,
                 onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 label = stringResource(R.string.chat_rename_hint),
                 singleLine = true,
                 insideMargin = DpSize(14.dp, 12.dp),
@@ -522,7 +538,7 @@ private fun RenameDialog(show: Boolean, session: ChatSession, onResult: (String?
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogButton(text = stringResource(R.string.action_cancel), onClick = { onResult(null) }, modifier = Modifier.weight(1f))
-                DialogButton(text = stringResource(R.string.action_confirm), onClick = { onResult(name) }, modifier = Modifier.weight(1f), primary = true)
+                DialogButton(text = stringResource(R.string.action_confirm), onClick = { onResult(name.text) }, modifier = Modifier.weight(1f), primary = true)
             }
         }
     }
