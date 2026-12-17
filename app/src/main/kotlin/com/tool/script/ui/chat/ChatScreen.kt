@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -342,7 +341,7 @@ private fun AnswerBubble(message: ChatMessage, name: String, fold: Boolean, dark
             Row(
                 Modifier
                     .clip(chip)
-                    .border(1.dp, scheme.onSurfaceVariantSummary.copy(alpha = 0.5f), chip)
+                    .background(scheme.surfaceContainerHighest)
                     .clickable { expanded = !expanded }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
