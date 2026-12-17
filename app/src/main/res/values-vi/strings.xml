@@ -210,7 +210,7 @@
     <string name="notice_channel_chat">Chat chạy nền</string>
     <string name="chat_you">Bạn</string>
     <string name="chat_title">Chat</string>
-    <string name="chat_new">Tạo phiên</string>
+    <string name="chat_new">Tạo phiên mới</string>
     <string name="chat_rename">Đổi tên phiên</string>
     <string name="chat_close">Đóng phiên hiện tại</string>
     <string name="chat_sessions">Phiên chat</string>

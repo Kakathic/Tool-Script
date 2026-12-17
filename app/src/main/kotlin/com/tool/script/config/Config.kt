@@ -147,6 +147,8 @@ data class Item(
     // chat: lệnh shell in lời chào (cả đầu ra, chạy mỗi lần mở trang; lỗi hoặc rỗng thì dùng greeting) và tên hiện trên bong bóng của chat (mặc định title)
     val greetingSh: String? = null,
     val botName: String? = null,
+    // chat: lệnh shell chạy khi đóng một phiên (trước khi xóa thư mục phiên)
+    val closeSh: String? = null,
     val foldStderr: Boolean = true,
 ) : Conditions
 
@@ -315,7 +317,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
-        "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "name", "fold-stderr",
+        "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "close-sh", "name", "fold-stderr",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -902,6 +904,7 @@ object TomlParser {
             htmlShell = if (isHtml && t.str("shell") != null) shell else null,
             greeting = if (type == ItemType.Chat) t.str("greeting")?.takeIf { it.isNotBlank() } else null,
             greetingSh = if (type == ItemType.Chat) t.str("greeting-sh")?.takeIf { it.isNotBlank() } else null,
+            closeSh = if (type == ItemType.Chat) t.str("close-sh")?.takeIf { it.isNotBlank() } else null,
             botName = if (type == ItemType.Chat) t.str("name")?.takeIf { it.isNotBlank() } else null,
             foldStderr = foldStderr,
         )

@@ -41,6 +41,7 @@ class ChatDef(
     val greeting: String?,
     val greetingSh: String?,
     val botName: String?,
+    val closeSh: String?,
     val script: String,
     val foldStderr: Boolean,
 ) {
@@ -50,6 +51,7 @@ class ChatDef(
         put("greeting", greeting.orEmpty())
         put("greetingSh", greetingSh.orEmpty())
         put("botName", botName.orEmpty())
+        put("closeSh", closeSh.orEmpty())
         put("script", script)
         put("fold", foldStderr)
     }.toString()
@@ -61,6 +63,7 @@ class ChatDef(
             greeting = item.greeting,
             greetingSh = item.greetingSh,
             botName = item.botName,
+            closeSh = item.closeSh,
             script = item.script.orEmpty(),
             foldStderr = item.foldStderr,
         )
@@ -73,6 +76,7 @@ class ChatDef(
                 greeting = o.optString("greeting").takeIf { it.isNotEmpty() },
                 greetingSh = o.optString("greetingSh").takeIf { it.isNotEmpty() },
                 botName = o.optString("botName").takeIf { it.isNotEmpty() },
+                closeSh = o.optString("closeSh").takeIf { it.isNotEmpty() },
                 script = o.getString("script"),
                 foldStderr = o.optBoolean("fold", true),
             )
@@ -274,8 +278,11 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
 
     /** Đóng phiên: dừng script nếu đang chạy, xóa lịch sử và thư mục của phiên; đóng phiên cuối thì tự tạo phiên trống mới. */
     fun close(session: ChatSession) {
-        session.job?.cancel()
+        val job = session.job
+        job?.cancel()
         val dir = File(baseDir, session.chatId)
+        val closeSh = def.closeSh
+        val menu = ChatManager.menu(def.key)
         sessions.remove(session)
         if (sessions.isEmpty()) {
             create()
@@ -286,6 +293,17 @@ class ChatGroup(private val app: Context, var def: ChatDef) {
         // Xóa bằng chính trình thực thi của app: thư mục do script chạy root tạo ra thì app thường không xóa được.
         if (session.chatId.all { it.isDigit() }) {
             scope.launch {
+                // Chờ script của phiên dừng hẳn, chạy `close-sh` (còn thấy thư mục phiên) rồi mới xóa thư mục.
+                job?.join()
+                if (closeSh != null) {
+                    val vars = LinkedHashMap<String, String>()
+                    vars["CHAT_ID"] = session.chatId
+                    vars["CACHE_DIR"] = baseDir.path
+                    vars["CHAT_DIR"] = dir.path
+                    vars["CHAT_INBOX"] = File(dir, "inbox").path
+                    menu?.let { m -> m.ids.forEach { id -> vars[id] = m.env.store[id] } }
+                    withContext(Dispatchers.IO) { runCatching { ExecutorManager.current.exec(ShellText.withEnv(closeSh, vars), 30) } }
+                }
                 withContext(Dispatchers.IO) { runCatching { ExecutorManager.current.exec("rm -rf " + ShellText.quote(dir.path), 30) } }
             }
         }

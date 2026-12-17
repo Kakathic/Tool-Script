@@ -1,5 +1,5 @@
 # type = "chat": bấm thẻ mở trang chat; mỗi phiên chạy `script` một lần cho mỗi câu hỏi, với CHAT_ID riêng.
-# Trường riêng: script (bắt buộc), page (trang menu), greeting (lời chào đầu phiên), greeting-sh (lệnh in lời chào), name (tên trên bong bóng chat), fold-stderr (true = thu gọn khối tiến trình).
+# Trường riêng: script (bắt buộc), page (trang menu), greeting (lời chào đầu phiên), greeting-sh (lệnh in lời chào), close-sh (lệnh chạy khi đóng phiên), name (tên trên bong bóng chat), fold-stderr (true = thu gọn khối tiến trình).
 # page = trang menu (mở dạng dialog) của nút Menu; giá trị các item trong đó truyền cho script qua biến môi trường `id`.
 # Script nhận: TASK (câu hỏi), CHAT_ID, CACHE_DIR, CHAT_DIR, CHAT_INBOX (thư mục nhận tin gửi thêm khi đang chạy).
 # stdout = câu trả lời, stderr = tiến trình.
@@ -24,4 +24,5 @@ echo "Bạn hỏi: $TASK"
 [ "$demo_upper" = 1 ] && echo "(chế độ in hoa: $(echo "$TASK" | tr a-z A-Z))"
 echo "Phiên $CHAT_ID" >&2
 '''
+close-sh = 'echo "đóng phiên $CHAT_ID" >> "$CACHE_DIR/closed.log"'
 page     = "pages/types/chat_menu.toml"
