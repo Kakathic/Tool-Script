@@ -192,12 +192,13 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
         add(MenuRow(stringResource(R.string.chat_new), icon = AppIcons.BarAdd) { group.create() })
         add(MenuRow(stringResource(R.string.chat_rename), icon = AppIcons.BarEdit) { showRename = true })
         add(MenuRow(stringResource(R.string.chat_close), icon = AppIcons.BarClose) { showClose = true })
-        group.sorted().forEach { s ->
+        group.sorted().forEachIndexed { i, s ->
             val label = if (s.unread && s.chatId != group.selectedId) "● " + s.name else s.name
             add(
                 MenuRow(
                     label,
                     selected = s.chatId == group.selectedId,
+                    dividerBefore = i == 0,
                     icon = if (s.busy) AppIcons.BarRestart else AppIcons.BarTerminal,
                 ) { group.select(s) },
             )
