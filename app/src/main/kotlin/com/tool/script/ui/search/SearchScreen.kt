@@ -59,7 +59,7 @@ fun SearchDialog(
     onDismiss: () -> Unit,
     onPick: (SearchEntry) -> Unit,
 ) {
-    ToolbarFullScreen(show = show, title = stringResource(R.string.search_title), onDismiss = onDismiss) {
+    ToolbarFullScreen(show = show, title = stringResource(R.string.search_title), onDismiss = onDismiss, flatBar = true) {
         SearchContent(index, historyKey, onPick)
     }
 }

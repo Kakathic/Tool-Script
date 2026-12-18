@@ -69,9 +69,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.lazy.items
+import com.tool.script.ui.search.LocalSearchFlash
 import com.tool.script.ui.search.LocalSearchFocus
 import com.tool.script.ui.search.SearchDialog
 import com.tool.script.ui.search.SearchEntry
@@ -365,7 +364,7 @@ fun MainScreen(
         stack = entry.route
         if (entry.route.isEmpty()) pendingTab = entry.tabIndex
         searchNonce++
-        searchFocus = SearchFocus(entry.file, entry.top, searchNonce)
+        searchFocus = SearchFocus(entry.file, entry.top, entry.item, searchNonce)
     }
     val searchHost = remember(searchFocus) { SearchFocusHost(searchFocus) { done -> if (searchFocus === done) searchFocus = null } }
 
@@ -1306,7 +1305,7 @@ private fun PageList(
     val searchHost = LocalSearchFocus.current
     val searchFocus = searchHost?.focus
     val currentList by rememberUpdatedState(list)
-    var flashIndex by remember { mutableIntStateOf(-1) }
+    var flashItem by remember { mutableStateOf<com.tool.script.config.Item?>(null) }
     val headerCount = (if (appBanner != null) 1 else 0) + (if (showWarnings) 1 else 0) + (if (error != null) 1 else 0)
     LaunchedEffect(searchFocus) {
         if (searchFocus == null || searchFocus.file != file) return@LaunchedEffect
@@ -1314,12 +1313,13 @@ private fun PageList(
         val target = currentList.indexOfFirst { it === searchFocus.top }
         if (target >= 0) {
             listState.animateScrollToItem(target + headerCount)
-            flashIndex = target
+            flashItem = searchFocus.item
             delay(SEARCH_FLASH_MS)
-            flashIndex = -1
+            flashItem = null
         }
         searchHost?.onDone(searchFocus)
     }
+    CompositionLocalProvider(LocalSearchFlash provides flashItem) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
@@ -1337,21 +1337,11 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        itemsIndexed(list) { index, item ->
-            // Nháy sáng mục vừa tìm thấy: lớp màu chủ đạo phủ lên thẻ, sáng nhanh rồi mờ dần.
-            val flashing = index == flashIndex
-            val flash by animateFloatAsState(if (flashing) 1f else 0f, tween(if (flashing) 220 else 700), label = "searchFlash")
-            val flashColor = MiuixTheme.colorScheme.primary
-            Box(
-                Modifier.drawWithContent {
-                    drawContent()
-                    if (flash > 0f) drawRoundRect(flashColor.copy(alpha = 0.22f * flash), cornerRadius = CornerRadius(16.dp.toPx()))
-                },
-            ) {
-                // Thẻ html giữ nguyên khi quay lại từ nền để không mất trạng thái trang / lệnh đang chạy.
-                if (item.hasHtmlCard()) ItemRenderer(item, env) else key(resumeEpoch) { ItemRenderer(item, env) }
-            }
+        items(list) { item ->
+            // Thẻ html giữ nguyên khi quay lại từ nền để không mất trạng thái trang / lệnh đang chạy.
+            if (item.hasHtmlCard()) ItemRenderer(item, env) else key(resumeEpoch) { ItemRenderer(item, env) }
         }
+    }
     }
 }
 

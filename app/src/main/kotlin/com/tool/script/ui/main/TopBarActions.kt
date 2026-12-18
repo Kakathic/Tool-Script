@@ -322,6 +322,8 @@ fun ToolbarFullScreen(
     show: Boolean,
     title: String,
     onDismiss: () -> Unit,
+    // true = luôn dùng thanh trên phẳng (nền mờ đặc nhẹ) kể cả khi bật giao diện kính, không dùng GlassTopAppBar blur (trang Tìm kiếm).
+    flatBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val requests = LocalBlurRequests.current
@@ -340,7 +342,7 @@ fun ToolbarFullScreen(
         val base = MiuixTheme.colorScheme.background
         val glass = LocalGlassEnabled.current
         val scrollState = rememberScrollState()
-        if (glass) {
+        if (glass && !flatBar) {
             // Giao diện kính: thanh trên là GlassTopAppBar của Miuix (nút X dạng viên kính, nền mờ dần khi nội dung cuộn qua phía dưới),
             // nội dung cuộn tràn lên dưới thanh để có gì đó cho kính làm mờ.
             // Tắt "Làm mờ nền" (requests = null) thì vẫn là thanh kính nhưng không blur.
@@ -510,6 +512,15 @@ fun MenuDialog(
     pendingDelete?.let { lastDelete = it }
     SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge, titleAction = {
         // Nút Tìm kiếm tròn cùng hàng với tiêu đề Menu: đóng ngăn rồi mở trang Tìm kiếm.
+        Text(
+            text = stringResource(R.string.search_title),
+            fontSize = 15.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.clickable {
+                onDismiss()
+                onOpenSearch()
+            },
+        )
         TopBarIcon(icon = AppIcons.BarSearch, description = stringResource(R.string.search_title), onClick = {
             onDismiss()
             onOpenSearch()

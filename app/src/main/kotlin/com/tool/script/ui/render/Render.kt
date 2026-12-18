@@ -3,6 +3,9 @@ package com.tool.script.ui.render
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
 import com.tool.script.ChatActivity
+import com.tool.script.ui.search.LocalSearchFlash
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import com.tool.script.ui.chat.ChatMenu
 import com.tool.script.TerminalActivity
 import com.tool.script.HtmlActivity
@@ -62,6 +65,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -348,7 +352,17 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
     val modifier = Modifier
         .fillMaxWidth()
         .alpha(if (enabled) 1f else 0.4f)
-    Box(Modifier.fillMaxWidth()) {
+    // Tìm kiếm: chỉ chính item khớp nháy sáng (item trong group thì chỉ dòng đó, không phủ cả group và tiêu đề group).
+    val flashing = LocalSearchFlash.current === rawItem
+    val flash by animateFloatAsState(if (flashing) 1f else 0f, tween(if (flashing) 220 else 700), label = "searchFlash")
+    val flashColor = MiuixTheme.colorScheme.primary
+    val flashRadius = if (inGroup) 10.dp else 16.dp
+    Box(
+        Modifier.fillMaxWidth().drawWithContent {
+            drawContent()
+            if (flash > 0f) drawRoundRect(flashColor.copy(alpha = 0.22f * flash), cornerRadius = CornerRadius(flashRadius.toPx()))
+        },
+    ) {
         when (item.type) {
             ItemType.Text -> TextItem(item, modifier, inGroup)
             ItemType.Group -> Unit
