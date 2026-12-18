@@ -233,7 +233,7 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
 }
 
 /** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
-private val IconMenuDividerGap = 0.dp
+private val IconMenuDividerGap = 2.dp
 
 /** Chiều rộng tối đa của menu kính [IconGlassMenu] (mặc định Miuix 288dp); popup vẫn tự co theo dòng dài nhất và vùng an toàn của màn hình. */
 private val IconMenuMaxWidth = 400.dp

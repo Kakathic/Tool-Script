@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -100,7 +101,7 @@ import com.tool.script.ui.theme.AppTextField
 import com.tool.script.ui.theme.LocalGlassEnabled
 import com.tool.script.ui.theme.ThemePrefs
 import com.tool.script.ui.theme.ToolScriptTheme
-import com.tool.script.ui.theme.isDarkTheme
+import com.tool.script.ui.theme.ThemeMode
 import com.tool.script.util.AppIcons
 import com.tool.script.util.LanguagePrefs
 import com.tool.script.util.Util
@@ -203,20 +204,18 @@ fun TerminalHost(activity: ComponentActivity, backdropEpoch: Int, prefsEpoch: In
     val haptic by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadHaptic(context)) }
     val blur by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadBlur(context)) }
     val glass by remember(prefsEpoch) { mutableStateOf(ThemePrefs.loadGlass(context)) }
-    val dark = isDarkTheme(themeMode)
-    DisposableEffect(dark) {
-        val barStyle = if (dark) {
-            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        }
+    // Terminal luôn ở giao diện tối (nền đen) bất kể app đang sáng hay tối; giữ Màu động nếu người dùng đang bật.
+    // Ngoại lệ: các menu bật ra từ thanh trên vẫn theo giao diện app (themeMode), xem [TerminalScreen].
+    val terminalMode = if (themeMode.monet) ThemeMode.MonetDark else ThemeMode.Dark
+    DisposableEffect(Unit) {
+        val barStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         activity.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         onDispose { }
     }
     CompositionLocalProvider(*localeProviders, LocalNavigationEventDispatcherOwner provides activity, LocalBackdropEpoch provides backdropEpoch) {
-        ToolScriptTheme(themeMode, haptic) {
+        ToolScriptTheme(terminalMode, haptic) {
             ProvideCorrectWindowSize {
-                TerminalScreen(group = group, title = title, blurEnabled = blur, glassEnabled = glass, onClose = onClose)
+                TerminalScreen(group = group, title = title, blurEnabled = blur, glassEnabled = glass, appThemeMode = themeMode, appHaptic = haptic, onClose = onClose)
             }
         }
     }
@@ -258,7 +257,7 @@ private fun resolve(c: Int, default: Int): Int = when {
  * Thanh trên chỉ có tiêu đề (không có mũi tên, thoát bằng nút Back hệ thống) và hai menu: danh sách phiên (Phiên mới, Đóng phiên, Đóng tất cả từ 2 phiên) và menu ba chấm.
  */
 @Composable
-private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, onClose: () -> Unit) {
+private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boolean, glassEnabled: Boolean, appThemeMode: ThemeMode, appHaptic: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scheme = MiuixTheme.colorScheme
@@ -469,17 +468,21 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                         }
 
                         if (barVisible) {
-                            AppTopBar(
-                                title = title,
-                                backdrop = listBackdrop,
-                                scrolled = false,
-                                actions = {
-                                    FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
-                                    FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
-                                },
-                            )
-                            FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
-                            FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                            val barActions: @Composable RowScope.() -> Unit = {
+                                FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
+                                FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
+                            }
+                            if (glassEnabled && isBlurSupported()) {
+                                AppTopBar(title = title, backdrop = listBackdrop, scrolled = false, actions = barActions)
+                            } else {
+                                // Tắt kính: thanh trên luôn nền đen (khớp nền terminal); không blur để không bị pha màu surface.
+                                AppTopBar(title = title, backdrop = null, scrolled = false, containerColor = TermBg, actions = barActions)
+                            }
+                            // Ngoại lệ: hai menu của thanh trên theo giao diện của app chứ không ép tối.
+                            ToolScriptTheme(appThemeMode, appHaptic) {
+                                FileGlassMenuHost(tabRows, tabState, listBackdrop, AppIcons.BarTabs, 22.dp)
+                                FileGlassMenuHost(moreRows, moreState, listBackdrop, AppIcons.FabMenu, 22.dp)
+                            }
                         }
                     }
                 }

@@ -755,6 +755,7 @@ internal fun AppTopBar(
     leading: (@Composable () -> Unit)? = null,
     backdrop: LayerBackdrop? = null,
     scrolled: Boolean = false,
+    containerColor: Color? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (LocalGlassEnabled.current) {
@@ -798,7 +799,7 @@ internal fun AppTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
+            .background(containerColor ?: if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
             .height(56.dp)
             .padding(start = if (hasLeading) 4.dp else 16.dp, end = 8.dp),
