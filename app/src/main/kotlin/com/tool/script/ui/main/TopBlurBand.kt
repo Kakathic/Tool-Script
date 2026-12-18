@@ -76,7 +76,7 @@ fun TopBlurFrame(
         modifier = modifier,
         content = {
             // Tắt "Làm mờ nền" (không có backdrop): vẫn phủ màu nền mờ dần ở đỉnh thanh, không blur.
-            if (backdrop != null) TopBlurBand(backdrop = backdrop, shown = shown, barPx = barPx, endPx = endPx, tint = tint) else TopScrimBand(shown = shown, tint = tint)
+            if (backdrop != null) TopBlurBand(backdrop = backdrop, shown = shown, barPx = barPx, endPx = endPx, tint = tint) else TopScrimBand(shown = shown, barPx = barPx, endPx = endPx)
             Box(Modifier.onSizeChanged { barPx = it.height }) { content() }
         },
     ) { measurables, constraints ->
@@ -91,16 +91,15 @@ fun TopBlurFrame(
     }
 }
 
-/** Dải phủ màu nền (surface) đặc dần về đỉnh, mờ dần về đáy: bản không blur của [TopBlurBand]. */
+/** Dải phủ màu nền (surface) không blur ([TopBlurBand] khi tắt làm mờ nền): đặc gần như hoàn toàn suốt chiều cao thanh rồi mờ dần về trong suốt ở đoạn end dưới đáy thanh. */
 @Composable
-private fun TopScrimBand(shown: Float, tint: Float) {
+private fun TopScrimBand(shown: Float, barPx: Int, endPx: Int) {
     val surface = MiuixTheme.colorScheme.surface
-    val scrim = remember(surface, tint) {
+    val barFraction = if (barPx > 0) barPx.toFloat() / (barPx + endPx) else 0.8f
+    val scrim = remember(surface, barFraction) {
         Brush.verticalGradient(
-            0f to surface.copy(alpha = tint),
-            0.35f to surface.copy(alpha = tint * 0.85f),
-            0.65f to surface.copy(alpha = tint * 0.45f),
-            0.88f to surface.copy(alpha = tint * 0.12f),
+            0f to surface,
+            barFraction to surface.copy(alpha = 0.96f),
             1f to Color.Transparent,
         )
     }
