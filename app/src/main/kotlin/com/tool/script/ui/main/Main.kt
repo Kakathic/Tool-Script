@@ -727,6 +727,7 @@ fun MainScreen(
                 MenuDialog(
                     show = showMenu,
                     onDismiss = { showMenu = false },
+                    title = config.app.name,
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onDeleteLog = { feedback.deleteLog(it) },

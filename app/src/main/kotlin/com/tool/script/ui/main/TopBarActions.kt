@@ -506,6 +506,8 @@ fun SettingsDialog(
 fun MenuDialog(
     show: Boolean,
     onDismiss: () -> Unit,
+    // Tiêu đề ngăn menu: tên app (app chính hoặc app phụ đang mở).
+    title: String,
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
     onDeleteLog: (LogEntry) -> Unit,
@@ -518,7 +520,7 @@ fun MenuDialog(
     var pendingDelete by remember { mutableStateOf<LogEntry?>(null) }
     var lastDelete by remember { mutableStateOf<LogEntry?>(null) }
     pendingDelete?.let { lastDelete = it }
-    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge, titleAction = {
+    SideDrawer(show = show, onDismissRequest = onDismiss, title = title, widthFraction = MENU_WINDOW_FRACTION, edge = edge, titleAction = {
         // Nút Tìm kiếm cùng hàng với tiêu đề Menu: một viên thuốc chứa cả chữ và icon; bấm đóng ngăn rồi mở trang Tìm kiếm.
         Row(
             modifier = Modifier
