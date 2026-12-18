@@ -515,13 +515,11 @@ fun MenuDialog(
                 onDismiss()
                 onOpenFiles()
             }
-            SettingsRowDivider()
             // Mục thứ hai: mở Terminal (Activity riêng, phiên "menu"), đóng menu trước.
             PowerRow(AppIcons.BarTerminal, stringResource(R.string.terminal_title)) {
                 onDismiss()
                 onOpenTerminal()
             }
-            SettingsRowDivider()
             ScriptLogGroup(
                 logs = logs,
                 onOpenLog = { entry ->
@@ -599,7 +597,6 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
                     SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
                 } else {
                     logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
-                        if (index > 0) SettingsRowDivider()
                         // Nhấn giữ: menu thả xuống Mở / Sao chép log / Xóa. Log đang chạy không xóa được nên không có mục Xóa.
                         val menu = buildList {
                             add(LogMenuItem(stringResource(R.string.action_open)) { onOpenLog(entry) })
@@ -684,13 +681,13 @@ internal fun buildPowerRows(
     if (hasRoot) {
         // Dải ngăn cách dưới "Khởi động lại": tách nhóm Tắt máy / Khởi động lại khỏi nhóm khởi động vào recovery / bootloader.
         PowerAction.entries.map { action ->
-            MenuRow(stringResource(action.labelRes), icon = action.icon) { onDeviceAction(action) }
+            MenuRow(stringResource(action.labelRes), dividerBefore = action == PowerAction.Recovery, icon = action.icon) { onDeviceAction(action) }
         }
     } else {
         listOf(
             MenuRow(stringResource(R.string.power_restart_app), icon = AppIcons.BarRestart, onClick = onRestartApp),
             MenuRow(stringResource(R.string.power_close_app), icon = AppIcons.BarClose, onClick = onCloseApp),
-            MenuRow(stringResource(R.string.power_need_root), enabled = false, icon = AppIcons.BarLock) {},
+            MenuRow(stringResource(R.string.power_need_root), dividerBefore = true, enabled = false, icon = AppIcons.BarLock) {},
         )
     }
 
