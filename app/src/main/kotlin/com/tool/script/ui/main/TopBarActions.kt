@@ -516,20 +516,29 @@ fun MenuDialog(
     var lastDelete by remember { mutableStateOf<LogEntry?>(null) }
     pendingDelete?.let { lastDelete = it }
     SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge, titleAction = {
-        // Nút Tìm kiếm tròn cùng hàng với tiêu đề Menu: đóng ngăn rồi mở trang Tìm kiếm.
-        Text(
-            text = stringResource(R.string.search_title),
-            fontSize = 15.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.clickable {
-                onDismiss()
-                onOpenSearch()
-            },
-        )
-        TopBarIcon(icon = AppIcons.BarSearch, description = stringResource(R.string.search_title), onClick = {
-            onDismiss()
-            onOpenSearch()
-        }, circle = true)
+        // Nút Tìm kiếm cùng hàng với tiêu đề Menu: một viên thuốc chứa cả chữ và icon; bấm đóng ngăn rồi mở trang Tìm kiếm.
+        Row(
+            modifier = Modifier
+                .padding(end = 12.dp)
+                .height(36.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.14f))
+                .clickable {
+                    onDismiss()
+                    onOpenSearch()
+                }
+                .padding(start = 14.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = stringResource(R.string.search_title), fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(6.dp))
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarSearch),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+            )
+        }
     }) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
