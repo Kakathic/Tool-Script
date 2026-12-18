@@ -232,14 +232,8 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
     IconGlassMenu(rows, state, backdrop, anchorContent)
 }
 
-/** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
-private val IconMenuDividerGap = 2.dp
-
 /** Chiều rộng tối đa của menu kính [IconGlassMenu] (mặc định Miuix 288dp); popup vẫn tự co theo dòng dài nhất và vùng an toàn của màn hình. */
 private val IconMenuMaxWidth = 400.dp
-
-/** Đệm của dòng phía sát vạch ngăn nhóm (dòng ngay trên: đệm dưới; dòng ngay dưới: đệm trên); các phía khác giữ đệm mặc định của Miuix. */
-private val IconMenuDividerSideGap = 10.dp
 
 /** Menu kính (icon bên trái nhãn nếu có, dấu tick bên phải cho mục đang chọn): cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
 @Composable
@@ -265,17 +259,12 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
                 HorizontalDivider(
                     modifier = Modifier.padding(
                         horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
-                        vertical = IconMenuDividerGap,
+                        vertical = GlassPopupDefaults.DividerPaddingVertical,
                     ),
                     thickness = 1.dp,
                 )
             }
-            IconGlassItem(
-                row = row,
-                tightTop = row.dividerBefore && index > 0,
-                tightBottom = rows.getOrNull(index + 1)?.dividerBefore == true,
-                reserveTick = reserveTick,
-            ) {
+            IconGlassItem(row = row, reserveTick = reserveTick) {
                 state.open = false
                 row.onClick()
             }
@@ -285,11 +274,7 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
 
 /** Một dòng của [IconGlassMenu]: kích thước, lề và hiệu ứng nhấn theo GlassPopupItem; icon vẽ bằng AsyncImage cùng màu chữ. */
 @Composable
-private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean, reserveTick: Boolean, onClick: () -> Unit) {
-    val topPad = if (tightTop) IconMenuDividerSideGap else GlassPopupDefaults.ItemPaddingVertical
-    val bottomPad = if (tightBottom) IconMenuDividerSideGap else GlassPopupDefaults.ItemPaddingVertical
-    // Chiều cao tối thiểu giảm đúng phần đệm bớt đi, nếu không chữ vẫn bị căn giữa trong 44dp và khoảng trống không đổi.
-    val minHeight = GlassPopupDefaults.ItemMinHeight - (GlassPopupDefaults.ItemPaddingVertical - topPad) - (GlassPopupDefaults.ItemPaddingVertical - bottomPad)
+private fun IconGlassItem(row: MenuRow, reserveTick: Boolean, onClick: () -> Unit) {
     val pressedColor = GlassPopupDefaults.itemPressedColor()
     val itemShape = remember { RoundedCornerShape(GlassPopupDefaults.ItemPressRadius) }
     val indication = remember(pressedColor) { MiuixIndication(color = pressedColor.copy(alpha = 1f), pressAlpha = pressedColor.alpha) }
@@ -302,15 +287,15 @@ private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean,
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = minHeight)
+            .heightIn(min = GlassPopupDefaults.ItemMinHeight)
             .padding(horizontal = GlassPopupDefaults.ItemPressInset)
             .clip(itemShape)
             .selectable(selected = row.selected, enabled = row.enabled, interactionSource = remember { MutableInteractionSource() }, indication = indication) { onClick() }
             .padding(
                 start = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
                 end = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
-                top = topPad,
-                bottom = bottomPad,
+                top = GlassPopupDefaults.ItemPaddingVertical,
+                bottom = GlassPopupDefaults.ItemPaddingVertical,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
