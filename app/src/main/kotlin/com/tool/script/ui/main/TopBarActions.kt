@@ -324,6 +324,8 @@ fun ToolbarFullScreen(
     onDismiss: () -> Unit,
     // true = luôn dùng thanh trên phẳng (nền mờ đặc nhẹ) kể cả khi bật giao diện kính, không dùng GlassTopAppBar blur (trang Tìm kiếm).
     flatBar: Boolean = false,
+    // Phần cố định dưới thanh trên (không cuộn theo nội dung), ví dụ ô tìm kiếm; khác null thì luôn dùng thanh phẳng.
+    header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val requests = LocalBlurRequests.current
@@ -342,7 +344,7 @@ fun ToolbarFullScreen(
         val base = MiuixTheme.colorScheme.background
         val glass = LocalGlassEnabled.current
         val scrollState = rememberScrollState()
-        if (glass && !flatBar) {
+        if (glass && !flatBar && header == null) {
             // Giao diện kính: thanh trên là GlassTopAppBar của Miuix (nút X dạng viên kính, nền mờ dần khi nội dung cuộn qua phía dưới),
             // nội dung cuộn tràn lên dưới thanh để có gì đó cho kính làm mờ.
             // Tắt "Làm mờ nền" (requests = null) thì vẫn là thanh kính nhưng không blur.
@@ -412,6 +414,9 @@ fun ToolbarFullScreen(
                     Box(Modifier.align(Alignment.CenterStart)) {
                         TopBarIcon(icon = AppIcons.BarClose, description = stringResource(R.string.action_cancel), onClick = onDismiss, circle = true)
                     }
+                }
+                header?.let { fixed ->
+                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { fixed() }
                 }
                 Column(
                     modifier = Modifier

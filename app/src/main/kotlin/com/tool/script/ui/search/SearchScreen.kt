@@ -48,8 +48,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Trang Tìm kiếm toàn màn hình (mở từ nút kính lúp ở đầu ngăn menu 3 gạch). Ô tìm ở đầu; vừa gõ vừa hiện kết quả khớp (in đậm phần trùng, mục khớp đầu từ lên trước);
- * ô trống thì hiện lịch sử từ khóa ([SearchHistory]). Chạm kết quả: lưu từ khóa vào lịch sử, đóng trang và gọi [onPick].
+ * Trang Tìm kiếm toàn màn hình (mở từ nút kính lúp ở đầu ngăn menu 3 gạch). Ô tìm cố định ngay dưới thanh trên, không cuộn theo kết quả;
+ * vừa gõ vừa hiện kết quả khớp (in đậm phần trùng, mục khớp đầu từ lên trước); ô trống thì hiện lịch sử từ khóa ([SearchHistory]).
+ * Chạm kết quả: lưu từ khóa vào lịch sử, đóng trang và gọi [onPick].
  */
 @Composable
 fun SearchDialog(
@@ -59,48 +60,70 @@ fun SearchDialog(
     onDismiss: () -> Unit,
     onPick: (SearchEntry) -> Unit,
 ) {
-    ToolbarFullScreen(show = show, title = stringResource(R.string.search_title), onDismiss = onDismiss, flatBar = true) {
-        SearchContent(index, historyKey, onPick)
+    val context = LocalContext.current
+    // Trạng thái nằm ngoài ToolbarFullScreen vì ô tìm (header cố định) và danh sách kết quả là hai vùng riêng; mỗi lần mở thì đặt lại.
+    var query by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf(SearchHistory.load(context, historyKey)) }
+    LaunchedEffect(show) {
+        if (show) {
+            query = ""
+            history = SearchHistory.load(context, historyKey)
+        }
+    }
+    val focus = remember { FocusRequester() }
+    val summary = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    ToolbarFullScreen(
+        show = show,
+        title = stringResource(R.string.search_title),
+        onDismiss = onDismiss,
+        flatBar = true,
+        header = {
+            LaunchedEffect(Unit) {
+                delay(280)
+                runCatching { focus.requestFocus() }
+            }
+            val clearIcon: (@Composable () -> Unit)? = if (query.isNotEmpty()) {
+                {
+                    Box(Modifier.size(40.dp).clickable { query = "" }, contentAlignment = Alignment.Center) {
+                        AsyncImage(
+                            model = Util.iconModel(AppIcons.BarClose),
+                            contentDescription = stringResource(R.string.action_cancel),
+                            modifier = Modifier.size(18.dp),
+                            colorFilter = ColorFilter.tint(summary),
+                        )
+                    }
+                }
+            } else null
+            AppTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = stringResource(R.string.search_hint),
+                singleLine = true,
+                insideMargin = DpSize(16.dp, 13.dp),
+                keyboardOptions = KeyboardOptions.Default,
+                trailingIcon = clearIcon,
+            )
+        },
+    ) {
+        SearchResults(index, historyKey, query, history, { query = it }, { history = it }, onPick)
     }
 }
 
 @Composable
-private fun ColumnScope.SearchContent(index: List<SearchEntry>, historyKey: String, onPick: (SearchEntry) -> Unit) {
+private fun ColumnScope.SearchResults(
+    index: List<SearchEntry>,
+    historyKey: String,
+    query: String,
+    history: List<String>,
+    setQuery: (String) -> Unit,
+    setHistory: (List<String>) -> Unit,
+    onPick: (SearchEntry) -> Unit,
+) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
-    var query by remember { mutableStateOf("") }
-    var history by remember { mutableStateOf(SearchHistory.load(context, historyKey)) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(280)
-        runCatching { focus.requestFocus() }
-    }
     val hits = remember(index, query) { searchEntries(index, query) }
     val summary = MiuixTheme.colorScheme.onSurfaceVariantSummary
-
-    val clearIcon: (@Composable () -> Unit)? = if (query.isNotEmpty()) {
-        {
-            Box(Modifier.size(40.dp).clickable { query = "" }, contentAlignment = Alignment.Center) {
-                AsyncImage(
-                    model = Util.iconModel(AppIcons.BarClose),
-                    contentDescription = stringResource(R.string.action_cancel),
-                    modifier = Modifier.size(18.dp),
-                    colorFilter = ColorFilter.tint(summary),
-                )
-            }
-        }
-    } else null
-
-    AppTextField(
-        value = query,
-        onValueChange = { query = it },
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-        label = stringResource(R.string.search_hint),
-        singleLine = true,
-        insideMargin = DpSize(16.dp, 13.dp),
-        keyboardOptions = KeyboardOptions.Default,
-        trailingIcon = clearIcon,
-    )
 
     when {
         query.isBlank() -> {
@@ -122,14 +145,14 @@ private fun ColumnScope.SearchContent(index: List<SearchEntry>, historyKey: Stri
                             fontSize = 13.sp,
                             modifier = Modifier.clickable {
                                 SearchHistory.clear(context, historyKey)
-                                history = emptyList()
+                                setHistory(emptyList())
                             },
                         )
                     }
                     SettingsCard {
                         history.forEachIndexed { i, word ->
                             if (i > 0) SettingsRowDivider()
-                            HistoryRow(word, onClick = { query = word }, onRemove = { history = SearchHistory.remove(context, historyKey, word) })
+                            HistoryRow(word, onClick = { setQuery(word) }, onRemove = { setHistory(SearchHistory.remove(context, historyKey, word)) })
                         }
                     }
                 }
@@ -140,7 +163,7 @@ private fun ColumnScope.SearchContent(index: List<SearchEntry>, historyKey: Stri
             hits.forEachIndexed { i, hit ->
                 if (i > 0) SettingsRowDivider()
                 HitRow(hit) {
-                    if (query.isNotBlank()) history = SearchHistory.add(context, historyKey, query)
+                    if (query.isNotBlank()) setHistory(SearchHistory.add(context, historyKey, query))
                     keyboard?.hide()
                     onPick(hit.entry)
                 }
