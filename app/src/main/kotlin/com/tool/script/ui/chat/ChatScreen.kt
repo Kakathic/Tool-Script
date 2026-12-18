@@ -89,6 +89,7 @@ import com.tool.script.ui.files.FileMenuButton
 import com.tool.script.ui.files.MenuRow
 import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurRequests
+import com.tool.script.ui.main.BottomBlurEnd
 import com.tool.script.ui.main.BottomBlurFrame
 import com.tool.script.ui.main.DialogBlurScrim
 import com.tool.script.ui.main.FitDialog
@@ -237,7 +238,8 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                                 .imePadding()
                                 .onSizeChanged { inputHeight = it.height },
                         ) {
-                            BottomBlurFrame(listBackdrop, Modifier.fillMaxWidth()) {
+                            // Giao diện kính: dải mờ dần phía trên thanh; giao diện thường: blur đều, mép cắt thẳng (giống thanh trên).
+                            BottomBlurFrame(listBackdrop, Modifier.fillMaxWidth(), end = if (LocalGlassEnabled.current) BottomBlurEnd else 0.dp) {
                                 Column(Modifier.navigationBarsPadding()) {
                                     InputBar(group, session, onMenu = { showMenu = true })
                                 }

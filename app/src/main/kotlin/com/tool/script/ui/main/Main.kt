@@ -794,7 +794,7 @@ internal fun AppTopBar(
         return
     }
     val hasLeading = onBack != null || leading != null
-    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint) {
+    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint, end = 0.dp) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -875,7 +875,7 @@ internal fun LargeTitleTopBar(
         return
     }
     // Giao diện thường: TopAppBar của Miuix (tiêu đề lớn thu nhỏ theo scrollBehavior). Có blur thì nền trong suốt và làm mờ nội dung cuộn phía dưới.
-    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint) {
+    TopBlurFrame(backdrop = backdrop, tint = TopBlurNormalTint, end = 0.dp) {
         TopAppBar(
             title = title,
             color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,

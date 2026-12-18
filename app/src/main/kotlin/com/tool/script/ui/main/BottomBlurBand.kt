@@ -55,6 +55,11 @@ fun BottomBlurFrame(
         Box(modifier.background(MiuixTheme.colorScheme.surface)) { content() }
         return
     }
+    if (end <= 0.dp) {
+        // Không có đoạn mờ dần (giao diện thường): blur đều suốt thanh, mép trên cắt thẳng.
+        Box(modifier.barBlur(backdrop)) { content() }
+        return
+    }
     var barPx by remember { mutableIntStateOf(0) }
     val endPx = with(LocalDensity.current) { end.roundToPx().coerceAtLeast(0) }
     Layout(

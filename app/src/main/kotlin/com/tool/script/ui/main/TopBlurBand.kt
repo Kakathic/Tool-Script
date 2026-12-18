@@ -35,7 +35,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Chiều cao đoạn "end" của dải blur thanh trên: phần mờ giảm dần nằm DƯỚI đáy thanh.
- * 0.dp = blur dừng đúng đáy thanh (mép cắt cứng); tăng số này thì dải mờ dần dài hơn, thẻ cuộn qua bị mờ sâu hơn xuống dưới.
+ * 0.dp = blur đều suốt thanh rồi dừng đúng đáy thanh (mép cắt cứng, không mờ dần); tăng số này thì dải mờ dần dài hơn, thẻ cuộn qua bị mờ sâu hơn xuống dưới.
  */
 val TopBlurEnd = 14.dp
 
@@ -65,6 +65,11 @@ fun TopBlurFrame(
 ) {
     if (backdrop == null) {
         Box(modifier) { content() }
+        return
+    }
+    if (end <= 0.dp) {
+        // Không có đoạn mờ dần (giao diện thường): blur đều suốt thanh, mép dưới cắt thẳng.
+        Box(modifier.barBlur(backdrop)) { content() }
         return
     }
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(100, easing = LinearEasing), label = "topBlurBand")
