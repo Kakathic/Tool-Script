@@ -17,9 +17,10 @@ android {
         minSdk = 24
         targetSdk = 28
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(1)
-        // Tên phiên bản tự theo versionCode (số lần chạy workflow): 596 -> 0.5.96, 1234 -> 0.12.34; truyền -PversionName=... thì dùng giá trị đó.
+        // Tên phiên bản tự theo versionCode (số lần chạy workflow), bỏ chữ số cuối rồi tách 3 số: 596 -> 0.5.9, 604 -> 0.6.0, 1000 -> 1.0.0, 1234 -> 1.2.3.
+        // Truyền -PversionName=... thì dùng giá trị đó.
         versionName = providers.gradleProperty("versionName").getOrElse(
-            providers.gradleProperty("versionCode").map(String::toInt).map { "0.${it / 100}.${it % 100}" }.getOrElse("0.0.1"),
+            providers.gradleProperty("versionCode").map(String::toInt).map { "${it / 1000}.${it / 100 % 10}.${it / 10 % 10}" }.getOrElse("0.0.0"),
         )
         // Thư viện native PTY của Terminal (src/main/cpp/pty.c).
         ndk {
