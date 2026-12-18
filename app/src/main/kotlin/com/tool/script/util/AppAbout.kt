@@ -56,6 +56,9 @@ sealed interface UpdateState {
     /** Đã tải xong, chờ cài ([file] nằm trong cache/updates). */
     data class Downloaded(val update: Available, val file: File) : UpdateState
 
+    /** Đang cài APK bằng root (`pm install`); chỉ có ở chế độ root, cài thường thì hệ thống tự hiện trình cài đặt. */
+    data class Installing(val update: Available, val file: File) : UpdateState
+
     /** Tải lỗi (mất mạng, APK hỏng hoặc không đúng ứng dụng). */
     data class DownloadFailed(val update: Available) : UpdateState
 }
@@ -66,6 +69,7 @@ val UpdateState.pending: UpdateState.Available?
         is UpdateState.Available -> this
         is UpdateState.Downloading -> update
         is UpdateState.Downloaded -> update
+        is UpdateState.Installing -> update
         is UpdateState.DownloadFailed -> update
         else -> null
     }

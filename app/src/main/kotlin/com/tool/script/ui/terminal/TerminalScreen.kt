@@ -89,6 +89,7 @@ import coil3.compose.AsyncImage
 import com.tool.script.R
 import com.tool.script.ui.feedback.spanOf
 import com.tool.script.ui.main.AppTopBar
+import com.tool.script.ui.main.AppTopBarHeight
 import com.tool.script.ui.main.BlurRequests
 import com.tool.script.ui.main.DialogBlurScrim
 import com.tool.script.ui.main.LocalBackdropEpoch
@@ -412,13 +413,16 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().then(if (fullBackdrop != null) Modifier.layerBackdrop(fullBackdrop) else Modifier)) {
                     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    // Chiều cao thanh trên khác nhau theo kiểu: kính = 52dp (Miuix), thường = 56dp; chừa sai thì thanh đè lên dòng đầu của terminal.
+                    val glassBar = glassEnabled && isBlurSupported()
+                    val barHeight = if (glassBar) TopAppBarDefaults.CollapsedHeight else AppTopBarHeight
                     Box(Modifier.fillMaxSize().background(scheme.surface)) {
                         Box(Modifier.fillMaxSize().then(if (listBackdrop != null) Modifier.layerBackdrop(listBackdrop) else Modifier)) {
                             Column(
                                 Modifier
                                     .fillMaxSize()
                                     .background(TermBg)
-                                    .padding(top = if (barVisible) topInset + TopAppBarDefaults.CollapsedHeight else topInset)
+                                    .padding(top = if (barVisible) topInset + barHeight else topInset)
                                     .imePadding()
                                     .navigationBarsPadding(),
                             ) {
@@ -472,7 +476,7 @@ private fun TerminalScreen(group: TerminalGroup, title: String, blurEnabled: Boo
                                 FileMenuButton(tabRows, tabState, stringResource(R.string.terminal_sessions), AppIcons.BarTabs)
                                 FileMenuButton(moreRows, moreState, stringResource(R.string.terminal_more))
                             }
-                            if (glassEnabled && isBlurSupported()) {
+                            if (glassBar) {
                                 AppTopBar(title = title, backdrop = listBackdrop, scrolled = false, actions = barActions)
                             } else {
                                 // Tắt kính: thanh trên luôn nền đen (khớp nền terminal); không blur để không bị pha màu surface.

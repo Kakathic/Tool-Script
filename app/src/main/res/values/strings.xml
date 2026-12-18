@@ -122,6 +122,7 @@
     <string name="update_btn_retry">Retry</string>
     <string name="update_btn_download">Download</string>
     <string name="update_btn_downloading">%1$d%%</string>
+    <string name="update_btn_installing">Installing…</string>
     <string name="update_changes">What\'s new</string>
     <string name="link_github">GitHub</string>
     <string name="link_other">More links</string>

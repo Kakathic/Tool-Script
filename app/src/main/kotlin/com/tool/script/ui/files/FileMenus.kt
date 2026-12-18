@@ -37,6 +37,7 @@ import com.tool.script.util.Util
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -84,8 +85,8 @@ private fun IconMenuRow(row: MenuRow, index: Int, count: Int, onClick: () -> Uni
             .padding(
                 start = 20.dp,
                 end = 28.dp,
-                top = if (index == 0) 16.dp else 12.dp,
-                bottom = if (index == count - 1) 16.dp else 12.dp,
+                top = if (index == 0) DropdownDefaults.FirstLastVerticalPadding else DropdownDefaults.MiddleVerticalPadding,
+                bottom = if (index == count - 1) DropdownDefaults.FirstLastVerticalPadding else DropdownDefaults.MiddleVerticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,9 +112,15 @@ private fun RowsPopup(rows: List<MenuRow>, state: PageMenuState) {
         ListPopupColumn {
             rows.forEachIndexed { index, row ->
                 if (row.dividerBefore && index > 0) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 1.5.dp)
+                    // Cùng đệm với vạch ngăn trong popup của Miuix (20dp hai bên, 4dp trên / dưới); thiếu đệm dọc thì vạch dính sát hai dòng.
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), thickness = 1.5.dp)
                 }
-                Box(Modifier.graphicsLayer { alpha = if (row.enabled) 1f else DisabledRowAlpha }) {
+                // ListPopupColumn đo mỗi con với bề rộng cố định của popup, nhưng DropdownImpl không tự fillMaxWidth: bọc trong Box thường làm nó co theo chữ
+                // (chỉ bấm được vùng chữ, nền hàng hẹp lại). fillMaxWidth + propagateMinConstraints chuyển bề rộng tối thiểu xuống dòng bên trong.
+                Box(
+                    modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (row.enabled) 1f else DisabledRowAlpha },
+                    propagateMinConstraints = true,
+                ) {
                     if (row.icon != null) {
                         IconMenuRow(row, index, rows.size) {
                             if (row.enabled) {

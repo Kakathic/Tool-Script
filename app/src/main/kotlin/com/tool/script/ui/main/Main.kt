@@ -251,7 +251,7 @@ fun MainScreen(
     val update = rememberUpdateController()
     LaunchedEffect(Unit) {
         if (isSubApp) return@LaunchedEffect
-        update.check()
+        update.autoCheck()
         val done = snapshotFlow { update.state }.first { it != UpdateState.Idle && it != UpdateState.Checking }
         val code = (done as? UpdateState.Available)?.code ?: return@LaunchedEffect
         if (openLogId == null && !UpdatePrefs.autoOpened(context, code)) {
@@ -523,7 +523,7 @@ fun MainScreen(
                                                 // Chấm đỏ khi có bản cập nhật (có bản mới, đang tải hoặc đã tải xong chờ cài).
                                                 SettingsButton(
                                                     onClick = { showSettings = true },
-                                                    badge = update.state.let { it is UpdateState.Available || it is UpdateState.Downloading || it is UpdateState.Downloaded },
+                                                    badge = update.state.let { it is UpdateState.Available || it is UpdateState.Downloading || it is UpdateState.Downloaded || it is UpdateState.Installing },
                                                 )
                                             },
                                         )
@@ -742,6 +742,9 @@ fun MainScreen(
 /** Cỡ chữ tiêu đề thanh trên (tên app, tên trang con). */
 private val TopBarTitleSize = 22.sp
 
+/** Chiều cao nội dung của [AppTopBar] ở giao diện thường (không tính thanh trạng thái); giao diện kính dùng TopAppBarDefaults.CollapsedHeight (52dp) của Miuix. */
+internal val AppTopBarHeight = 56.dp
+
 /**
  * Thanh trên: tiêu đề sát trái (16dp, khớp lề thẻ), cỡ chữ cố định, không phóng to / thu nhỏ khi cuộn.
  * Có [onBack] thì thêm nút ở đầu thanh: mũi tên quay lại (trang con) hoặc dấu X khi [closeStyle] (dialog); [leading] là nút tùy ý ở đầu thanh (icon menu của màn hình chính).
@@ -801,7 +804,7 @@ internal fun AppTopBar(
             .fillMaxWidth()
             .background(containerColor ?: if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
-            .height(56.dp)
+            .height(AppTopBarHeight)
             .padding(start = if (hasLeading) 4.dp else 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

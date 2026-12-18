@@ -116,6 +116,7 @@
     <string name="update_btn_retry">Thử lại</string>
     <string name="update_btn_download">Tải về</string>
     <string name="update_btn_downloading">%1$d%%</string>
+    <string name="update_btn_installing">Đang cài…</string>
     <string name="update_changes">Thay đổi</string>
     <string name="link_github">GitHub</string>
     <string name="link_other">Liên kết khác</string>

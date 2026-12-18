@@ -22,6 +22,11 @@ object UpdateInstaller {
 
     private fun dir(context: Context): File = File(context.cacheDir, "updates")
 
+    /** Xóa mọi APK cập nhật cũ (và tệp tải dở). Gọi mỗi lần tiến trình app khởi động, không giữ lại bản đã tải. */
+    fun clean(context: Context) {
+        runCatching { dir(context).listFiles()?.forEach { it.delete() } }
+    }
+
     /** Tải [url] về, báo tiến độ 0..1 qua [onProgress] (gọi từ luồng nền). Trả null nếu lỗi, hoặc APK tải về không phải của ứng dụng này. */
     suspend fun download(context: Context, url: String, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
         val dir = dir(context).apply { mkdirs() }
@@ -74,6 +79,21 @@ object UpdateInstaller {
         if (!file.exists()) return false
         val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: return false
         return info.packageName == context.packageName
+    }
+
+    /**
+     * Cài [file] bằng root: `su -c pm install -r`, không qua trình cài đặt của hệ thống. Trả true khi `pm` báo Success.
+     * Cài đè gói đang chạy thì hệ thống tắt app ngay sau đó, nên có thể không bao giờ trả về.
+     */
+    suspend fun installRoot(file: File): Boolean = withContext(Dispatchers.IO) {
+        if (!file.exists()) return@withContext false
+        runCatching {
+            val process = ProcessBuilder("su", "-c", "pm install -r \"${file.absolutePath}\"")
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor() == 0 && output.contains("Success", ignoreCase = true)
+        }.getOrDefault(false)
     }
 
     /** Mở trình cài đặt cho [file]; quyền "cài ứng dụng không rõ nguồn" do hệ thống tự hỏi khi cần. */

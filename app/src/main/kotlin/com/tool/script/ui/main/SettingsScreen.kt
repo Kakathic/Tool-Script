@@ -283,12 +283,13 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
         is UpdateState.Available -> stringResource(R.string.update_btn_download)
         is UpdateState.Downloading -> stringResource(R.string.update_btn_downloading, (state.progress * 100).toInt())
         is UpdateState.Downloaded -> stringResource(R.string.update_install)
+        is UpdateState.Installing -> stringResource(R.string.update_btn_installing)
         is UpdateState.DownloadFailed -> stringResource(R.string.update_btn_retry)
     }
     val solid = state is UpdateState.Available || state is UpdateState.Downloaded || state is UpdateState.DownloadFailed || state == UpdateState.Failed
     val onClick = {
         when (state) {
-            UpdateState.Checking, is UpdateState.Downloading -> Unit
+            UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Installing -> Unit
             is UpdateState.Available, is UpdateState.DownloadFailed -> update.download()
             is UpdateState.Downloaded -> update.install()
             else -> update.check()
@@ -297,12 +298,14 @@ private fun SettingsUpdateButton(update: UpdateController, modifier: Modifier = 
     val primary = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val downloading = state as? UpdateState.Downloading
+    val installing = state is UpdateState.Installing
     val background = when {
+        installing -> primary.copy(alpha = 0.45f)
         downloading != null -> primary.copy(alpha = 0.45f)
         solid -> primary
         else -> primary.copy(alpha = 0.15f)
     }
-    val textColor = if (solid || downloading != null) onPrimary else primary
+    val textColor = if (solid || downloading != null || installing) onPrimary else primary
     Box(
         modifier = modifier
             .width(UpdateButtonWidth)

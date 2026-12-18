@@ -22,6 +22,9 @@ class App : Application() {
         // Tiến trình ":crash" không gắn bộ bắt lỗi, tránh vòng lặp mở CrashActivity.
         if (currentProcessName()?.endsWith(":crash") == true) return
 
+        // Mỗi lần khởi động xóa APK cập nhật cũ trong cache, không giữ lại.
+        Thread { com.tool.script.util.UpdateInstaller.clean(this) }.start()
+
         // Log đã ẩn cần Context của ứng dụng để gửi thông báo.
         AppText.attach(this)
         LogCenter.init(this)

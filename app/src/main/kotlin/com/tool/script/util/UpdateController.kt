@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.tool.script.R
+import com.tool.script.executor.ExecutorManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -31,25 +32,36 @@ class UpdateController(
 
     private val busy: Boolean get() = state is UpdateState.Checking || state is UpdateState.Downloading
 
-    /** Mốc (elapsedRealtime) lần kiểm tra gần nhất vừa xong; 0 nếu chưa kiểm tra lần nào. */
-    private var checkedAt = 0L
+    /** Kiểm tra lúc mở Cài đặt: là kiểm tra tự động, dùng cache [UpdateCache] như [autoCheck]. */
+    fun checkOnOpen() = autoCheck()
 
     /**
-     * Kiểm tra lại mỗi lần mở Cài đặt. Không kiểm tra khi đang tải / đã tải xong (giữ nút Cài đặt cho APK đã có),
-     * và bỏ qua nếu lần kiểm tra vừa xong chưa tới [RECHECK_GAP_MS] (ví dụ app vừa tự kiểm tra lúc vào rồi mới tự mở Cài đặt).
+     * Kiểm tra tự động (lúc vào app, lúc mở Cài đặt): hai lần gọi cách nhau chưa tới [AUTO_CHECK_GAP_MS] thì không gọi mạng nữa,
+     * dùng lại kết quả lần trước. Không đụng vào khi đang kiểm tra / tải / cài / đã tải xong (giữ nút Cài đặt cho APK đã có).
      */
-    fun checkOnOpen() {
-        if (state is UpdateState.Downloading || state is UpdateState.Downloaded) return
-        if (checkedAt != 0L && SystemClock.elapsedRealtime() - checkedAt < RECHECK_GAP_MS) return
-        check()
+    fun autoCheck() {
+        if (busy || state is UpdateState.Downloaded || state is UpdateState.Installing) return
+        val cached = UpdateCache.fresh()
+        if (cached != null) {
+            state = cached
+            return
+        }
+        runCheck()
     }
 
+    /** Kiểm tra thủ công (bấm nút): luôn kiểm tra ngay, bỏ qua cache. */
     fun check() {
-        if (busy) return
+        if (busy || state is UpdateState.Installing) return
+        runCheck()
+    }
+
+    private fun runCheck() {
         state = UpdateState.Checking
         scope.launch {
-            state = UpdateChecker.check(version)
-            checkedAt = SystemClock.elapsedRealtime()
+            val result = UpdateChecker.check(version)
+            // Lỗi mạng không lưu cache, để lần tự động sau thử lại luôn.
+            if (result !is UpdateState.Failed) UpdateCache.put(result)
+            state = result
         }
     }
 
@@ -81,6 +93,20 @@ class UpdateController(
             state = done.update
             return
         }
+        if (ExecutorManager.hasRoot) {
+            // Chế độ root: cài thẳng bằng `pm install`. Nhãn "Đang cài…" chỉ hiện đúng lúc lệnh đang chạy; lỗi thì quay về trình cài đặt thường.
+            state = UpdateState.Installing(done.update, done.file)
+            scope.launch {
+                val ok = UpdateInstaller.installRoot(done.file)
+                state = done
+                if (!ok) openSystemInstaller(done)
+            }
+            return
+        }
+        openSystemInstaller(done)
+    }
+
+    private fun openSystemInstaller(done: UpdateState.Downloaded) {
         when (UpdateInstaller.install(context, done.file)) {
             InstallResult.NeedPermission -> Toast.makeText(context, R.string.update_install_permission, Toast.LENGTH_LONG).show()
             InstallResult.Failed -> Toast.makeText(context, R.string.update_install_failed, Toast.LENGTH_SHORT).show()
@@ -89,8 +115,25 @@ class UpdateController(
     }
 }
 
-/** Khoảng tối thiểu giữa hai lần kiểm tra liền nhau khi mở Cài đặt. */
-private const val RECHECK_GAP_MS = 3000L
+/** Khoảng tối thiểu giữa hai lần kiểm tra TỰ ĐỘNG liền nhau (bấm nút thủ công thì không bị giới hạn). */
+private const val AUTO_CHECK_GAP_MS = 3 * 60 * 1000L
+
+/** Cache kết quả kiểm tra cập nhật cho cả tiến trình (sống qua việc dựng lại Activity), chỉ lưu kết quả kiểm tra thành công. */
+private object UpdateCache {
+    private var at = 0L
+    private var result: UpdateState? = null
+
+    @Synchronized
+    fun put(value: UpdateState) {
+        result = value
+        at = SystemClock.elapsedRealtime()
+    }
+
+    /** Kết quả lần kiểm tra gần nhất nếu chưa quá [AUTO_CHECK_GAP_MS], ngược lại null. */
+    @Synchronized
+    fun fresh(): UpdateState? =
+        if (at != 0L && SystemClock.elapsedRealtime() - at < AUTO_CHECK_GAP_MS) result else null
+}
 
 /**
  * Nhớ bản mới nhất đã tự mở Cài đặt lúc vào app (versionCode), để mỗi bản mới chỉ tự mở một lần;
