@@ -291,6 +291,26 @@ fun MainScreen(
         if (picked != null && picked != language) onLanguageChange(picked)
     }
 
+    // Lịch sử trang con đã vào (tối đa 10, mỗi trang một mục): lưu theo từng app, còn sau khi khởi động lại.
+    val pageHistoryKey = (if (isSubApp) "sub:" else "main:") + config.app.name
+    var pageHistory by remember(pageHistoryKey) { mutableStateOf(PageHistory.load(context, pageHistoryKey)) }
+    // Ghi nhận trang cuối của [route] vừa được mở (bỏ qua dialog); vào lại trang cũ thì mục đó lên đầu chứ không thêm bản trùng.
+    val recordPage: (List<String>) -> Unit = { route ->
+        val file = route.lastOrNull()
+        val page = file?.let { config.entries[it] }
+        if (file != null && page != null && route.none { config.entries[it]?.dialog == true }) {
+            pageHistory = PageHistory.record(context, pageHistoryKey, PageVisit(file, page.title, route))
+        }
+    }
+    // Chỉ hiện mục còn tồn tại trong cấu hình hiện tại (file có thể đã bị sửa / xóa), lấy tiêu đề mới nhất.
+    val visiblePageHistory = remember(pageHistory, config) {
+        pageHistory
+            .filter { v -> v.route.all { config.entries.containsKey(it) } && config.entries[v.file]?.dialog != true }
+            .map { v -> v.copy(title = config.entries[v.file]?.title?.takeIf { it.isNotBlank() } ?: v.title) }
+            .distinctBy { it.file }
+            .take(PageHistory.MAX)
+    }
+
     val env = remember(result) {
         RenderEnv(
             store = result.store,
@@ -314,6 +334,7 @@ fun MainScreen(
                         dialogSnapshot = result.store.snapshot().filterKeys { it in ids }
                     }
                     stack = stack + file
+                    recordPage(stack)
                 }
             },
         )
@@ -362,9 +383,16 @@ fun MainScreen(
         showSearch = false
         stack.forEach { key -> scrollStates.forget(config.entries[key]?.file ?: key) }
         stack = entry.route
+        recordPage(entry.route)
         if (entry.route.isEmpty()) pendingTab = entry.tabIndex
         searchNonce++
         searchFocus = SearchFocus(entry.file, entry.top, entry.item, searchNonce)
+    }
+    // Mở lại một trang từ nhóm "Trang đã vào" của ngăn menu.
+    val openVisitedPage: (PageVisit) -> Unit = { visit ->
+        stack.forEach { key -> scrollStates.forget(config.entries[key]?.file ?: key) }
+        stack = visit.route
+        recordPage(visit.route)
     }
     val searchHost = remember(searchFocus) { SearchFocusHost(searchFocus) { done -> if (searchFocus === done) searchFocus = null } }
 
@@ -731,6 +759,8 @@ fun MainScreen(
                     logs = feedback.history,
                     onOpenLog = { feedback.openLog(it) },
                     onDeleteLog = { feedback.deleteLog(it) },
+                    pages = visiblePageHistory,
+                    onOpenPage = openVisitedPage,
                     onOpenFiles = { FileManagerActivity.open(context) },
                     onOpenTerminal = { TerminalActivity.open(context) },
                     onOpenSearch = openSearch,

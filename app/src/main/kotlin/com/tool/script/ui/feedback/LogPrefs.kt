@@ -7,6 +7,8 @@ object LogPrefs {
     private const val FILE = "log_prefs"
     private const val KEY_WRAP = "wrap"
     private const val KEY_MONO = "mono"
+    private const val KEY_LOG_GROUP = "menu_log_group_expanded"
+    private const val KEY_PAGES_GROUP = "menu_pages_group_expanded"
 
     /** Ngắt dòng dài trong khung log; mặc định tắt (giữ một dòng, cuộn ngang). */
     fun loadWrap(context: Context): Boolean =
@@ -22,5 +24,21 @@ object LogPrefs {
 
     fun saveMono(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_MONO, enabled).apply()
+    }
+
+    /** Nhóm "Nhật ký chạy script" trong ngăn menu đang mở rộng (true, mặc định) hay thu gọn; nhớ qua các lần mở app. */
+    fun loadLogGroupExpanded(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_LOG_GROUP, true)
+
+    fun saveLogGroupExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_LOG_GROUP, expanded).apply()
+    }
+
+    /** Nhóm "Trang đã vào" trong ngăn menu đang mở rộng (true, mặc định) hay thu gọn. */
+    fun loadPagesGroupExpanded(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_PAGES_GROUP, true)
+
+    fun savePagesGroupExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAGES_GROUP, expanded).apply()
     }
 }

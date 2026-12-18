@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.tool.script.R
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import com.tool.script.ui.feedback.LogEntry
+import com.tool.script.ui.feedback.LogPrefs
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.tool.script.util.AppAbout
@@ -511,6 +512,9 @@ fun MenuDialog(
     logs: List<LogEntry>,
     onOpenLog: (LogEntry) -> Unit,
     onDeleteLog: (LogEntry) -> Unit,
+    // Các trang con đã vào gần đây (mới nhất trước, đã lọc trùng, tối đa [PageHistory.MAX]) và hành động mở lại một trang.
+    pages: List<PageVisit>,
+    onOpenPage: (PageVisit) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -565,6 +569,13 @@ fun MenuDialog(
                 },
                 onRequestDelete = { pendingDelete = it },
             )
+            VisitedPagesGroup(
+                pages = pages,
+                onOpenPage = { visit ->
+                    onDismiss()
+                    onOpenPage(visit)
+                },
+            )
         }
     }
     // Popup xác nhận xóa: vẽ ở lớp popup của Scaffold gốc (fullScreen = true) nên nằm trên ngăn menu.
@@ -593,19 +604,22 @@ fun MenuDialog(
 
 /**
  * Nhóm "Nhật ký chạy script": hàng tiêu đề (nhãn nhỏ + mũi tên) bấm để thu gọn / mở rộng, thu gọn thì không hiện gì bên dưới.
- * Mặc định mở rộng, nhớ trạng thái khi xoay màn hình. Chưa có log thì hiện dòng trống.
+ * Mặc định mở rộng; trạng thái thu gọn / mở rộng được lưu ([LogPrefs]) nên còn nguyên sau khi đóng menu hay khởi động lại app. Chưa có log thì hiện dòng trống.
  */
 @Composable
 private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, onRequestDelete: (LogEntry) -> Unit) {
     val context = LocalContext.current
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(LogPrefs.loadLogGroupExpanded(context)) }
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "logArrow")
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
+                .clickable {
+                    expanded = !expanded
+                    LogPrefs.saveLogGroupExpanded(context, expanded)
+                }
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -650,6 +664,69 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
                             if (!entry.running) add(LogMenuItem(stringResource(R.string.action_delete)) { onRequestDelete(entry) })
                         }
                         SettingsLogItem(entry, menu) { onOpenLog(entry) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Nhóm "Trang đã vào": tối đa [PageHistory.MAX] trang con gần nhất, mỗi trang một dòng (không trùng). Bấm dòng để mở lại trang.
+ * Trạng thái thu gọn / mở rộng được lưu ([LogPrefs]).
+ */
+@Composable
+private fun VisitedPagesGroup(pages: List<PageVisit>, onOpenPage: (PageVisit) -> Unit) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(LogPrefs.loadPagesGroupExpanded(context)) }
+    val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "pagesArrow")
+    val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    expanded = !expanded
+                    LogPrefs.savePagesGroupExpanded(context, expanded)
+                }
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.menu_section_pages),
+                color = summaryColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarChevron),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).rotate(arrow),
+                colorFilter = ColorFilter.tint(summaryColor),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                if (pages.isEmpty()) {
+                    SettingsCenterRow(stringResource(R.string.pages_history_empty), accent = false)
+                } else {
+                    pages.take(PageHistory.MAX).forEach { visit ->
+                        Text(
+                            text = visit.title,
+                            fontSize = 16.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenPage(visit) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
                     }
                 }
             }
