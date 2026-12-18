@@ -35,7 +35,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // trong đoạn "end" kéo dài thêm PHÍA TRÊN đỉnh thanh.
 
 /** Chiều cao đoạn "end" của dải blur thanh dưới (phần mờ dần nằm trên đỉnh thanh). */
-val BottomBlurEnd = 20.dp
+val BottomBlurEnd = 8.dp
 
 private const val BottomBlurRadius = 25f
 

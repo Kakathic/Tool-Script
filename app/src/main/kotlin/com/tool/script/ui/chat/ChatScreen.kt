@@ -181,6 +181,7 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
     val density = LocalDensity.current
     var inputHeight by remember { mutableIntStateOf(0) }
     var scrolled by remember { mutableStateOf(false) }
+    var downAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showClose by remember { mutableStateOf(false) }
@@ -225,6 +226,7 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                                 topPad = topInset + TopAppBarDefaults.CollapsedHeight,
                                 bottomPad = with(density) { (inputHeight + WindowInsets.ime.getBottom(density)).toDp() },
                                 onScrolled = { scrolled = it },
+                                onDown = { downAction = it },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -239,6 +241,31 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                                 Column(Modifier.navigationBarsPadding()) {
                                     InputBar(group, session, onMenu = { showMenu = true })
                                 }
+                            }
+                        }
+                        // Nút xuống tin mới nhất: vẽ trên dải blur của thanh nhập (không nằm trong lớp bị làm mờ).
+                        AnimatedVisibility(
+                            visible = downAction != null,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = with(density) { (inputHeight + WindowInsets.ime.getBottom(density)).toDp() } + 8.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.surfaceContainerHighest)
+                                    .clickable { downAction?.invoke() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AsyncImage(
+                                    model = Util.iconModel(AppIcons.BarChevron),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp),
+                                    colorFilter = ColorFilter.tint(scheme.onSurface),
+                                )
                             }
                         }
                         AppTopBar(
@@ -267,7 +294,7 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
 
 /** Danh sách tin: lời chào, câu hỏi (bên phải), câu trả lời (bên trái). Tự cuộn xuống đáy khi có chữ mới, trừ khi người dùng đã cuộn lên xem. */
 @Composable
-private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, topPad: Dp, bottomPad: Dp, onScrolled: (Boolean) -> Unit, modifier: Modifier) {
+private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, topPad: Dp, bottomPad: Dp, onScrolled: (Boolean) -> Unit, onDown: ((() -> Unit)?) -> Unit, modifier: Modifier) {
     val state = rememberLazyListState()
     val greeting = group.greeting
     val offset = if (greeting != null) 1 else 0
@@ -289,11 +316,23 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, t
         }
     }
     val scope = rememberCoroutineScope()
-    // Nút xuống cuối: hiện khi người dùng cuộn lên xem tin cũ (còn tin phía dưới), bấm để về tin mới nhất và bám theo tin mới.
+    // Nút xuống cuối: hiện khi người dùng cuộn lên xem tin cũ (còn tin phía dưới). Nút vẽ ở ChatScreen (ngoài lớp làm mờ), ở đây chỉ báo trạng thái và hành động.
     val showDown = !stick && state.canScrollForward
-    Box(modifier) {
+    val goDown = remember(session.chatId) {
+        {
+            stick = true
+            scope.launch {
+                val count = state.layoutInfo.totalItemsCount
+                if (count > 0) state.scrollToItem(count - 1)
+                state.scrollBy(10_000_000f)
+            }
+            Unit
+        }
+    }
+    LaunchedEffect(showDown, session.chatId) { onDown(if (showDown) goDown else null) }
+    DisposableEffect(session.chatId) { onDispose { onDown(null) } }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         state = state,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 12.dp, bottom = bottomPad + 12.dp),
@@ -302,37 +341,6 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, t
         items(session.messages) { message ->
             if (message.user) UserBubble(message) else AnswerBubble(message, group.botName, group.def.foldStderr, dark)
         }
-    }
-    AnimatedVisibility(
-        visible = showDown,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad + 8.dp),
-    ) {
-        val scheme = MiuixTheme.colorScheme
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(scheme.surfaceContainerHighest)
-                .clickable {
-                    stick = true
-                    scope.launch {
-                        val count = session.messages.size + offset
-                        if (count > 0) state.scrollToItem(count - 1)
-                        state.scrollBy(10_000_000f)
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = Util.iconModel(AppIcons.BarChevron),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                colorFilter = ColorFilter.tint(scheme.onSurface),
-            )
-        }
-    }
     }
 }
 
