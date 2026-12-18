@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,13 +64,9 @@ fun TopBlurFrame(
     tint: Float = TopBlurGlassTint,
     content: @Composable () -> Unit,
 ) {
-    if (backdrop == null) {
-        Box(modifier) { content() }
-        return
-    }
     if (end <= 0.dp) {
-        // Không có đoạn mờ dần (giao diện thường): blur đều suốt thanh, mép dưới cắt thẳng.
-        Box(modifier.barBlur(backdrop)) { content() }
+        // Không có đoạn mờ dần (giao diện thường): blur đều suốt thanh, mép dưới cắt thẳng (không có backdrop thì để nguyên, thanh tự có nền).
+        Box(if (backdrop != null) modifier.barBlur(backdrop) else modifier) { content() }
         return
     }
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(100, easing = LinearEasing), label = "topBlurBand")
@@ -78,7 +75,8 @@ fun TopBlurFrame(
     Layout(
         modifier = modifier,
         content = {
-            TopBlurBand(backdrop = backdrop, shown = shown, barPx = barPx, endPx = endPx, tint = tint)
+            // Tắt "Làm mờ nền" (không có backdrop): vẫn phủ màu nền mờ dần ở đỉnh thanh, không blur.
+            if (backdrop != null) TopBlurBand(backdrop = backdrop, shown = shown, barPx = barPx, endPx = endPx, tint = tint) else TopScrimBand(shown = shown, tint = tint)
             Box(Modifier.onSizeChanged { barPx = it.height }) { content() }
         },
     ) { measurables, constraints ->
@@ -91,6 +89,26 @@ fun TopBlurFrame(
             bar.placeRelative(0, 0)
         }
     }
+}
+
+/** Dải phủ màu nền (surface) đặc dần về đỉnh, mờ dần về đáy: bản không blur của [TopBlurBand]. */
+@Composable
+private fun TopScrimBand(shown: Float, tint: Float) {
+    val surface = MiuixTheme.colorScheme.surface
+    val scrim = remember(surface, tint) {
+        Brush.verticalGradient(
+            0f to surface.copy(alpha = tint),
+            0.35f to surface.copy(alpha = tint * 0.85f),
+            0.65f to surface.copy(alpha = tint * 0.45f),
+            0.88f to surface.copy(alpha = tint * 0.12f),
+            1f to Color.Transparent,
+        )
+    }
+    Box(
+        Modifier
+            .graphicsLayer { alpha = shown }
+            .drawBehind { if (shown > 0.001f) drawRect(brush = scrim) },
+    )
 }
 
 @Composable
