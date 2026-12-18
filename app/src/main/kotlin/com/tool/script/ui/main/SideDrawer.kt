@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -136,6 +137,7 @@ fun SideDrawer(
     title: String? = null,
     widthFraction: Float = 0.8f,
     edge: DrawerEdgeState? = null,
+    titleAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = LocalGlassEnabled.current
@@ -231,13 +233,20 @@ fun SideDrawer(
                     .padding(vertical = 16.dp),
             ) {
                 title?.let {
-                    Text(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        text = it,
-                        fontSize = MiuixTheme.textStyles.title4.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = DialogDefaults.titleColor(),
-                    )
+                    // Hàng tiêu đề: tên menu bên trái, [titleAction] (nút Tìm kiếm tròn) sát lề phải cùng hàng.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = if (titleAction != null) 4.dp else 16.dp, bottom = if (titleAction != null) 4.dp else 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = it,
+                            fontSize = MiuixTheme.textStyles.title4.fontSize,
+                            fontWeight = FontWeight.Medium,
+                            color = DialogDefaults.titleColor(),
+                        )
+                        titleAction?.invoke()
+                    }
                 }
                 CompositionLocalProvider(LocalTranslucentCards provides true) { content() }
             }

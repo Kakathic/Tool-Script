@@ -299,7 +299,7 @@ fun isShown(item: com.tool.script.config.Conditions, env: RenderEnv): Boolean {
  * Áp `title-sh` (dòng đầu của đầu ra) và `desc-sh` (cả đầu ra) lên [item]. Chưa có kết quả, lệnh lỗi hoặc in ra rỗng thì giữ
  * `title` / `desc` khai báo sẵn. Item không dùng hai khóa này được trả về nguyên bản (không sao chép).
  */
-private fun withShellText(item: Item, env: RenderEnv): Item {
+internal fun withShellText(item: Item, env: RenderEnv): Item {
     if (item.titleSh == null && item.descSh == null) return item
     val title = item.titleSh?.let { env.flags.text(it)?.lineSequence()?.firstOrNull { line -> line.isNotBlank() }?.trim() }
     val desc = item.descSh?.let { env.flags.text(it) }

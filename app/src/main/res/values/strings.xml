@@ -86,6 +86,14 @@
     <!-- Hộp thoại cài đặt (giao diện, tùy chọn, ngôn ngữ) -->
     <string name="settings_title">Settings</string>
     <string name="menu_title">Menu</string>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search features…</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear_history">Clear history</string>
+    <string name="search_remove">Remove</string>
+    <string name="search_start">Type to find any item in the app</string>
+    <string name="search_none">No results for “%1$s”</string>
+    <string name="search_count">%1$d results</string>
     <string name="menu_section_appearance">Appearance</string>
     <string name="menu_section_options">Options</string>
     <string name="language_system">System</string>

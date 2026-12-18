@@ -83,6 +83,14 @@
     <!-- Hộp thoại cài đặt (giao diện, tùy chọn, ngôn ngữ) -->
     <string name="settings_title">Cài đặt</string>
     <string name="menu_title">Menu</string>
+    <string name="search_title">Tìm kiếm</string>
+    <string name="search_hint">Tìm tính năng…</string>
+    <string name="search_recent">Tìm kiếm gần đây</string>
+    <string name="search_clear_history">Xóa lịch sử</string>
+    <string name="search_remove">Xóa</string>
+    <string name="search_start">Nhập để tìm mọi mục trong ứng dụng</string>
+    <string name="search_none">Không tìm thấy kết quả cho “%1$s”</string>
+    <string name="search_count">%1$d kết quả</string>
     <string name="menu_section_appearance">Giao diện</string>
     <string name="menu_section_options">Tùy chọn</string>
     <string name="language_system">Hệ thống</string>

@@ -69,7 +69,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import com.tool.script.ui.search.LocalSearchFocus
+import com.tool.script.ui.search.SearchDialog
+import com.tool.script.ui.search.SearchEntry
+import com.tool.script.ui.search.SearchFocus
+import com.tool.script.ui.search.SearchFocusHost
+import com.tool.script.ui.search.buildSearchIndex
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -245,6 +254,11 @@ fun MainScreen(
     val powerState = rememberPageMenuState()
     var showSettings by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    // Tìm kiếm: trang toàn màn hình mở từ nút kính lúp của ngăn menu; chỉ mục dựng lại mỗi lần mở; searchFocus là yêu cầu cuộn tới mục vừa chọn.
+    var showSearch by remember { mutableStateOf(false) }
+    var searchIndex by remember { mutableStateOf<List<SearchEntry>>(emptyList()) }
+    var searchFocus by remember { mutableStateOf<SearchFocus?>(null) }
+    var searchNonce by remember { mutableIntStateOf(0) }
 
     // Cập nhật: kiểm tra một lần khi vào app; có bản mới thì tự mở Cài đặt, mỗi bản mới chỉ tự mở một lần (nhớ trong UpdatePrefs).
     // Đang mở lại log từ thông báo thì không chen vào, để lần vào sau.
@@ -338,6 +352,22 @@ fun MainScreen(
 
     // Chỉ đóng khi [file] vẫn là trang trên cùng: Back hoặc chạm nền đến muộn lúc sheet đang trượt đóng, hay nút của trang đang thoát, không được đóng nhầm trang bên dưới.
     val closeIfTop: (String, Boolean) -> Unit = { file, confirmed -> if (stack.lastOrNull() == file) closeTop(confirmed) }
+
+    // Mở trang Tìm kiếm: dựng chỉ mục từ cấu hình hiện tại (bỏ mục đang ẩn).
+    val openSearch: () -> Unit = {
+        searchIndex = buildSearchIndex(config, env)
+        showSearch = true
+    }
+    // Chọn kết quả: về màn hình chính, mở chuỗi trang con chứa mục (hoặc chuyển tab), rồi nhờ PageList cuộn tới và nháy sáng mục.
+    val pickSearchResult: (SearchEntry) -> Unit = { entry ->
+        showSearch = false
+        stack.forEach { key -> scrollStates.forget(config.entries[key]?.file ?: key) }
+        stack = entry.route
+        if (entry.route.isEmpty()) pendingTab = entry.tabIndex
+        searchNonce++
+        searchFocus = SearchFocus(entry.file, entry.top, searchNonce)
+    }
+    val searchHost = remember(searchFocus) { SearchFocusHost(searchFocus) { done -> if (searchFocus === done) searchFocus = null } }
 
     BackHandler(enabled = stack.isNotEmpty()) { closeTop(false) }
 
@@ -436,7 +466,7 @@ fun MainScreen(
             }
         },
     )
-    val edgeSwipeEnabled = stack.isEmpty() && !showMenu && !showSettings && !powerState.open && feedback.log == null
+    val edgeSwipeEnabled = stack.isEmpty() && !showMenu && !showSettings && !showSearch && !powerState.open && feedback.log == null
     CompositionLocalProvider(
         LocalPageWarnings provides pageWarningHost,
         LocalPageScroll provides scrollStates,
@@ -445,6 +475,7 @@ fun MainScreen(
         LocalGlassBackdrop provides fullBackdrop,
         LocalSelectHost provides selectHost,
         LocalFilePickerHost provides filePickerHost,
+        LocalSearchFocus provides searchHost,
     ) {
         // Scaffold gốc: mọi OverlayDialog của Miuix vẽ ở lớp popup của Scaffold ngoài cùng, nằm trên cả thanh trên / thanh tab.
         Scaffold { _ ->
@@ -702,10 +733,19 @@ fun MainScreen(
                     onDeleteLog = { feedback.deleteLog(it) },
                     onOpenFiles = { FileManagerActivity.open(context) },
                     onOpenTerminal = { TerminalActivity.open(context) },
+                    onOpenSearch = openSearch,
                     edge = drawerEdge,
                 )
                 // Menu kính của nút Nguồn (phóng ra từ chính nút): ở gốc, ngoài lớp ghi backdrop; giao diện thường dùng popup neo trong thanh trên.
                 FileGlassMenuHost(powerRows, powerState, fullBackdrop, AppIcons.BarPower, 22.dp)
+                // Tìm kiếm toàn màn hình: cùng lớp với Cài đặt (ngoài lớp bị menu làm mờ), mở từ nút kính lúp của ngăn menu.
+                SearchDialog(
+                    show = showSearch,
+                    index = searchIndex,
+                    historyKey = (if (isSubApp) "sub:" else "main:") + config.app.name,
+                    onDismiss = { showSearch = false },
+                    onPick = pickSearchResult,
+                )
                 // Cài đặt toàn màn hình: ngoài lớp bị menu làm mờ, trên lớp scrim, dưới log toàn màn hình.
                 SettingsDialog(
                     show = showSettings,
@@ -1262,6 +1302,24 @@ private fun PageList(
     val listState = if (scrolls != null) remember(file, scrolls) { scrolls.of(file) } else rememberLazyListState()
     // Quay lại từ nền: dựng lại item để Card tạo lại lớp mask bo góc nếu HWUI đã hủy (xem [LocalResumeEpoch]). Đọc ở đây vì lambda của LazyColumn không phải @Composable.
     val resumeEpoch = LocalResumeEpoch.current
+    // Chọn kết quả tìm kiếm: nếu mục nằm trong trang này thì chờ trang vào chỗ, cuộn tới mục (chừa các thẻ banner phía trên) và nháy sáng.
+    val searchHost = LocalSearchFocus.current
+    val searchFocus = searchHost?.focus
+    val currentList by rememberUpdatedState(list)
+    var flashIndex by remember { mutableIntStateOf(-1) }
+    val headerCount = (if (appBanner != null) 1 else 0) + (if (showWarnings) 1 else 0) + (if (error != null) 1 else 0)
+    LaunchedEffect(searchFocus) {
+        if (searchFocus == null || searchFocus.file != file) return@LaunchedEffect
+        delay(SEARCH_JUMP_DELAY_MS)
+        val target = currentList.indexOfFirst { it === searchFocus.top }
+        if (target >= 0) {
+            listState.animateScrollToItem(target + headerCount)
+            flashIndex = target
+            delay(SEARCH_FLASH_MS)
+            flashIndex = -1
+        }
+        searchHost?.onDone(searchFocus)
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().then(if (imePadding) Modifier.imePadding() else Modifier).then(if (fadeEdges) Modifier.fadingEdges(listState) else if (fadeTop) Modifier.fadingTopEdge(listState) else Modifier),
@@ -1279,9 +1337,20 @@ private fun PageList(
         if (error != null) {
             item { PageErrorCard(error) }
         }
-        items(list) { item ->
-            // Thẻ html giữ nguyên khi quay lại từ nền để không mất trạng thái trang / lệnh đang chạy.
-            if (item.hasHtmlCard()) ItemRenderer(item, env) else key(resumeEpoch) { ItemRenderer(item, env) }
+        itemsIndexed(list) { index, item ->
+            // Nháy sáng mục vừa tìm thấy: lớp màu chủ đạo phủ lên thẻ, sáng nhanh rồi mờ dần.
+            val flashing = index == flashIndex
+            val flash by animateFloatAsState(if (flashing) 1f else 0f, tween(if (flashing) 220 else 700), label = "searchFlash")
+            val flashColor = MiuixTheme.colorScheme.primary
+            Box(
+                Modifier.drawWithContent {
+                    drawContent()
+                    if (flash > 0f) drawRoundRect(flashColor.copy(alpha = 0.22f * flash), cornerRadius = CornerRadius(16.dp.toPx()))
+                },
+            ) {
+                // Thẻ html giữ nguyên khi quay lại từ nền để không mất trạng thái trang / lệnh đang chạy.
+                if (item.hasHtmlCard()) ItemRenderer(item, env) else key(resumeEpoch) { ItemRenderer(item, env) }
+            }
         }
     }
 }
@@ -1460,6 +1529,10 @@ private val DIALOG_TOP_BAR_HEIGHT = 56.dp
 
 /** Thời gian trượt khi mở / đóng trang con (ms) và độ lùi của trang bên dưới (1/N chiều rộng). */
 private const val PAGE_MILLIS = 320
+
+/** Chờ trang con trượt vào / tab chuyển xong rồi mới cuộn tới mục tìm thấy, và thời gian giữ nháy sáng. */
+private const val SEARCH_JUMP_DELAY_MS = 420L
+private const val SEARCH_FLASH_MS = 1200L
 private const val PAGE_PARALLAX = 4
 
 /** Item là thẻ `html`, hoặc group chứa thẻ `html` ở bất kỳ cấp nào. */

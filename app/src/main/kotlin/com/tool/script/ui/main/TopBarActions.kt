@@ -489,7 +489,7 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
- * Hai mục đầu là "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Hai mục đầu là "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
  * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
@@ -501,13 +501,20 @@ fun MenuDialog(
     onDeleteLog: (LogEntry) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenTerminal: () -> Unit,
+    onOpenSearch: () -> Unit,
     edge: DrawerEdgeState? = null,
 ) {
     // Log đang chờ xác nhận xóa; giữ bản cuối để chữ trong popup không đổi trong lúc nó mờ dần.
     var pendingDelete by remember { mutableStateOf<LogEntry?>(null) }
     var lastDelete by remember { mutableStateOf<LogEntry?>(null) }
     pendingDelete?.let { lastDelete = it }
-    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge) {
+    SideDrawer(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.menu_title), widthFraction = MENU_WINDOW_FRACTION, edge = edge, titleAction = {
+        // Nút Tìm kiếm tròn cùng hàng với tiêu đề Menu: đóng ngăn rồi mở trang Tìm kiếm.
+        TopBarIcon(icon = AppIcons.BarSearch, description = stringResource(R.string.search_title), onClick = {
+            onDismiss()
+            onOpenSearch()
+        }, circle = true)
+    }) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
             // Mục đầu ngăn menu: mở trình Quản lý file (Activity riêng), đóng menu trước.

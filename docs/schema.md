@@ -846,6 +846,15 @@ Quy tắc chung: ở chế độ `hidden`, nếu lệnh lỗi thì hiện **toas
   - `pages/broken/fields.toml`: đúng cú pháp nhưng khai báo sai trường; mục thiếu trường bắt buộc bị bỏ qua, giá trị sai dùng mặc định, mỗi lỗi là một dòng trong "Cảnh báo cấu hình".
   Cảnh báo chỉ hiện trong chính trang có lỗi, nên các trang khác không bị ảnh hưởng; xóa tab `broken`, `pages/broken.toml` và thư mục `pages/broken` để bỏ demo.
 
+## 11.1 Tìm kiếm trong app
+
+Nút kính lúp tròn nằm cùng hàng với tiêu đề **Menu** (ngăn kéo icon 3 gạch) mở trang **Tìm kiếm** toàn màn hình. Không cần khai báo gì trong TOML: chỉ mục tự dựng từ cấu hình của app đang mở mỗi lần mở trang.
+
+- **Phạm vi:** mọi item của các tab, các trang con mở bằng `link` + `page` (kể cả lồng nhiều tầng) và item trong `group`. Bỏ item đang ẩn (`visible` / `visible-sh`), item `text`, `html`, item không có tên, và nội dung của link dạng dialog. App phụ chỉ tìm trong chính nó.
+- **So khớp:** theo `title` (đã áp `title-sh`), `desc`, `id` và đường dẫn "Tab › Group"; không phân biệt hoa thường và dấu tiếng Việt; có nhiều từ thì mỗi từ phải khớp ở đâu đó. Xếp hạng: tên bắt đầu bằng truy vấn, từ trong tên bắt đầu bằng từ khóa, tên chứa, id, đường dẫn, mô tả. Tối đa 40 kết quả, vừa gõ vừa hiện, phần trùng ở tên in đậm.
+- **Lịch sử:** ô tìm trống thì hiện tối đa 8 từ khóa gần nhất (lưu khi chạm một kết quả, còn sau khi khởi động lại; mỗi app một danh sách); chạm để tìm lại, X để xóa từng từ, "Xóa lịch sử" để xóa hết.
+- **Chạm kết quả:** đóng trang, chuyển tab hoặc mở chuỗi trang con chứa mục, cuộn tới mục (group thì cuộn tới group) và nháy sáng mục đó.
+
 ## 12. Để lại sau
 
 Lộ trình thành phần Miuix (xếp từ dễ đến khó, mức 1 đã xong) nằm trong `README.md`, mục "Lộ trình thành phần Miuix".
