@@ -574,7 +574,7 @@ object TomlParser {
         label: String,
         isGroup: Boolean,
     ): Item? {
-        warnUnknownKeys(t, ITEM_KEYS, label, warnings)
+        warnUnknownKeys(t, if (isGroup) ITEM_KEYS + setOf("item", "group") else ITEM_KEYS, label, warnings)
         val typeKey = t.str("type")
         if (!isGroup && typeKey == ItemType.Group.key) {
             warnings += AppText.get(R.string.cfg_type_group_renamed, label)

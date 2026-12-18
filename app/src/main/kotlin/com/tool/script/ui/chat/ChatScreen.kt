@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -84,6 +89,7 @@ import com.tool.script.ui.files.FileMenuButton
 import com.tool.script.ui.files.MenuRow
 import com.tool.script.ui.main.AppTopBar
 import com.tool.script.ui.main.BlurRequests
+import com.tool.script.ui.main.BottomBlurFrame
 import com.tool.script.ui.main.DialogBlurScrim
 import com.tool.script.ui.main.FitDialog
 import com.tool.script.ui.main.LocalBackdropEpoch
@@ -227,11 +233,12 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .imePadding()
-                                .onSizeChanged { inputHeight = it.height }
-                                .then(if (listBackdrop != null) Modifier.barBlur(listBackdrop) else Modifier.background(scheme.surface)),
+                                .onSizeChanged { inputHeight = it.height },
                         ) {
-                            Column(Modifier.navigationBarsPadding()) {
-                                InputBar(group, session, onMenu = { showMenu = true })
+                            BottomBlurFrame(listBackdrop, Modifier.fillMaxWidth()) {
+                                Column(Modifier.navigationBarsPadding()) {
+                                    InputBar(group, session, onMenu = { showMenu = true })
+                                }
                             }
                         }
                         AppTopBar(
@@ -281,8 +288,12 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, t
             state.scrollBy(10_000_000f)
         }
     }
+    val scope = rememberCoroutineScope()
+    // Nút xuống cuối: hiện khi người dùng cuộn lên xem tin cũ (còn tin phía dưới), bấm để về tin mới nhất và bám theo tin mới.
+    val showDown = !stick && state.canScrollForward
+    Box(modifier) {
     LazyColumn(
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         state = state,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 12.dp, bottom = bottomPad + 12.dp),
@@ -291,6 +302,37 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, t
         items(session.messages) { message ->
             if (message.user) UserBubble(message) else AnswerBubble(message, group.botName, group.def.foldStderr, dark)
         }
+    }
+    AnimatedVisibility(
+        visible = showDown,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad + 8.dp),
+    ) {
+        val scheme = MiuixTheme.colorScheme
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(scheme.surfaceContainerHighest)
+                .clickable {
+                    stick = true
+                    scope.launch {
+                        val count = session.messages.size + offset
+                        if (count > 0) state.scrollToItem(count - 1)
+                        state.scrollBy(10_000_000f)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarChevron),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                colorFilter = ColorFilter.tint(scheme.onSurface),
+            )
+        }
+    }
     }
 }
 
