@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 
@@ -232,10 +233,13 @@ internal fun BoxScope.FileGlassMenuHost(rows: List<MenuRow>, state: PageMenuStat
 }
 
 /** Khoảng đệm trên / dưới vạch ngăn nhóm của [IconGlassMenu] (mặc định Miuix 7.75dp làm vạch cách xa dòng; mỗi dòng đã có đệm 10dp). */
-private val IconMenuDividerGap = 4.dp
+private val IconMenuDividerGap = 0.dp
+
+/** Chiều rộng tối đa của menu kính [IconGlassMenu] (mặc định Miuix 288dp); popup vẫn tự co theo dòng dài nhất và vùng an toàn của màn hình. */
+private val IconMenuMaxWidth = 400.dp
 
 /** Đệm của dòng phía sát vạch ngăn nhóm (dòng ngay trên: đệm dưới; dòng ngay dưới: đệm trên); các phía khác giữ đệm mặc định của Miuix. */
-private val IconMenuDividerSideGap = 10.dp
+private val IconMenuDividerSideGap = 7.dp
 
 /** Menu kính (icon bên trái nhãn nếu có, dấu tick bên phải cho mục đang chọn): cùng popup, khoảng cách và vạch ngăn nhóm với GlassIconDropdownMenu, không có menu con. */
 @Composable
@@ -251,7 +255,11 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
         anchor = state.anchor,
         backdrop = backdrop,
         anchorContent = anchorContent,
+        // Miuix giới hạn popup 288dp: dòng dài (icon + chữ + chỗ dấu tick) bị cắt "…" dù màn hình còn rộng; nâng trần lên, popup vẫn ôm theo dòng dài nhất.
+        sizing = GlassPopupSizing(maxWidth = IconMenuMaxWidth),
     ) {
+        // Chỗ dấu tick chỉ chừa khi menu có mục đang chọn (menu Nguồn không có thì khỏi tốn ~32dp bên phải).
+        val reserveTick = rows.any { it.selected }
         rows.forEachIndexed { index, row ->
             if (row.dividerBefore && index > 0) {
                 HorizontalDivider(
@@ -266,6 +274,7 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
                 row = row,
                 tightTop = row.dividerBefore && index > 0,
                 tightBottom = rows.getOrNull(index + 1)?.dividerBefore == true,
+                reserveTick = reserveTick,
             ) {
                 state.open = false
                 row.onClick()
@@ -276,7 +285,7 @@ private fun BoxScope.IconGlassMenu(rows: List<MenuRow>, state: PageMenuState, ba
 
 /** Một dòng của [IconGlassMenu]: kích thước, lề và hiệu ứng nhấn theo GlassPopupItem; icon vẽ bằng AsyncImage cùng màu chữ. */
 @Composable
-private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean, onClick: () -> Unit) {
+private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean, reserveTick: Boolean, onClick: () -> Unit) {
     val topPad = if (tightTop) IconMenuDividerSideGap else GlassPopupDefaults.ItemPaddingVertical
     val bottomPad = if (tightBottom) IconMenuDividerSideGap else GlassPopupDefaults.ItemPaddingVertical
     // Chiều cao tối thiểu giảm đúng phần đệm bớt đi, nếu không chữ vẫn bị căn giữa trong 44dp và khoảng trống không đổi.
@@ -322,11 +331,13 @@ private fun IconGlassItem(row: MenuRow, tightTop: Boolean, tightBottom: Boolean,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        AsyncImage(
-            model = Util.iconModel(AppIcons.BarCheck),
-            contentDescription = null,
-            modifier = Modifier.padding(start = GlassPopupDefaults.ItemIconGap).size(GlassPopupDefaults.ItemTickSize),
-            colorFilter = ColorFilter.tint(if (row.selected) MiuixTheme.colorScheme.primary else Color.Transparent),
-        )
+        if (reserveTick) {
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarCheck),
+                contentDescription = null,
+                modifier = Modifier.padding(start = GlassPopupDefaults.ItemIconGap).size(GlassPopupDefaults.ItemTickSize),
+                colorFilter = ColorFilter.tint(if (row.selected) MiuixTheme.colorScheme.primary else Color.Transparent),
+            )
+        }
     }
 }
