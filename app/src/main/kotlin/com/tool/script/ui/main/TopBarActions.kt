@@ -500,7 +500,7 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
- * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Hai mục đầu là "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Đầu tiên là nhóm "Công cụ" gồm "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
  * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
@@ -551,16 +551,17 @@ fun MenuDialog(
     }) {
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
-            // Mục đầu ngăn menu: mở trình Quản lý file (Activity riêng), đóng menu trước.
-            PowerRow(AppIcons.BarFolder, stringResource(R.string.files_title)) {
-                onDismiss()
-                onOpenFiles()
-            }
-            // Mục thứ hai: mở Terminal (Activity riêng, phiên "menu"), đóng menu trước.
-            PowerRow(AppIcons.BarTerminal, stringResource(R.string.terminal_title)) {
-                onDismiss()
-                onOpenTerminal()
-            }
+            // Nhóm "Công cụ": Quản lý file và Terminal (mỗi mục mở một Activity riêng, đóng menu trước).
+            ToolsGroup(
+                onOpenFiles = {
+                    onDismiss()
+                    onOpenFiles()
+                },
+                onOpenTerminal = {
+                    onDismiss()
+                    onOpenTerminal()
+                },
+            )
             ScriptLogGroup(
                 logs = logs,
                 onOpenLog = { entry ->
@@ -620,7 +621,7 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
                     expanded = !expanded
                     LogPrefs.saveLogGroupExpanded(context, expanded)
                 }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -645,7 +646,7 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
             // Không có khung bao quanh: các dòng log nằm thẳng trên nền ngăn menu, giữ vạch kẻ mảnh giữa các dòng.
             Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 if (logs.isEmpty()) {
-                    SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false)
+                    SettingsCenterRow(stringResource(R.string.log_history_empty), accent = false, vertical = 10.dp)
                 } else {
                     logs.asReversed().take(SETTINGS_LOG_SHOWN).forEachIndexed { index, entry ->
                         // Nhấn giữ: menu thả xuống Mở / Sao chép log / Xóa. Log đang chạy không xóa được nên không có mục Xóa.
@@ -671,6 +672,51 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
     }
 }
 
+/** Nhóm "Công cụ": hai mục Quản lý file và Terminal; bấm tiêu đề để thu gọn / mở rộng, trạng thái được lưu ([LogPrefs]). */
+@Composable
+private fun ToolsGroup(onOpenFiles: () -> Unit, onOpenTerminal: () -> Unit) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(LogPrefs.loadToolsGroupExpanded(context)) }
+    val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "toolsArrow")
+    val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    expanded = !expanded
+                    LogPrefs.saveToolsGroupExpanded(context, expanded)
+                }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.menu_section_tools),
+                color = summaryColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            AsyncImage(
+                model = Util.iconModel(AppIcons.BarChevron),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).rotate(arrow),
+                colorFilter = ColorFilter.tint(summaryColor),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                PowerRow(AppIcons.BarFolder, stringResource(R.string.files_title), onOpenFiles)
+                PowerRow(AppIcons.BarTerminal, stringResource(R.string.terminal_title), onOpenTerminal)
+            }
+        }
+    }
+}
+
 /**
  * Nhóm "Trang đã vào": tối đa [PageHistory.MAX] trang con gần nhất, mỗi trang một dòng (không trùng). Bấm dòng để mở lại trang.
  * Trạng thái thu gọn / mở rộng được lưu ([LogPrefs]).
@@ -689,7 +735,7 @@ private fun VisitedPagesGroup(pages: List<PageVisit>, onOpenPage: (PageVisit) ->
                     expanded = !expanded
                     LogPrefs.savePagesGroupExpanded(context, expanded)
                 }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -713,7 +759,7 @@ private fun VisitedPagesGroup(pages: List<PageVisit>, onOpenPage: (PageVisit) ->
         ) {
             Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 if (pages.isEmpty()) {
-                    SettingsCenterRow(stringResource(R.string.pages_history_empty), accent = false)
+                    SettingsCenterRow(stringResource(R.string.pages_history_empty), accent = false, vertical = 10.dp)
                 } else {
                     pages.take(PageHistory.MAX).forEach { visit ->
                         Text(
@@ -725,7 +771,7 @@ private fun VisitedPagesGroup(pages: List<PageVisit>, onOpenPage: (PageVisit) ->
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onOpenPage(visit) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -765,7 +811,7 @@ private fun PowerRow(icon: String, label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(

@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -623,7 +624,7 @@ internal fun SettingsLogItem(entry: LogEntry, menu: List<LogMenuItem> = emptyLis
                         }
                     },
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
@@ -658,7 +659,7 @@ internal fun SettingsLogItem(entry: LogEntry, menu: List<LogMenuItem> = emptyLis
 
 /** Dòng chữ giữa thẻ (trạng thái rỗng hoặc hành động nhẹ như Xóa log); [onClick] = null thì không bấm được. */
 @Composable
-internal fun SettingsCenterRow(text: String, accent: Boolean, onClick: (() -> Unit)? = null) {
+internal fun SettingsCenterRow(text: String, accent: Boolean, onClick: (() -> Unit)? = null, vertical: Dp = 14.dp) {
     Text(
         text = text,
         fontSize = 15.sp,
@@ -667,6 +668,6 @@ internal fun SettingsCenterRow(text: String, accent: Boolean, onClick: (() -> Un
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = vertical),
     )
 }

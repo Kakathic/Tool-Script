@@ -108,6 +108,7 @@
     <string name="menu_section_log">Script run logs</string>
     <string name="log_history_empty">No logs yet</string>
     <string name="menu_section_pages">Recent pages</string>
+    <string name="menu_section_tools">Tools</string>
     <string name="pages_history_empty">No pages visited yet</string>
     <string name="action_delete">Delete</string>
     <string name="action_open">Open</string>

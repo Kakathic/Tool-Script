@@ -9,6 +9,7 @@ object LogPrefs {
     private const val KEY_MONO = "mono"
     private const val KEY_LOG_GROUP = "menu_log_group_expanded"
     private const val KEY_PAGES_GROUP = "menu_pages_group_expanded"
+    private const val KEY_TOOLS_GROUP = "menu_tools_group_expanded"
 
     /** Ngắt dòng dài trong khung log; mặc định tắt (giữ một dòng, cuộn ngang). */
     fun loadWrap(context: Context): Boolean =
@@ -40,5 +41,13 @@ object LogPrefs {
 
     fun savePagesGroupExpanded(context: Context, expanded: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAGES_GROUP, expanded).apply()
+    }
+
+    /** Nhóm "Công cụ" (Quản lý file, Terminal) trong ngăn menu đang mở rộng (true, mặc định) hay thu gọn. */
+    fun loadToolsGroupExpanded(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_TOOLS_GROUP, true)
+
+    fun saveToolsGroupExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_TOOLS_GROUP, expanded).apply()
     }
 }

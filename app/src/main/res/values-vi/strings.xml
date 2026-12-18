@@ -102,6 +102,7 @@
     <string name="menu_section_log">Nhật ký chạy script</string>
     <string name="log_history_empty">Chưa có log nào</string>
     <string name="menu_section_pages">Trang đã vào</string>
+    <string name="menu_section_tools">Công cụ</string>
     <string name="pages_history_empty">Chưa vào trang nào</string>
     <string name="action_delete">Xóa</string>
     <string name="action_open">Mở</string>
