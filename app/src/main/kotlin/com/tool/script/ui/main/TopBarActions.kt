@@ -417,7 +417,7 @@ fun ToolbarFullScreen(
                     }
                 }
                 header?.let { fixed ->
-                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { fixed() }
+                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) { fixed() }
                     // Đường kẻ dưới phần cố định (như màn hình chọn): nội dung cuộn bên dưới bị cắt gọn ở đường này.
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
