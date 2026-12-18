@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.tool.script.R
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import com.tool.script.ui.feedback.LogEntry
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -417,6 +418,8 @@ fun ToolbarFullScreen(
                 }
                 header?.let { fixed ->
                     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { fixed() }
+                    // Đường kẻ dưới phần cố định (như màn hình chọn): nội dung cuộn bên dưới bị cắt gọn ở đường này.
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
                 Column(
                     modifier = Modifier
@@ -527,17 +530,17 @@ fun MenuDialog(
                     onDismiss()
                     onOpenSearch()
                 }
-                .padding(start = 14.dp, end = 12.dp),
+                .padding(start = 12.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = stringResource(R.string.search_title), fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.width(6.dp))
             AsyncImage(
                 model = Util.iconModel(AppIcons.BarSearch),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
             )
+            Spacer(Modifier.width(6.dp))
+            Text(text = stringResource(R.string.search_title), fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurface)
         }
     }) {
         val scroll = rememberScrollState()
