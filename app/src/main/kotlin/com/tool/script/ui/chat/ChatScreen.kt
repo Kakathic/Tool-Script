@@ -67,7 +67,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -501,8 +500,9 @@ private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit)
             description = stringResource(R.string.chat_send),
             enabled = rightEnabled,
             background = scheme.primary,
-            // Icon sáng hơn nền nút: trắng khi nền đủ tối, nền quá sáng thì dùng onPrimary để vẫn đủ tương phản.
-            tint = if (scheme.primary.luminance() < 0.3f) Color.White else scheme.onPrimary,
+            // Gửi được: màu onPrimary như cũ. Chưa có chữ: nền mờ nhưng icon vẫn trắng sáng (không mờ theo nền).
+            tint = if (rightEnabled) scheme.onPrimary else Color.White.copy(alpha = 0.9f),
+            fadeIcon = false,
         ) {
             val text = input
             input = ""
@@ -512,20 +512,20 @@ private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit)
 }
 
 @Composable
-private fun RoundButton(icon: String, description: String, enabled: Boolean, background: Color, tint: Color, onClick: () -> Unit) {
+private fun RoundButton(icon: String, description: String, enabled: Boolean, background: Color, tint: Color, fadeIcon: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .size(44.dp)
-            .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .background(background)
+            // Chưa dùng được: chỉ làm mờ nền nút; icon mờ theo [fadeIcon] (nút gửi giữ icon trắng sáng).
+            .background(if (enabled) background else background.copy(alpha = background.alpha * 0.4f))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
             model = Util.iconModel(icon),
             contentDescription = description,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(22.dp).alpha(if (enabled || !fadeIcon) 1f else 0.4f),
             colorFilter = ColorFilter.tint(tint),
         )
     }
