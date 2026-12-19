@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -500,7 +501,8 @@ private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit)
             description = stringResource(R.string.chat_send),
             enabled = rightEnabled,
             background = scheme.primary,
-            tint = scheme.onPrimary,
+            // Icon sáng hơn nền nút: trắng khi nền đủ tối, nền quá sáng thì dùng onPrimary để vẫn đủ tương phản.
+            tint = if (scheme.primary.luminance() < 0.6f) Color.White else scheme.onPrimary,
         ) {
             val text = input
             input = ""
