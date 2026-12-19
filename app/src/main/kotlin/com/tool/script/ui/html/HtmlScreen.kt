@@ -161,7 +161,6 @@ private fun HtmlPageScreen(ctx: HtmlContext, onHolder: (HtmlWebHolder?) -> Unit,
                     AppTopBar(
                         title = ctx.title,
                         onBack = onClose,
-                        closeStyle = true,
                         actions = { FileMenuButton(rows, moreState, stringResource(R.string.html_more)) },
                     )
                 }
