@@ -35,9 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.tool.script.R
-import com.tool.script.ui.main.SettingsCard
 import com.tool.script.ui.main.SettingsCenterRow
-import com.tool.script.ui.main.SettingsGroup
 import com.tool.script.ui.main.SettingsRowDivider
 import com.tool.script.ui.main.ToolbarFullScreen
 import com.tool.script.ui.theme.AppTextField
@@ -149,7 +147,8 @@ private fun ColumnScope.SearchResults(
                             },
                         )
                     }
-                    SettingsCard {
+                    // Không có khung nền bo: các dòng nằm thẳng trên nền trang, giữ vạch kẻ mảnh giữa các dòng.
+                    Column {
                         history.forEachIndexed { i, word ->
                             if (i > 0) SettingsRowDivider()
                             HistoryRow(word, onClick = { setQuery(word) }, onRemove = { setHistory(SearchHistory.remove(context, historyKey, word)) })
@@ -159,7 +158,14 @@ private fun ColumnScope.SearchResults(
             }
         }
         hits.isEmpty() -> SettingsCenterRow(stringResource(R.string.search_none, query.trim()), accent = false)
-        else -> SettingsGroup(stringResource(R.string.search_count, hits.size)) {
+        else -> Column {
+            Text(
+                text = stringResource(R.string.search_count, hits.size),
+                color = summary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+            )
             hits.forEachIndexed { i, hit ->
                 if (i > 0) SettingsRowDivider()
                 HitRow(hit) {
