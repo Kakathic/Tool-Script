@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tool.script.ui.theme.LocalGlassEnabled
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
@@ -241,7 +242,7 @@ fun SideDrawer(
                         Text(
                             modifier = Modifier.weight(1f),
                             text = it,
-                            fontSize = MiuixTheme.textStyles.title4.fontSize,
+                            fontSize = (MiuixTheme.textStyles.title4.fontSize.value + 2f).sp,
                             fontWeight = FontWeight.Medium,
                             color = DialogDefaults.titleColor(),
                         )

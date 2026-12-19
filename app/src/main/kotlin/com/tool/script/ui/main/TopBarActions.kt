@@ -500,7 +500,7 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
- * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Đầu tiên là nhóm "Công cụ" gồm "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Đầu tiên là nhóm "Công cụ" gồm "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Trang đã vào", cuối cùng là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
  * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
@@ -562,6 +562,13 @@ fun MenuDialog(
                     onOpenTerminal()
                 },
             )
+            VisitedPagesGroup(
+                pages = pages,
+                onOpenPage = { visit ->
+                    onDismiss()
+                    onOpenPage(visit)
+                },
+            )
             ScriptLogGroup(
                 logs = logs,
                 onOpenLog = { entry ->
@@ -569,13 +576,6 @@ fun MenuDialog(
                     onOpenLog(entry)
                 },
                 onRequestDelete = { pendingDelete = it },
-            )
-            VisitedPagesGroup(
-                pages = pages,
-                onOpenPage = { visit ->
-                    onDismiss()
-                    onOpenPage(visit)
-                },
             )
         }
     }
