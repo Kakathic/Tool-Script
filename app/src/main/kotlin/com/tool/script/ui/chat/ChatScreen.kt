@@ -502,7 +502,7 @@ private fun InputBar(group: ChatGroup, session: ChatSession, onMenu: () -> Unit)
             enabled = rightEnabled,
             background = scheme.primary,
             // Icon sáng hơn nền nút: trắng khi nền đủ tối, nền quá sáng thì dùng onPrimary để vẫn đủ tương phản.
-            tint = if (scheme.primary.luminance() < 0.6f) Color.White else scheme.onPrimary,
+            tint = if (scheme.primary.luminance() < 0.3f) Color.White else scheme.onPrimary,
         ) {
             val text = input
             input = ""
