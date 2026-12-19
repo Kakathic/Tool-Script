@@ -272,6 +272,7 @@ private fun ChatScreen(group: ChatGroup, dark: Boolean, blurEnabled: Boolean, gl
                         }
                         AppTopBar(
                             title = group.def.title,
+                            onBack = onClose,
                             backdrop = listBackdrop,
                             scrolled = scrolled,
                             actions = { FileMenuButton(sessionRows, menuState, stringResource(R.string.chat_sessions)) },
