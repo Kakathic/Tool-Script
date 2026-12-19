@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.tool.script.R
+import com.tool.script.config.Item
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import com.tool.script.ui.feedback.LogEntry
 import com.tool.script.ui.feedback.LogPrefs
@@ -500,7 +501,7 @@ fun SettingsDialog(
 /**
  * Cửa sổ menu mở từ icon 3 gạch cạnh tên app (màn hình chính): ngăn kéo trượt từ mép trái sang phải, rộng 80% màn hình, cao hết màn hình ([SideDrawer]).
  * Chạm vào vùng bên phải ngoài ngăn, vuốt ngược sang trái, hoặc Back để đóng.
- * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Đầu tiên là nhóm "Công cụ" gồm "Quản lý file" ([onOpenFiles]) và "Terminal" ([onOpenTerminal]); tiếp theo là nhóm "Trang đã vào", cuối cùng là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
+ * Hàng tiêu đề có nút Tìm kiếm tròn ([onOpenSearch]). Đầu tiên là nhóm "Công cụ" gồm "Quản lý file" ([onOpenFiles]), "Terminal" ([onOpenTerminal]) và các mục thêm từ thư mục `tools/` ([tools], [onOpenTool]); tiếp theo là nhóm "Trang đã vào", cuối cùng là nhóm "Nhật ký chạy script" ([ScriptLogGroup]): bấm tiêu đề để thu gọn / mở rộng, [SETTINGS_LOG_SHOWN] log mới nhất của phiên này,
  * bấm vào log để mở lại (dạng dialog nhỏ) và đóng menu, nhấn giữ một log để hiện menu thả xuống (Mở, Sao chép log, và Xóa với log đã xong; Xóa còn hỏi xác nhận, [onDeleteLog]). Danh sách log không có khung bao quanh.
  */
 @Composable
@@ -517,6 +518,9 @@ fun MenuDialog(
     onOpenPage: (PageVisit) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenTerminal: () -> Unit,
+    // Mục cố định đọc từ thư mục `tools/` (thẻ chat) và hành động mở một mục.
+    tools: List<Item> = emptyList(),
+    onOpenTool: (Item) -> Unit = {},
     onOpenSearch: () -> Unit,
     edge: DrawerEdgeState? = null,
 ) {
@@ -553,6 +557,11 @@ fun MenuDialog(
         Column(Modifier.fillMaxWidth().weight(1f).fadingEdges(scroll).verticalScroll(scroll)) {
             // Nhóm "Công cụ": Quản lý file và Terminal (mỗi mục mở một Activity riêng, đóng menu trước).
             ToolsGroup(
+                tools = tools,
+                onOpenTool = { tool ->
+                    onDismiss()
+                    onOpenTool(tool)
+                },
                 onOpenFiles = {
                     onDismiss()
                     onOpenFiles()
@@ -672,9 +681,9 @@ private fun ScriptLogGroup(logs: List<LogEntry>, onOpenLog: (LogEntry) -> Unit, 
     }
 }
 
-/** Nhóm "Công cụ": hai mục Quản lý file và Terminal; bấm tiêu đề để thu gọn / mở rộng, trạng thái được lưu ([LogPrefs]). */
+/** Nhóm "Công cụ": Quản lý file, Terminal và các mục thêm từ thư mục `tools/` ([tools]); bấm tiêu đề để thu gọn / mở rộng, trạng thái được lưu ([LogPrefs]). */
 @Composable
-private fun ToolsGroup(onOpenFiles: () -> Unit, onOpenTerminal: () -> Unit) {
+private fun ToolsGroup(tools: List<Item>, onOpenTool: (Item) -> Unit, onOpenFiles: () -> Unit, onOpenTerminal: () -> Unit) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(LogPrefs.loadToolsGroupExpanded(context)) }
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "toolsArrow")
@@ -712,6 +721,7 @@ private fun ToolsGroup(onOpenFiles: () -> Unit, onOpenTerminal: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 PowerRow(AppIcons.BarFolder, stringResource(R.string.files_title), onOpenFiles)
                 PowerRow(AppIcons.BarTerminal, stringResource(R.string.terminal_title), onOpenTerminal)
+                tools.forEach { tool -> PowerRow(tool.icon ?: AppIcons.BarSend, tool.title) { onOpenTool(tool) } }
             }
         }
     }

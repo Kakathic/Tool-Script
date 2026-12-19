@@ -1,6 +1,7 @@
 package com.tool.script.ui.main
 
 import android.content.Context
+import com.tool.script.ChatActivity
 import com.tool.script.FileManagerActivity
 import com.tool.script.TerminalActivity
 import android.os.SystemClock
@@ -138,6 +139,8 @@ import com.tool.script.config.ItemType
 import com.tool.script.config.PageRef
 import com.tool.script.config.shellCommands
 import com.tool.script.config.SubPage
+import com.tool.script.config.pageKey
+import com.tool.script.ui.chat.ChatMenu
 import com.tool.script.executor.ExecResult
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.feedback.Banner
@@ -763,6 +766,12 @@ fun MainScreen(
                     onOpenPage = openVisitedPage,
                     onOpenFiles = { FileManagerActivity.open(context) },
                     onOpenTerminal = { TerminalActivity.open(context) },
+                    tools = config.tools,
+                    onOpenTool = { tool ->
+                        // Trang menu (khai báo `page`) của thẻ chat: đưa kho biến và các item cho ChatActivity dựng dialog, như khi bấm thẻ trong trang.
+                        val menuPage = tool.pageKey()?.let { config.entries[it] }
+                        ChatActivity.open(context, tool, menuPage?.let { ChatMenu(env.asVarsOnly(), it.items) })
+                    },
                     onOpenSearch = openSearch,
                     edge = drawerEdge,
                 )

@@ -1,0 +1,17 @@
+# Mục cố định của nhóm "Công cụ" trong menu 3 gạch: mỗi file *.toml trong thư mục tools/ là một trang TOML thường, chỉ nhận type = "chat".
+# Cũng đọc thêm $HOME/tools/*.toml (thư mục home của app), trùng id thì bản ở $HOME đè bản này.
+# icon (tùy chọn) là icon của dòng trong menu; thiếu thì dùng icon gửi.
+
+[[item]]
+type     = "chat"
+id       = "menu_chat"
+title    = "Chat"
+greeting = "Xin chào! Gõ câu hỏi bên dưới."
+name     = "Trợ lý"
+script   = '''
+echo "Đang nghĩ…" >&2
+sleep 1
+echo "Bạn hỏi: $TASK"
+echo "Phiên $CHAT_ID" >&2
+'''
+page     = "pages/types/chat_menu.toml"

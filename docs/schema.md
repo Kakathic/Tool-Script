@@ -315,6 +315,24 @@ script   = "python3 $HOME/agent/Ai.py"
 page     = "pages/ai_menu.toml"   # trang menu (các item bật / tắt), tự mở dạng dialog
 ```
 
+#### Chat cố định trong nhóm "Công cụ" (thư mục `tools/`)
+
+Muốn một mục Chat luôn có trong nhóm "Công cụ" của menu 3 gạch (cạnh Quản lý file và Terminal) mà không đặt thẻ vào trang nào: đặt file `*.toml` vào thư mục `tools/`.
+
+- Nguồn đọc, theo thứ tự: `tools/` cạnh `main.toml` (assets, hoặc đường dẫn ngoài nếu app phụ nạp từ ngoài) rồi `$HOME/tools/` (thư mục home của app, `no_backup/home/tools`, chỉ app chính). Trong mỗi nguồn xếp theo tên file; trùng `id` thì bản ở `$HOME` đè bản trước. Thêm hoặc sửa file ở `$HOME/tools` có hiệu lực từ lần mở app sau, không cần build lại.
+- Mỗi file là một trang TOML thường (`[[item]]`) và chỉ nhận `type = "chat"`; type khác bị bỏ qua kèm cảnh báo. Khóa dùng như thẻ chat ở trên, thêm `icon` (tùy chọn) cho icon của dòng trong menu, mặc định icon gửi.
+- Bấm mục: đóng menu rồi mở trang chat (mỗi `id` một nhóm phiên, riêng với các thẻ chat khác). Có `page` thì nút Menu của thanh nhập dùng trang đó; đường dẫn `page` tính từ `assets/configs` hoặc là đường dẫn tuyệt đối.
+- Không có thư mục `tools/` hoặc thư mục trống thì nhóm Công cụ giữ nguyên hai mục dựng sẵn.
+
+```toml
+# $HOME/tools/chat.toml
+[[item]]
+type   = "chat"
+id     = "menu_chat"
+title  = "Chat"
+script = "python3 $HOME/agent/Ai.py"
+```
+
 ## 6. Các trường chung của item
 
 | Trường | Bắt buộc | Mô tả |

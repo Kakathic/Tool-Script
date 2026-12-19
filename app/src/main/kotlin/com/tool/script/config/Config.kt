@@ -12,6 +12,7 @@ import com.tool.script.state.StateFiles
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.tool.script.util.ShellText
+import com.tool.script.util.Util
 import dev.eav.tomlkt.Toml
 import dev.eav.tomlkt.TomlArray
 import dev.eav.tomlkt.TomlLiteral
@@ -250,6 +251,8 @@ data class LoadedConfig(
     val entries: Map<String, SubPage>,
     /** Cảnh báo của `main.toml` (không thuộc trang nào). Cảnh báo của từng trang nằm trong [LoadedPage.warnings] / [SubPage.warnings]. */
     val appWarnings: List<String>,
+    /** Mục cố định của nhóm "Công cụ" trong menu 3 gạch: đọc từ thư mục `tools/` (xem [ConfigRepository.loadTools]), hiện tại chỉ nhận `type = "chat"`. */
+    val tools: List<Item> = emptyList(),
 )
 
 /** Lỗi parse TOML: có tên file, số dòng (nếu parser cung cấp) và mô tả. */
@@ -990,7 +993,7 @@ object ConfigRepository {
             (rawApp?.get("env") as? TomlLiteral)?.content?.takeIf { it.isNotBlank() }?.let { source.shell.prelude = it }
             TomlParser.strings = loadStrings(context, rawApp, appWarnings, source.shell)
             try {
-                parseAll(context, source.mainFile, mainText, appWarnings)
+                parseAll(context, source.mainFile, mainText, appWarnings, loadTools(context, source, appWarnings))
             } finally {
                 TomlParser.strings = LangTable.EMPTY
             }
@@ -1046,7 +1049,7 @@ object ConfigRepository {
         return LangTable.parse(result.output, name, warnings)
     }
 
-    private fun parseAll(context: Context, mainFile: String, mainText: String, appWarnings: MutableList<String>): LoadedConfig {
+    private fun parseAll(context: Context, mainFile: String, mainText: String, appWarnings: MutableList<String>, tools: List<Item>): LoadedConfig {
         // Cảnh báo gom theo file để mỗi trang chỉ hiện cảnh báo của chính nó.
         val byFile = LinkedHashMap<String, MutableList<String>>()
         val (app, refs) = TomlParser.parseMain(mainFile, mainText, appWarnings)
@@ -1066,14 +1069,64 @@ object ConfigRepository {
             }
         }
         val entries = LinkedHashMap<String, SubPage>()
-        val subPages = loadSubPages(context, pages, byFile, entries)
+        // Mục công cụ không phải tab: chỉ đưa vào như một trang giả để nạp trang menu (`page`) của thẻ chat.
+        val toolsPage = LoadedPage(PageRef(TOOLS_DIR, TOOLS_DIR, "", TOOLS_DIR), tools)
+        val subPages = loadSubPages(context, pages + toolsPage, byFile, entries)
         return LoadedConfig(
             app = app,
             pages = pages.map { it.copy(warnings = byFile[it.ref.file].orEmpty().toList()) },
             subPages = subPages.mapValues { (file, sub) -> sub.copy(warnings = byFile[file].orEmpty().toList()) },
             entries = entries.mapValues { (_, sub) -> sub.copy(warnings = byFile[sub.file].orEmpty().toList()) },
             appWarnings = appWarnings,
+            tools = tools,
         )
+    }
+
+    /** Thư mục công cụ: `tools/` cạnh `main.toml` (assets hoặc đường dẫn ngoài) và `$HOME/tools` (chỉ app chính). */
+    private const val TOOLS_DIR = "tools"
+
+    /**
+     * Đọc mục cố định của nhóm "Công cụ": mỗi file `*.toml` trong `tools/` là một trang TOML thường (cùng cú pháp `[[item]]`), chỉ giữ `type = "chat"`.
+     * Nguồn theo thứ tự: `tools/` cạnh `main.toml` rồi `$HOME/tools` (app chính); trùng `id` thì bản sau (`$HOME`) đè bản trước. Trong mỗi nguồn xếp theo tên file.
+     * Không có thư mục hoặc file lỗi thì bỏ qua (file lỗi có cảnh báo), nên nhóm Công cụ chỉ còn các mục dựng sẵn.
+     */
+    private fun loadTools(context: Context, source: ConfigSource, warnings: MutableList<String>): List<Item> {
+        val files = mutableListOf<Pair<String, String>>()
+        val dir = source.dir
+        if (dir.startsWith("/")) {
+            File(dir, TOOLS_DIR).listFiles { f -> f.isFile && f.name.endsWith(".toml") }?.sortedBy { it.name }?.forEach { f ->
+                runCatching { f.readText(Charsets.UTF_8) }.onSuccess { files += "$TOOLS_DIR/${f.name}" to it }
+                    .onFailure { warnings += AppText.get(R.string.cfg_file_read_failed, "$TOOLS_DIR/${f.name}", it.message.orEmpty()) }
+            }
+        } else {
+            val base = if (dir.isEmpty()) "$ROOT/$TOOLS_DIR" else "$ROOT/$dir/$TOOLS_DIR"
+            context.assets.list(base)?.filter { it.endsWith(".toml") }?.sorted()?.forEach { name ->
+                runCatching { context.assets.open("$base/$name").bufferedReader(Charsets.UTF_8).use { it.readText() } }
+                    .onSuccess { files += "$TOOLS_DIR/$name" to it }
+                    .onFailure { warnings += AppText.get(R.string.cfg_file_read_failed, "$TOOLS_DIR/$name", it.message.orEmpty()) }
+            }
+        }
+        if (!source.isSub) {
+            File(Util.homeDir(context), TOOLS_DIR).listFiles { f -> f.isFile && f.name.endsWith(".toml") }?.sortedBy { it.name }?.forEach { f ->
+                runCatching { f.readText(Charsets.UTF_8) }.onSuccess { files += "\$HOME/$TOOLS_DIR/${f.name}" to it }
+                    .onFailure { warnings += AppText.get(R.string.cfg_file_read_failed, "\$HOME/$TOOLS_DIR/${f.name}", it.message.orEmpty()) }
+            }
+        }
+        val result = LinkedHashMap<String, Item>()
+        for ((label, text) in files) {
+            try {
+                TomlParser.parsePage(label, text, warnings).items.forEach { item ->
+                    if (item.type == ItemType.Chat) {
+                        result[item.id ?: item.title] = item
+                    } else {
+                        warnings += AppText.get(R.string.cfg_tools_type, label, item.title)
+                    }
+                }
+            } catch (e: ConfigParseException) {
+                warnings += e.message ?: AppText.get(R.string.cfg_parse_error, label)
+            }
+        }
+        return result.values.toList()
     }
 
     private fun MutableMap<String, MutableList<String>>.warningsOf(file: String): MutableList<String> =
