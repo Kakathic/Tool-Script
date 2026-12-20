@@ -205,6 +205,7 @@
     <string name="cfg_type_group_renamed">%1$s: type = \"group\" was renamed to [[group]], ignored</string>
     <string name="cfg_unknown_type">%1$s has unknown type \"%2$s\", ignored</string>
     <string name="cfg_item_missing_title">%1$s (%2$s) is missing title, ignored</string>
+    <string name="cfg_text_style_invalid">%1$s \"%2$s\": style = \"%3$s\" is invalid (normal, info, warning or error), using normal</string>
     <string name="cfg_text_empty">%1$s (text) has neither title nor desc, ignored</string>
     <string name="cfg_refresh_unknown_id">%1$s: refresh = \"%2$s\" matches no item on the same page, ignored</string>
     <string name="cfg_item_missing_id">%1$s \"%2$s\" (%3$s) is missing id, ignored</string>

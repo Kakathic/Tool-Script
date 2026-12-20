@@ -199,6 +199,7 @@
     <string name="cfg_type_group_renamed">%1$s: type = \"group\" đã đổi thành [[group]], bỏ qua</string>
     <string name="cfg_unknown_type">%1$s có type lạ \"%2$s\", bỏ qua</string>
     <string name="cfg_item_missing_title">%1$s (%2$s) thiếu title, bỏ qua</string>
+    <string name="cfg_text_style_invalid">%1$s \"%2$s\": style = \"%3$s\" không hợp lệ (normal, info, warning hoặc error), dùng normal</string>
     <string name="cfg_text_empty">%1$s (text) không có title lẫn desc, bỏ qua</string>
     <string name="cfg_refresh_unknown_id">%1$s: refresh = \"%2$s\" không có item nào trong cùng trang, bỏ qua</string>
     <string name="cfg_item_missing_id">%1$s \"%2$s\" (%3$s) thiếu id, bỏ qua</string>

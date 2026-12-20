@@ -16,6 +16,8 @@ import com.tool.script.config.normalizeMulti
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.executor.ShellExecutor
 import com.tool.script.subapp.AppSession
+import com.tool.script.ui.theme.DARK_MODE_VAR
+import com.tool.script.ui.theme.ThemePrefs
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.tool.script.state.StateFiles
@@ -176,6 +178,8 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
             "ABI" to Util.abi(),
             "ARCH" to Util.arch(),
             "ROOT_MODE" to ExecutorManager.current.rootMode,
+            // Giá trị đầu; MainScreen cập nhật lại mỗi khi giao diện đổi sáng / tối.
+            DARK_MODE_VAR to ThemePrefs.isDark(app).toString(),
         )
         val defaults = LinkedHashMap<String, String>()
         config.pages.forEach { collectDefaults(it.items + it.fab.entryItems(), defaults) }

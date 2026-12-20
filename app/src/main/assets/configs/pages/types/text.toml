@@ -1,5 +1,6 @@
 # type = "text": đoạn chữ thuần. Không có trường riêng (chữ nằm ở desc). Không có id, không lưu, không chạy lệnh.
 # title không bắt buộc (bỏ trống thì chỉ hiện desc). icon bị bỏ qua với text.
+# style (tùy chọn): normal (mặc định), info, warning, error. Khác normal thì chỉ đổi màu nền thẻ (chữ giữ nguyên màu).
 
 [[item]]
 type    = "text"
@@ -53,3 +54,40 @@ type       = "text"
 title      = "Chỉ hiện khi không root"
 desc       = "Chỉ hiện khi ROOT_MODE == any"
 visible    = "ROOT_MODE == any"
+
+[[group]]
+title = "style (mức nhấn mạnh)"
+
+[[group.item]]
+type  = "text"
+title = "normal"
+desc  = "Mặc định: thẻ chữ thường, không nhấn."
+
+[[group.item]]
+type  = "text"
+title = "info"
+desc  = "style = \"info\": ghi chú, hướng dẫn."
+style = "info"
+
+[[group.item]]
+type  = "text"
+title = "warning"
+desc  = "style = \"warning\": lưu ý trước khi làm."
+style = "warning"
+
+[[group.item]]
+type  = "text"
+title = "error"
+desc  = "style = \"error\": báo lỗi hoặc việc nguy hiểm."
+style = "error"
+
+[[group.item]]
+type  = "text"
+desc  = "Không có title: chỉ hiện desc, nền vẫn đổi màu."
+style = "warning"
+
+[[item]]
+type  = "text"
+title = "text đứng riêng có style"
+desc  = "Ngoài group, cả thẻ đổi màu nền."
+style = "error"

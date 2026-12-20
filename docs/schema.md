@@ -45,7 +45,7 @@ file  = "pages/switches.toml"
 
 - `[app] env` (tùy chọn): đoạn shell chạy **đầu tiên** trước mọi lệnh của app: `script`, `get`, lệnh của link dialog và lệnh khởi động lại máy. Dùng để đặt `PATH`, nạp hàm dùng chung, v.v.
   - Được ghép vào đầu mỗi lệnh (cách bằng xuống dòng), trước cả các biến `export` của item, nên không dùng được `$id` của item trong `env`.
-  - Biến dựng sẵn (`SDK`, `ABI`, `ARCH`, `ROOT_MODE`) cũng chưa có khi `env` chạy.
+  - Biến dựng sẵn (`SDK`, `ABI`, `ARCH`, `ROOT_MODE`, `DARK_MODE`) cũng chưa có khi `env` chạy.
   - Script khởi động `assets/scripts/init.sh` chạy trước khi nạp TOML nên không áp dụng `env` (nhưng có áp dụng `env.sh`, xem bên dưới).
   - Thứ tự: `env.sh` → `[app] env` → các biến `export` của item → lệnh.
 - `[app] init-sh` (tùy chọn): lệnh khởi động riêng của app, chạy **một lần mỗi lần mở app**, sau khi nạp TOML (sau `init.sh` chung, `env.sh` và `[app] env`, nên dùng được các biến đó). Hợp để app phụ chuẩn bị thêm thư mục, tệp cấu hình... Dòng `@progress N` làm thanh tiến trình, tối đa 60 giây như `init.sh`; lỗi, hết giờ hoặc thoát khác 0 thì app vẫn vào, kèm banner cảnh báo. Bản `init.sh` chung của app chính và app phụ chỉ chạy một lần cho cả tiến trình; `init-sh` thì chạy riêng cho từng app. Dùng chuỗi ba nháy `'''...'''` để viết nhiều dòng.
@@ -358,7 +358,7 @@ script = "python3 $HOME/agent/Ai.py"
 
 | type | Trường riêng |
 |---|---|
-| `text` | (không có trường riêng; đoạn chữ viết ở `desc`) |
+| `text` | `style` (`normal` mặc định, `info`, `warning`, `error`; đoạn chữ viết ở `desc`) |
 | `button` | `script` |
 | `switch` | `script` (chạy khi đổi, `$id` = `1` bật / `0` tắt), `get` |
 | `input` | `hint`, `default`, `script`, `input_type` (`text`/`number`) |
@@ -498,6 +498,7 @@ script = 'echo "$ten"'            # chạy khi bấm Xác nhận
   - **Hủy**, nút X hoặc Back của máy: đóng dialog và khôi phục biến về giá trị lúc mở.
 - `button`, `link`, `url`, `subapp`, `webpage` và `html` không dùng được trong dialog (đã có Hủy / Xác nhận): bị bỏ qua kèm cảnh báo.
 - `select` trong dialog không có Xác nhận riêng (dialog ngoài đã có): `multi = false` chạm mục là chọn luôn và đóng; `multi = true` đổi là ghi vào biến ngay, đóng hộp bằng chạm ra ngoài, Back hoặc nút Đóng (màn hình chọn toàn màn hình). Hủy của dialog ngoài khôi phục lại các giá trị này.
+- `text` cũng có khóa `style` nhưng khác nghĩa: mức nhấn mạnh `normal` / `info` / `warning` / `error` (xem bảng type). Có style khác `normal` thì chỉ đổi màu nền của thẻ (info: màu chủ đạo, warning: hổ phách, error: đỏ), chữ giữ nguyên màu; giá trị lạ bị cảnh báo và dùng `normal`. Trong `group` chỉ tô riêng hàng đó. Hoạt động ở cả giao diện thường và kính; `icon` của `text` vẫn bị bỏ qua.
 - Cùng một file trang con được nhiều link trỏ tới thì dùng `title` và `style` của link đầu tiên.
 - File trang con viết như file trang thường (mục 4); trong đó có thể có link tới trang con khác.
 - Có cả `tab` và `page` thì dùng `tab`. Thiếu cả hai: bỏ item. `tab` không tồn tại: ghi cảnh báo.
@@ -733,7 +734,8 @@ options = ["Hệ thống|system", "English|en", "Tiếng Việt|vi"]
 - Trong điều kiện (`visible`, `readonly`, `lock`) viết tên biến không có `$`:
   `game_mode == 1`, `ROOT_MODE != root`.
 - Toán tử: `==`, `!=`, `&&`, `||`. Hằng số: `1` (đúng), `0` (sai).
-- Biến dựng sẵn: `SDK`, `ABI`, `ARCH`, `ROOT_MODE`.
+- Biến dựng sẵn: `SDK`, `ABI`, `ARCH`, `ROOT_MODE`, `DARK_MODE`.
+- `DARK_MODE` chỉ nhận `true` (đang dùng giao diện tối) hoặc `false` (sáng); đã tính cả chế độ "theo hệ thống" và Màu động, tự đổi khi người dùng đổi chủ đề hoặc hệ thống chuyển sáng / tối. Dùng được trong điều kiện (`DARK_MODE == true`, hoặc chỉ `DARK_MODE`) và trong lệnh (`$DARK_MODE`). Không có trong `init.sh`, `env.sh`, `[app] env`, `lang-sh`.
 
 ## 9. Ẩn, mờ, khóa item (visible / readonly / lock)
 

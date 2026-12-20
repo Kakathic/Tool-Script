@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +80,7 @@ import com.tool.script.config.pageKey
 import coil3.compose.AsyncImage
 import com.tool.script.util.InstalledApps
 import com.tool.script.config.ItemType
+import com.tool.script.config.TextLevel
 import com.tool.script.state.ShellFlags
 import com.tool.script.config.ShellMode
 import com.tool.script.crash.CrashDemo
@@ -433,10 +435,27 @@ private fun ItemSurface(modifier: Modifier, inGroup: Boolean, content: @Composab
     }
 }
 
+/** Màu nền của `text` theo `style`; null = normal (không đổi nền). Cảnh báo dùng màu hổ phách riêng vì Miuix không có màu vàng. */
+@Composable
+private fun textAccent(level: TextLevel): Color? = when (level) {
+    TextLevel.Normal -> null
+    TextLevel.Info -> MiuixTheme.colorScheme.primary
+    TextLevel.Warning -> if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFFB74D) else Color(0xFFB26A00)
+    TextLevel.Error -> MiuixTheme.colorScheme.error
+}
+
+/** Độ đậm của màu nền phủ lên hàng `text` có style (chồng lên nền thẻ nên dùng được cả giao diện thường lẫn kính). */
+private const val TextLevelTintAlpha = 0.16f
+
 @Composable
 private fun TextItem(item: Item, modifier: Modifier, inGroup: Boolean) {
+    val accent = textAccent(item.textLevel)
     ItemSurface(modifier, inGroup) {
-        BasicComponent(insideMargin = CardInsideMargin, title = item.title.takeIf { it.isNotBlank() }, summary = item.desc)
+        // Có style: chỉ đổi màu nền hàng (trong group chỉ tô hàng này); chữ giữ nguyên màu.
+        val tint = if (accent == null) Modifier else Modifier.fillMaxWidth().background(accent.copy(alpha = TextLevelTintAlpha))
+        Box(tint) {
+            BasicComponent(insideMargin = CardInsideMargin, title = item.title.takeIf { it.isNotBlank() }, summary = item.desc)
+        }
     }
 }
 

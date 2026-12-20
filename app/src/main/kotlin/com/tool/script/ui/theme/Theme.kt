@@ -3,6 +3,7 @@ package com.tool.script.ui.theme
 import com.tool.script.R
 import androidx.annotation.StringRes
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -46,6 +47,9 @@ enum class ThemeMode(val key: String, @StringRes val labelRes: Int, val monet: B
     }
 }
 
+/** Tên biến dựng sẵn cho script / điều kiện TOML: `true` khi app đang dùng giao diện tối, ngược lại `false`. */
+const val DARK_MODE_VAR = "DARK_MODE"
+
 /** Lưu lựa chọn chủ đề vào SharedPreferences để lần sau mở app vẫn giữ. */
 object ThemePrefs {
     private const val FILE = "theme_prefs"
@@ -87,6 +91,17 @@ object ThemePrefs {
 
     fun saveGlass(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY_GLASS, enabled).apply()
+    }
+
+    /**
+     * Giao diện đang tối hay sáng, tính ngoài composable (khởi động, trước khi có giao diện): chế độ "theo hệ thống"
+     * đọc `uiMode` của thiết bị. Khi đang chạy thì [isDarkTheme] là nguồn đúng và `MainScreen` cập nhật lại biến.
+     */
+    fun isDark(context: Context, mode: ThemeMode = load(context)): Boolean = when (mode) {
+        ThemeMode.System, ThemeMode.MonetSystem ->
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        ThemeMode.Light, ThemeMode.MonetLight -> false
+        ThemeMode.Dark, ThemeMode.MonetDark -> true
     }
 }
 

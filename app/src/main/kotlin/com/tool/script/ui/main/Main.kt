@@ -165,7 +165,9 @@ import com.tool.script.ui.theme.BottomFadeBand
 import com.tool.script.ui.theme.TopFadeBand
 import com.tool.script.ui.theme.DialogButton
 import com.tool.script.ui.theme.LocalGlassEnabled
+import com.tool.script.ui.theme.DARK_MODE_VAR
 import com.tool.script.ui.theme.ThemeMode
+import com.tool.script.ui.theme.isDarkTheme
 import com.tool.script.util.UpdatePrefs
 import com.tool.script.util.UpdateState
 import com.tool.script.util.Util
@@ -283,6 +285,12 @@ fun MainScreen(
     var dialogSnapshot by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     // Vị trí cuộn của từng trang (khóa = file): đứng ở MainScreen nên mở trang con rồi quay lại, hoặc đổi tab, vẫn giữ chỗ đang đọc.
     val scrollStates = rememberSaveable(saver = PageScrollStates.Saver) { PageScrollStates() }
+
+    // Biến dựng sẵn DARK_MODE (true / false) theo giao diện đang dùng; đổi chủ đề hoặc hệ thống chuyển sáng / tối thì cập nhật ngay.
+    val darkTheme = isDarkTheme(themeMode)
+    LaunchedEffect(darkTheme) {
+        result.store[DARK_MODE_VAR] = darkTheme.toString()
+    }
 
     // Item `app_language` trong TOML dùng chung trạng thái với ngôn ngữ app: đổi bên nào, bên kia cập nhật theo.
     LaunchedEffect(language) {

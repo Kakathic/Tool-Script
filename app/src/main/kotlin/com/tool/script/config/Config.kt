@@ -45,6 +45,9 @@ enum class ItemType(val key: String) {
     }
 }
 
+/** `style` của type `text`: normal = thẻ chữ thường, info / warning / error = có huy hiệu icon và màu nhấn (nền nhạt, tiêu đề và icon cùng màu). */
+enum class TextLevel { Normal, Info, Warning, Error }
+
 enum class ShellMode { Live, Full, Hidden, Banner, Notice, Snackbar }
 
 /** [app] = true: mục là một ứng dụng đã cài (type `applist`), [value] là package name; màn hình chọn vẽ thêm icon và package.
@@ -151,6 +154,8 @@ data class Item(
     // chat: lệnh shell chạy khi đóng một phiên (trước khi xóa thư mục phiên)
     val closeSh: String? = null,
     val foldStderr: Boolean = true,
+    // text: mức nhấn mạnh của đoạn chữ (khóa `style`); type khác luôn là Normal
+    val textLevel: TextLevel = TextLevel.Normal,
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -395,7 +400,7 @@ object TomlParser {
     /** Tên biến môi trường của app (env.sh, biến dựng sẵn) và shell: item đặt id trùng sẽ đè môi trường của mọi lệnh. */
     private val RESERVED_IDS = setOf(
         "PACKAGE", "APP_DIR", "FILES_DIR", "CACHE_DIR", "SCRIPTS_DIR", "STATE_DIR", "HOME", "BIN_DIR", "LIB_DIR",
-        "ABI", "ARCH", "EXT_ROOT", "EXT_DIR", "SDK", "ROOT_MODE", "LANGUAGE", "LANGAPP", "COUNTRY",
+        "ABI", "ARCH", "EXT_ROOT", "EXT_DIR", "SDK", "ROOT_MODE", "DARK_MODE", "LANGUAGE", "LANGAPP", "COUNTRY",
         "PATH", "LD_LIBRARY_PATH", "IFS", "PWD", "shell_progres", "SUBAPP_ID", "SUBAPP_DIR",
     )
 
@@ -719,7 +724,7 @@ object TomlParser {
             }
         }
 
-        val dialog = when (val style = t.str("style")?.lowercase()) {
+        val dialog = when (val style = t.str("style")?.lowercase()?.takeIf { type != ItemType.Text }) {
             null, "page" -> false
             "dialog" -> true
             else -> {
@@ -849,6 +854,17 @@ object TomlParser {
                 true
             }
         }
+        // text: `style` chọn mức nhấn mạnh (normal / info / warning / error); giá trị lạ thì cảnh báo và dùng normal. Với type khác, `style` là của link (page / dialog).
+        val textLevel = if (type != ItemType.Text) TextLevel.Normal else when (val raw = t.str("style")?.lowercase()) {
+            null, "normal" -> TextLevel.Normal
+            "info" -> TextLevel.Info
+            "warning" -> TextLevel.Warning
+            "error" -> TextLevel.Error
+            else -> {
+                warnings += AppText.get(R.string.cfg_text_style_invalid, label, title, raw)
+                TextLevel.Normal
+            }
+        }
         val children = if (isGroup) parseChildren(t, warnings, ids, "$label \"$title\"") else emptyList()
 
         return Item(
@@ -910,6 +926,7 @@ object TomlParser {
             closeSh = if (type == ItemType.Chat) t.str("close-sh")?.takeIf { it.isNotBlank() } else null,
             botName = if (type == ItemType.Chat) t.str("name")?.takeIf { it.isNotBlank() } else null,
             foldStderr = foldStderr,
+            textLevel = textLevel,
         )
     }
 }
