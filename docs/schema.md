@@ -79,7 +79,7 @@ load-string-sh = "echo wifi_desc=Bật hoặc tắt"   # lệnh shell nhập th�
 - **Cách thay:** ở bất cứ chuỗi nào, nếu có `@khóa` mà **khóa đó có trong bảng** thì thay; không có thì giữ nguyên (nên `user@host`, `@progress` không bị đụng).
   - `@` không được đứng ngay sau chữ, số, gạch dưới hay `@` khác; `@khóa` nhận trọn một định danh ("Xin chào @ten." giữ dấu chấm). Cần viết liền chữ phía sau thì dùng `@{khóa}`.
   - Không thay lồng nhau: văn bản vừa thay vào không bị quét lại.
-  - **Không thay** ở các khóa kỹ thuật: `id`, `type`, `icon`, `icon_size`, `icon_tint`, `divider`, `shell`, `columns`, `input_type`, `style`, `tab`, `page`, `file`, `visible`, `readonly`, `lock`, `timeout`, `min`, `max`, `step`, `default`, `separator`. Trong `options` chỉ phần **nhãn** được thay, giá trị (sau `|`) giữ nguyên.
+  - **Không thay** ở các khóa kỹ thuật: `id`, `type`, `icon`, `icon_size`, `icon_tint`, `divider`, `shell`, `columns`, `input_type`, `style`, `tab`, `page`, `file`, `visible`, `readonly`, `lock`, `timeout`, `min`, `max`, `step`, `default`, `separator`, `secrets`. Trong `options` chỉ phần **nhãn** được thay, giá trị (sau `|`) giữ nguyên.
   - Các khóa còn lại thay được, kể cả lệnh `script`, `get` và `[app] env`; bản dịch nằm trong lệnh shell nên tránh ký tự `'`, `"`, `$`, `` ` ``, `\` nếu lệnh đặt nó trong dấu nháy.
 - **Đổi ngôn ngữ:** bảng chuỗi chỉ nạp lúc mở app (cùng lúc nạp TOML). Đổi `app_language` thì app đổi ngay, còn chuỗi `@khóa` chọn theo `$LANGAPP` (`lang-sh`, `load-string-sh`) chỉ đổi theo từ lần mở app sau.
 - **Demo:** `main.toml` khai báo `lang-sh = "lang/lang.sh"`; script chọn chuỗi `vi` / `en` theo `$LANGAPP`. Xem nhóm "Trang đa ngôn ngữ" ở tab Tính năng mới (`pages/news.toml`): `@demo_lang_title`, `@demo_lang_body`, `@demo_lang_button`, `@demo_lang_echo`.
@@ -352,6 +352,7 @@ script = "python3 $HOME/agent/Ai.py"
 | `refresh` | không | `true` làm mới cả trang, hoặc `"id1,id2"` làm mới các item đó (chỉ trong cùng trang), sau khi lệnh của item xong thành công (mục 9.1) |
 | `shell` | không | Chế độ hiển thị khi chạy lệnh (mục 10), mặc định `live` |
 | `confirm` | không | Nội dung hộp thoại xác nhận trước khi chạy |
+| `secrets` | không | `"id1,id2"`: các `password` mà `script` của thẻ này được đọc, thành biến môi trường `$id1`, `$id2` của lệnh (mục 7.0). Không khai báo thì không đọc được bí mật nào |
 | `timeout` | không | Giây. Không khai báo thì lệnh `script` chạy **không giới hạn thời gian**; có khai báo thì quá số giây đó bị dừng và báo hết giờ. Riêng lệnh `get` không khai báo vẫn giới hạn 30 giây để không treo giao diện |
 
 ## 7. Các loại item (type)
@@ -362,6 +363,7 @@ script = "python3 $HOME/agent/Ai.py"
 | `button` | `script` |
 | `switch` | `script` (chạy khi đổi, `$id` = `1` bật / `0` tắt), `get` |
 | `input` | `hint`, `default`, `script`, `input_type` (`text`/`number`) |
+| `password` | `id` (bắt buộc), `hint`; ô nhập bí mật lưu mã hóa theo `id`, xem mục 7.0 |
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
@@ -404,6 +406,16 @@ title = "Chế độ game"
 - Muốn kẻ ngang giữa các item con, đặt `divider = true` ở item đứng trên đường kẻ (ví dụ `divider = true` ở item một thì đường kẻ nằm giữa item một và item hai). Đường kẻ không vẽ sau item cuối đang hiện của group.
 - Group mà mọi item con đều bị ẩn (`visible` / `visible-sh`) thì ẩn luôn cả group (kể cả tiêu đề nếu có).
 - Chưa hỗ trợ group lồng group (`[[group.group]]`).
+
+### 7.0 Bí mật (`type = "password"` và `secrets`)
+
+- `password` là ô nhập bí mật (token, mật khẩu, khóa API...). Cần `id` (tên biến hợp lệ, không trùng id khác và không thuộc id dành riêng). Là **ô nhập một dòng ngay trong thẻ**, dùng được cả ngoài lẫn trong dialog của `link`: chữ bị che, nút **Hiện / Ẩn** bên phải; bấm **Enter** trên bàn phím thì lưu và xóa ô (có thông báo "Đã lưu"). Giá trị không bao giờ hiện lại; đã đặt thì nhãn ô báo "Đã đặt". Muốn **xóa** giá trị đã lưu: để ô trống rồi bấm Enter (thông báo "Đã xóa"). `hint` đổi nhãn lúc chưa đặt. Không có `default`.
+- Lưu: AES-256-GCM, khóa trong Android Keystore (không xuất ra được), file theo `id` ở `no_backup/secrets/` (không vào sao lưu tự động). App phụ có kho riêng, không đọc được bí mật của app chính. Gỡ app hoặc đổi máy thì không giải mã lại được, phải nhập lại.
+- Giá trị **không nằm trong kho biến**: không vào `$id` của các lệnh khác, không lưu ở `STATE_DIR`; chỉ có trong lệnh của thẻ khai báo `secrets`.
+- Đọc bí mật: thẻ khai báo `secrets = "id1,id2"` (chuỗi, cách nhau dấu phẩy). **Chỉ `script` của thẻ đó** nhận `$id1`, `$id2` (không áp cho `get`, `desc-sh`, `visible-sh`... hay thẻ khác). Chúng được **export** như biến môi trường của lệnh, nên script con (`sh file.sh`, `python`...) cũng đọc được; chạy `env` thì dòng của chúng hiện `***` vì đầu ra đã bị lọc. Mục tiêu là **không in bí mật ra màn hình**, không phải giấu khỏi tiến trình khác: `ps` (nếu đưa vào tham số) và `/proc/<pid>/environ` của lệnh vẫn thấy với cùng uid hoặc root.
+- Cách chạy: trước script, app giải mã các id đã khai báo vào thư mục tạm quyền riêng tư (tên ngẫu nhiên), đoạn mở đầu đọc vào biến, export rồi xóa thư mục ngay; app xóa lại khi lệnh kết thúc (kể cả lỗi / hủy). Id chưa đặt giá trị thì biến để trống.
+- Mọi đầu ra của lệnh (log, banner, thông báo, kết quả) bị thay giá trị bí mật bằng `***`. Chỉ lọc giá trị nguyên bản dài từ 4 ký tự; dạng đã biến đổi (base64, băm, cắt một phần) không lọc được.
+- Giới hạn: root và tiến trình cùng uid với app vẫn đọc được trong lúc lệnh chạy; trong dialog của `link` giá trị lưu ngay khi Enter (Hủy của dialog không hoàn tác), và thẻ `link` đó khai báo `secrets` thì `script` chạy khi bấm Xác nhận đọc được, terminal và chat chưa nhận `secrets`.
 
 ### 7.1 App phụ (`type = "subapp"`)
 

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +53,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -81,6 +86,8 @@ import coil3.compose.AsyncImage
 import com.tool.script.util.InstalledApps
 import com.tool.script.config.ItemType
 import com.tool.script.config.TextLevel
+import com.tool.script.secret.SecretMask
+import com.tool.script.secret.SecretStore
 import com.tool.script.state.ShellFlags
 import com.tool.script.config.ShellMode
 import com.tool.script.crash.CrashDemo
@@ -196,6 +203,9 @@ private fun withTapHaptic(onClick: () -> Unit): () -> Unit {
 
 class ConfirmRequest(val message: String, val onConfirm: () -> Unit)
 
+/** Kết quả lệnh với giá trị bí mật đã bị thay bằng `***` (không có bí mật thì giữ nguyên). */
+private fun ExecResult.masked(mask: SecretMask): ExecResult = if (mask.active) copy(output = mask.maskAll(output)) else this
+
 /** Mọi thứ item cần để chạy lệnh, đọc/ghi biến và hiện kết quả. */
 class RenderEnv(
     val store: VariableStore,
@@ -207,6 +217,8 @@ class RenderEnv(
     val varsOnly: Boolean = false,
     /** Bộ chạy lệnh của app này: app phụ (type `subapp`) nạp env.sh / `[app] env` riêng nên không dùng chung với app chính. */
     val executor: ShellExecutor = ExecutorManager.current,
+    /** Kho bí mật (type `password`) của app này; null = không có (thẻ khai báo `secrets` thì các biến để trống). */
+    val secrets: SecretStore? = null,
     /** Kết quả các lệnh `-sh` (visible / readonly / lock). Dialog dùng chung bản của trang để không chạy lại. */
     val flags: ShellFlags = ShellFlags(store, scope) { executor.exec(it, FLAG_TIMEOUT_SEC) },
     /** Trang con theo khóa [pageKey] (thẻ `chat` lấy trang menu của nó). */
@@ -215,7 +227,7 @@ class RenderEnv(
     var confirm by mutableStateOf<ConfirmRequest?>(null)
 
     /** Bản dùng trong dialog: cùng kho biến, nhưng item chỉ đổi biến, không chạy lệnh. */
-    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, executor = executor, flags = flags, pageOf = pageOf)
+    fun asVarsOnly() = RenderEnv(store, feedback, scope, openTab, openPage, varsOnly = true, executor = executor, secrets = secrets, flags = flags, pageOf = pageOf)
 
     /** `refresh` đã được gộp lúc đọc TOML thành các id và lệnh `-sh` trong cùng trang: đọc lại `get` và chạy lại `-sh` của chúng. */
     private fun refresh(item: Item) {
@@ -253,15 +265,24 @@ class RenderEnv(
             if (notifies && feedback.isBusy(item)) return@action
             val runId = if (notifies) feedback.beginRun(item) else 0
             val job = scope.launch {
+                // Chỉ `script` của thẻ khai báo `secrets` được đọc bí mật (không áp cho get, desc-sh, visible-sh... hay lệnh khác).
+                // Đọc vào biến môi trường của lệnh (script con cũng nhận được); giá trị thật bị thay bằng *** trong mọi đầu ra, nên `env` hay `echo` cũng không in ra màn hình.
+                val secretRun = if (command == item.script && item.secrets.isNotEmpty()) secrets?.prepare(item.secrets) else null
+                val mask = SecretMask(secretRun?.values.orEmpty())
                 try {
                     val vars = store.snapshot() + extra
-                    val full = ShellText.withEnv(command, vars)
+                    val body = if (secretRun != null && secretRun.prefix.isNotEmpty()) secretRun.prefix + "\n" + command else command
+                    val full = ShellText.withEnv(body, vars)
                     val result = if (item.shell == ShellMode.Live || item.shell == ShellMode.Full) {
                         val entry = feedback.startLive(item.title, command, full = item.shell == ShellMode.Full, desc = item.desc)
                         // Nút Hủy của log toàn màn hình: hủy coroutine đang chạy lệnh này.
                         entry.cancelAction = { coroutineContext[Job]?.cancel() }
                         try {
-                            executor.exec(full, item.timeoutSec) { chunk -> entry.append(chunk) }
+                            executor.exec(full, item.timeoutSec) { chunk -> entry.append(mask.feed(chunk)) }
+                                .also {
+                                    mask.flush().takeIf { rest -> rest.isNotEmpty() }?.let { rest -> entry.append(rest) }
+                                }
+                                .masked(mask)
                                 .also { entry.finish(it) }
                         } finally {
                             // Coroutine bị hủy giữa chừng (vd thoát ứng dụng) mà log chưa chốt: chốt là "Đã hủy", để log ẩn / thông báo không treo ở "Đang chạy".
@@ -274,11 +295,12 @@ class RenderEnv(
                         } else {
                             null
                         }
-                        executor.exec(full, item.timeoutSec, onOutput)
+                        executor.exec(full, item.timeoutSec, onOutput).masked(mask)
                     }
                     feedback.report(item, command, result, runId)
                     finish(result)
                 } finally {
+                    secretRun?.cleanup()
                     if (notifies) feedback.endRun(runId)
                 }
             }
@@ -387,6 +409,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.Checkbox -> CheckboxItem(item, env, modifier, enabled, inGroup)
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
+            ItemType.Password -> PasswordItem(item, env, modifier, enabled, inGroup)
         }
         // Item bị lock: vẫn vẽ bình thường nhưng một lớp trong suốt nuốt mọi chạm và hiện snackbar lý do.
         if (lockMsg != null) {
@@ -446,6 +469,76 @@ private fun textAccent(level: TextLevel): Color? = when (level) {
 
 /** Độ đậm của màu nền phủ lên hàng `text` có style (chồng lên nền thẻ nên dùng được cả giao diện thường lẫn kính). */
 private const val TextLevelTintAlpha = 0.16f
+
+/**
+ * `password`: ô nhập một dòng ngay trong thẻ (dùng được cả ngoài lẫn trong dialog, không mở hộp thoại thứ hai). Chữ bị che, nút Hiện / Ẩn bên phải;
+ * bấm Enter (Done) trên bàn phím thì lưu mã hóa theo `id` ([SecretStore]) và xóa ô; ô trống mà đã có giá trị thì Enter xóa giá trị đã lưu. Đã đặt thì nhãn ô báo "Đã đặt".
+ * Giá trị không bao giờ hiện lại và không đi qua kho biến. Trong dialog của `link` giá trị được lưu ngay khi Enter (Hủy của dialog không hoàn tác).
+ */
+@Composable
+private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val id = item.id ?: return
+    val secrets = env.secrets ?: return
+    var draft by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    val isSet = secrets.has(id)
+    val focus = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    val savedMsg = stringResource(R.string.password_saved)
+    val deletedMsg = stringResource(R.string.password_deleted)
+    // Enter: có chữ thì lưu; ô trống mà đã có giá trị thì xóa giá trị đã lưu; ô trống và chưa đặt thì không làm gì.
+    val confirmEntry: () -> Unit = {
+        if (draft.isNotEmpty()) {
+            if (secrets.set(id, draft)) {
+                draft = ""
+                visible = false
+                focus.clearFocus()
+                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                env.feedback.showSnackbar(savedMsg)
+            }
+        } else if (isSet) {
+            secrets.delete(id)
+            visible = false
+            focus.clearFocus()
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            env.feedback.showSnackbar(deletedMsg)
+        }
+    }
+    ItemSurface(modifier, inGroup) {
+        Column(Modifier.padding(CardInsideMargin)) {
+            TitleRow(item) { Text(item.title, style = MiuixTheme.textStyles.headline1) }
+            item.desc?.let {
+                Text(it, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+            }
+            Spacer(Modifier.height(12.dp))
+            AppTextField(
+                value = draft,
+                onValueChange = { draft = it.replace("\n", "").replace("\r", "") },
+                modifier = Modifier.fillMaxWidth(),
+                label = if (isSet) stringResource(R.string.password_replace_hint) else item.hint ?: stringResource(R.string.password_hint),
+                enabled = enabled,
+                singleLine = true,
+                insideMargin = TEXT_FIELD_MARGIN,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { confirmEntry() }),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(if (visible) R.string.password_hide else R.string.password_show),
+                            color = MiuixTheme.colorScheme.primary,
+                            style = MiuixTheme.textStyles.body2,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = enabled) { visible = !visible }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
 
 @Composable
 private fun TextItem(item: Item, modifier: Modifier, inGroup: Boolean) {

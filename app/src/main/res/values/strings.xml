@@ -2,6 +2,12 @@
     <string name="app_name" translatable="false">Tool Script</string>
 
     <!-- Chung -->
+    <string name="password_saved">Saved</string>
+    <string name="password_replace_hint">Set. Type a new value to replace, or leave empty and press Enter to delete</string>
+    <string name="password_deleted">Deleted</string>
+    <string name="password_hint">Enter value</string>
+    <string name="password_show">Show</string>
+    <string name="password_hide">Hide</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm">Confirm</string>
     <string name="action_run">Run</string>
@@ -206,6 +212,7 @@
     <string name="cfg_unknown_type">%1$s has unknown type \"%2$s\", ignored</string>
     <string name="cfg_item_missing_title">%1$s (%2$s) is missing title, ignored</string>
     <string name="cfg_text_style_invalid">%1$s \"%2$s\": style = \"%3$s\" is invalid (normal, info, warning or error), using normal</string>
+    <string name="cfg_secrets_invalid">%1$s \"%2$s\": secrets lists \"%3$s\", which is not a valid variable name, ignored</string>
     <string name="cfg_text_empty">%1$s (text) has neither title nor desc, ignored</string>
     <string name="cfg_refresh_unknown_id">%1$s: refresh = \"%2$s\" matches no item on the same page, ignored</string>
     <string name="cfg_item_missing_id">%1$s \"%2$s\" (%3$s) is missing id, ignored</string>

@@ -7,6 +7,7 @@ Chỉ lưu 10 log mới nhất
 
 ## 0.1.0 · 2026-11-27
 
+- Type mới `password` (ô nhập một dòng che chữ có nút Hiện / Ẩn, Enter để lưu, dùng được cả trong dialog; lưu mã hóa bằng Android Keystore theo `id`, không hiện lại giá trị) và khóa `secrets = "id1,id2"`: chỉ `script` của thẻ khai báo mới đọc được bí mật, dưới dạng biến môi trường của lệnh (script con cũng nhận được); đầu ra lệnh (kể cả `env`, `echo`) được thay giá trị bí mật bằng `***` nên không in ra màn hình. Xem docs/schema.md mục 7.0 và demo ở types/password.toml.
 - Type `text` có khóa mới `style` = `normal` (mặc định) / `info` / `warning` / `error`: đổi màu nền thẻ chữ (info xanh, warning hổ phách, error đỏ; chữ giữ nguyên màu), hợp để ghi chú, cảnh báo, báo lỗi trong trang. Giá trị lạ thì cảnh báo và dùng `normal`. Xem docs/schema.md và demo ở types/text.toml.
 - Biến dựng sẵn mới `DARK_MODE`: `true` khi app đang dùng giao diện tối, `false` khi sáng (đã tính chế độ theo hệ thống). Dùng trong điều kiện (`visible = "DARK_MODE == true"`) và trong lệnh (`$DARK_MODE`), tự cập nhật khi đổi chủ đề; `DARK_MODE` thành id dành riêng. Xem docs/schema.md mục 8.
 - Menu 3 gạch: nhóm "Nhật ký chạy script" xuống cuối (sau "Trang đã vào"); tên app ở tiêu đề menu to hơn 2sp. Nhóm "Công cụ" nhận thêm mục Chat cố định đọc từ thư mục `tools/*.toml` (assets) và `$HOME/tools/*.toml` (không cần build lại), xem docs/schema.md mục 5.5.

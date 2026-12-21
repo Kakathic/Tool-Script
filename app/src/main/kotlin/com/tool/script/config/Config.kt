@@ -38,7 +38,9 @@ enum class ItemType(val key: String) {
     /** Thẻ mở trang HTML toàn màn hình (WebView, JS luôn bật, có cầu nối `ToolScript` chạy shell) khi bấm. Không lưu giá trị (xem docs/schema.md, mục `webpage`). */
     WebPage("webpage"),
     /** Thẻ HTML nhúng ngay trong trang (WebView, JS luôn bật, có cầu nối `ToolScript`). Không lưu giá trị (xem docs/schema.md, mục `html`). */
-    Html("html");
+    Html("html"),
+    /** Ô nhập bí mật (token, mật khẩu...): lưu mã hóa theo `id`, không vào kho biến, chỉ đưa vào `script` của thẻ khai báo `secrets` (xem docs/schema.md, mục `password`). */
+    Password("password");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -156,6 +158,8 @@ data class Item(
     val foldStderr: Boolean = true,
     // text: mức nhấn mạnh của đoạn chữ (khóa `style`); type khác luôn là Normal
     val textLevel: TextLevel = TextLevel.Normal,
+    // Id của các `password` mà `script` của thẻ này được đọc (khóa `secrets = "a,b"`); rỗng = không được đọc bí mật nào
+    val secrets: List<String> = emptyList(),
 ) : Conditions
 
 /** [env]: đoạn shell chạy đầu tiên trước mọi lệnh (`[app] env`), null nếu không khai báo. */
@@ -306,7 +310,7 @@ object TomlParser {
         "id", "type", "icon", "icon_size", "icon_tint", "divider", "shell", "columns", "input_type", "style",
         "tab", "page", "file", "visible", "readonly", "lock", "refresh", "timeout", "min", "max", "step", "default", "separator",
         "lang", "lang-sh", "load-string", "load-string-sh", "multi", "start", "ext", "config", "url", "cwd",
-        "html", "height", "fullscreen", "fold-stderr",
+        "html", "height", "fullscreen", "fold-stderr", "secrets",
     )
 
     private val APP_KEYS = setOf("name", "env", "init-sh", "lang", "lang-sh", "load-string", "load-string-sh")
@@ -325,7 +329,7 @@ object TomlParser {
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
         "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
-        "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "close-sh", "name", "fold-stderr",
+        "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "close-sh", "name", "fold-stderr", "secrets",
     )
 
     /** `url` hợp lệ: scheme http / https và có host. Chỉ nhận hai scheme này để TOML không mở được intent: / file: / javascript:. */
@@ -624,7 +628,7 @@ object TomlParser {
             type == ItemType.Slider ||
             type == ItemType.Checkbox || type == ItemType.Radio || type == ItemType.Progress ||
             type == ItemType.Dropdown || type == ItemType.Select ||
-            type == ItemType.AppList || type == ItemType.File || type == ItemType.Folder
+            type == ItemType.AppList || type == ItemType.File || type == ItemType.Folder || type == ItemType.Password
         if (needsId) {
             if (id == null) {
                 warnings += AppText.get(R.string.cfg_item_missing_id, label, title, type.key)
@@ -865,6 +869,10 @@ object TomlParser {
                 TextLevel.Normal
             }
         }
+        // `secrets = "a,b,c"`: id các `password` mà `script` của thẻ này được đọc (thành biến shell không export). Tên không hợp lệ làm tên biến thì bỏ và cảnh báo.
+        val secrets = t.str("secrets").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().filter { name ->
+            ShellText.isValidVarName(name).also { ok -> if (!ok) warnings += AppText.get(R.string.cfg_secrets_invalid, label, title, name) }
+        }
         val children = if (isGroup) parseChildren(t, warnings, ids, "$label \"$title\"") else emptyList()
 
         return Item(
@@ -927,6 +935,7 @@ object TomlParser {
             botName = if (type == ItemType.Chat) t.str("name")?.takeIf { it.isNotBlank() } else null,
             foldStderr = foldStderr,
             textLevel = textLevel,
+            secrets = secrets,
         )
     }
 }
