@@ -4,7 +4,7 @@
 [[item]]
 type    = "text"
 title   = "input"
-desc    = "Nhập chữ hoặc số rồi bấm Chạy. Không có script thì nút Chạy mờ, giá trị chỉ được lưu để item khác đọc."
+desc    = "Nhập chữ hoặc số rồi bấm Chạy. Không có script thì không có nút Chạy, giá trị chỉ được lưu để item khác đọc."
 
 [[group]]
 title = "Cơ bản"
@@ -36,7 +36,7 @@ title = "Không có script"
 type    = "input"
 id      = "t_input_store"
 title   = "Chỉ lưu giá trị"
-desc    = "Không có script nên nút Chạy mờ"
+desc    = "Không có script nên không có nút Chạy"
 hint    = "Nhập rồi bấm nút bên dưới"
 default = "giá trị đã lưu"
 

@@ -1,5 +1,6 @@
 package com.tool.script.ui.render
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.painterResource
 import com.tool.script.R
 import com.tool.script.ChatActivity
@@ -190,6 +191,8 @@ internal val TEXT_FIELD_MARGIN = DpSize(16.dp, 15.dp)
 private const val INPUT_MAX_LINES = 6
 private val RUN_BUTTON_GAP = 8.dp
 private val RUN_BUTTON_GAP_START = 12.dp
+private val EYE_RUN_GAP = 2.dp
+private val EYE_TOUCH_WIDTH = 32.dp
 
 // Bọc onClick của item: rung nhẹ khi chạm rồi mới chạy hành động.
 @Composable
@@ -471,7 +474,7 @@ private fun textAccent(level: TextLevel): Color? = when (level) {
 private const val TextLevelTintAlpha = 0.16f
 
 /**
- * `password`: ô nhập một dòng giống `input` (cũng có nút Chạy trong ô), chữ bị che, nút con mắt để hiện / ẩn.
+ * `password`: ô nhập một dòng giống `input` (có `script` thì có nút Chạy trong ô), chữ bị che, nút con mắt để hiện / ẩn.
  * Gõ tới đâu lưu mã hóa tới đó theo `id` ([SecretStore]) và chữ vẫn nằm trong ô (mở lại vẫn còn); xóa hết chữ thì xóa giá trị đã lưu.
  * Giá trị không đi qua kho biến. Trong dialog của `link` cũng lưu ngay (Hủy của dialog không hoàn tác).
  */
@@ -514,14 +517,18 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Nút Chạy chỉ có khi thẻ khai báo script (và không ở trong dialog).
+                        val hasRun = !env.varsOnly && !item.script.isNullOrBlank()
+                        // Đứng một mình: con mắt là nút bo nền màu. Cạnh nút Chạy: không nền, icon sát mép phải ô để cách nút đúng 2dp.
                         Box(
                             modifier = Modifier
-                                .padding(start = RUN_BUTTON_GAP_START, end = if (env.varsOnly) RUN_BUTTON_GAP else 0.dp)
-                                .size(RUN_BUTTON_HEIGHT)
+                                .padding(start = RUN_BUTTON_GAP_START, end = if (hasRun) 0.dp else RUN_BUTTON_GAP)
+                                .size(width = if (hasRun) EYE_TOUCH_WIDTH else RUN_BUTTON_HEIGHT, height = RUN_BUTTON_HEIGHT)
                                 .alpha(if (enabled) 1f else 0.4f)
                                 .clip(RoundedCornerShape(10.dp))
+                                .background(if (hasRun) Color.Transparent else MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
                                 .clickable(enabled = enabled) { visible = !visible },
-                            contentAlignment = Alignment.Center,
+                            contentAlignment = if (hasRun) Alignment.CenterEnd else Alignment.Center,
                         ) {
                             Icon(
                                 painter = painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye),
@@ -530,7 +537,7 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                                 tint = MiuixTheme.colorScheme.primary,
                             )
                         }
-                        if (!env.varsOnly) InputRunButton(item, env, enabled)
+                        if (hasRun) InputRunButton(item, env, enabled, gapStart = EYE_RUN_GAP)
                     }
                 },
             )
@@ -540,17 +547,16 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
 
 /** Nút Chạy nằm ngay trong ô nhập (`input`, `password`), sát mép phải. */
 @Composable
-private fun InputRunButton(item: Item, env: RenderEnv, enabled: Boolean) {
-    val runEnabled = enabled && !item.script.isNullOrBlank()
+private fun InputRunButton(item: Item, env: RenderEnv, enabled: Boolean, gapStart: Dp = RUN_BUTTON_GAP_START) {
     val onRun = withTapHaptic { env.run(item, item.script) }
     Box(
         modifier = Modifier
-            .padding(start = RUN_BUTTON_GAP_START, end = RUN_BUTTON_GAP)
+            .padding(start = gapStart, end = RUN_BUTTON_GAP)
             .height(RUN_BUTTON_HEIGHT)
-            .alpha(if (runEnabled) 1f else 0.4f)
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(10.dp))
             .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
-            .clickable(enabled = runEnabled, onClick = onRun)
+            .clickable(enabled = enabled, onClick = onRun)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -821,7 +827,7 @@ private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
                     keyboardType = if (item.numberInput) KeyboardType.Number else KeyboardType.Text,
                 ),
                 // Nút Chạy nằm ngay trong ô nhập, sát mép phải (trang dialog không có nút).
-                trailingIcon = if (env.varsOnly) null else {
+                trailingIcon = if (env.varsOnly || item.script.isNullOrBlank()) null else {
                     { InputRunButton(item, env, enabled) }
                 },
             )
