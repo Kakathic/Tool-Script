@@ -16,6 +16,7 @@ import com.tool.script.config.normalizeMulti
 import com.tool.script.executor.ExecutorManager
 import com.tool.script.executor.ShellExecutor
 import com.tool.script.subapp.AppSession
+import com.tool.script.secret.SecretStore
 import com.tool.script.ui.theme.DARK_MODE_VAR
 import com.tool.script.ui.theme.ThemePrefs
 import kotlinx.coroutines.sync.Mutex
@@ -60,6 +61,8 @@ class BootResult(
     val bootLog: List<String>,
     /** Bộ chạy lệnh của app này (app phụ nạp env.sh / `[app] env` riêng của nó). */
     val executor: ShellExecutor,
+    /** Kho bí mật (type `password`) của app này; app phụ có kho riêng, không đọc được bí mật của app chính. */
+    val secrets: SecretStore,
 )
 
 /** Kết quả khâu khởi động dùng chung ([SystemBoot]): lỗi script khởi động (nếu có) và log đã ghi. */
@@ -211,7 +214,10 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 stage = BootStage.Done,
                 progress = 1f,
-                result = BootResult(config, store, scriptError, bootLog, ExecutorManager.forContext(session.shell)),
+                result = BootResult(
+                    config, store, scriptError, bootLog, ExecutorManager.forContext(session.shell),
+                    SecretStore(File(app.noBackupFilesDir, "secrets/" + (session.id?.let { "sub_$it" } ?: "main")), app.cacheDir),
+                ),
             )
         }
     }

@@ -328,6 +328,7 @@ fun MainScreen(
             feedback = feedback,
             scope = scope,
             executor = result.executor,
+            secrets = result.secrets,
             pageOf = { key -> config.entries[key] },
             openTab = { id ->
                 val index = pages.indexOfFirst { it.ref.id == id }
@@ -1309,7 +1310,8 @@ private fun DialogButtons(onCancel: () -> Unit, onConfirm: () -> Unit) {
 /** Tên biến (id) của các item, kể cả item con trong group. */
 private fun variableIds(items: List<Item>): Set<String> = buildSet {
     for (item in items) {
-        item.id?.let { add(it) }
+        // `password` không có giá trị trong kho biến (chỉ nằm trong kho mã hóa), nên không tính.
+        if (item.type != ItemType.Password) item.id?.let { add(it) }
         addAll(variableIds(item.children))
     }
 }

@@ -56,6 +56,12 @@ page  = "pages/types/input.toml"
 
 [[group.item]]
 type  = "link"
+title = "password"
+desc  = "Ô nhập bí mật lưu mã hóa, chỉ thẻ khai báo secrets mới đọc được"
+page  = "pages/types/password.toml"
+
+[[group.item]]
+type  = "link"
 title = "slider"
 desc  = "Thanh trượt: min, max, step"
 page  = "pages/types/slider.toml"
