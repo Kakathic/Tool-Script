@@ -191,8 +191,7 @@ internal val TEXT_FIELD_MARGIN = DpSize(16.dp, 15.dp)
 private const val INPUT_MAX_LINES = 6
 private val RUN_BUTTON_GAP = 8.dp
 private val RUN_BUTTON_GAP_START = 12.dp
-private val EYE_RUN_GAP = 8.dp
-private val EYE_TOUCH_WIDTH = 32.dp
+private val EYE_RUN_GAP = 0.dp // Icon 22dp giữa ô 40dp đã hở sẵn 9dp tới nút Chạy.
 
 // Bọc onClick của item: rung nhẹ khi chạm rồi mới chạy hành động.
 @Composable
@@ -519,16 +518,16 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Nút Chạy chỉ có khi thẻ khai báo script (và không ở trong dialog).
                         val hasRun = !env.varsOnly && !item.script.isNullOrBlank()
-                        // Đứng một mình: con mắt là nút bo nền màu. Cạnh nút Chạy: không nền, icon sát mép phải ô để khoảng cách tới nút đúng bằng EYE_RUN_GAP.
+                        // Vùng bấm vuông, icon ở giữa để hiệu ứng nhấn cân. Đứng một mình thì có nền; cạnh nút Chạy thì không nền.
                         Box(
                             modifier = Modifier
                                 .padding(start = RUN_BUTTON_GAP_START, end = if (hasRun) 0.dp else RUN_BUTTON_GAP)
-                                .size(width = if (hasRun) EYE_TOUCH_WIDTH else RUN_BUTTON_HEIGHT, height = RUN_BUTTON_HEIGHT)
+                                .size(RUN_BUTTON_HEIGHT)
                                 .alpha(if (enabled) 1f else 0.4f)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (hasRun) Color.Transparent else MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
                                 .clickable(enabled = enabled) { visible = !visible },
-                            contentAlignment = if (hasRun) Alignment.CenterEnd else Alignment.Center,
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 painter = painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye),
