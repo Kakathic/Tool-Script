@@ -191,7 +191,7 @@ internal val TEXT_FIELD_MARGIN = DpSize(16.dp, 15.dp)
 private const val INPUT_MAX_LINES = 6
 private val RUN_BUTTON_GAP = 8.dp
 private val RUN_BUTTON_GAP_START = 12.dp
-private val EYE_RUN_GAP = 2.dp
+private val EYE_RUN_GAP = 8.dp
 private val EYE_TOUCH_WIDTH = 32.dp
 
 // Bọc onClick của item: rung nhẹ khi chạm rồi mới chạy hành động.
@@ -519,7 +519,7 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Nút Chạy chỉ có khi thẻ khai báo script (và không ở trong dialog).
                         val hasRun = !env.varsOnly && !item.script.isNullOrBlank()
-                        // Đứng một mình: con mắt là nút bo nền màu. Cạnh nút Chạy: không nền, icon sát mép phải ô để cách nút đúng 2dp.
+                        // Đứng một mình: con mắt là nút bo nền màu. Cạnh nút Chạy: không nền, icon sát mép phải ô để khoảng cách tới nút đúng bằng EYE_RUN_GAP.
                         Box(
                             modifier = Modifier
                                 .padding(start = RUN_BUTTON_GAP_START, end = if (hasRun) 0.dp else RUN_BUTTON_GAP)
