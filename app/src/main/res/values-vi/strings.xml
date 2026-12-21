@@ -1,9 +1,5 @@
 <resources>
     <!-- Chung -->
-    <string name="password_saved">Đã lưu</string>
-    <string name="password_replace_hint">Đã đặt. Nhập giá trị mới để thay, hoặc để trống rồi Enter để xóa</string>
-    <string name="password_deleted">Đã xóa</string>
-    <string name="password_hint">Nhập giá trị</string>
     <string name="password_show">Hiện</string>
     <string name="password_hide">Ẩn</string>
     <string name="action_cancel">Hủy</string>

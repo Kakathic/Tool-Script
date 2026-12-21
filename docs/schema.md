@@ -363,7 +363,7 @@ script = "python3 $HOME/agent/Ai.py"
 | `button` | `script` |
 | `switch` | `script` (chạy khi đổi, `$id` = `1` bật / `0` tắt), `get` |
 | `input` | `hint`, `default`, `script`, `input_type` (`text`/`number`) |
-| `password` | `id` (bắt buộc), `hint`; ô nhập bí mật lưu mã hóa theo `id`, xem mục 7.0 |
+| `password` | `id` (bắt buộc), `hint`, `script`; ô nhập bí mật lưu mã hóa theo `id`, xem mục 7.0 |
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
@@ -409,13 +409,13 @@ title = "Chế độ game"
 
 ### 7.0 Bí mật (`type = "password"` và `secrets`)
 
-- `password` là ô nhập bí mật (token, mật khẩu, khóa API...). Cần `id` (tên biến hợp lệ, không trùng id khác và không thuộc id dành riêng). Là **ô nhập một dòng ngay trong thẻ**, dùng được cả ngoài lẫn trong dialog của `link`: chữ bị che, nút **Hiện / Ẩn** bên phải; bấm **Enter** trên bàn phím thì lưu và xóa ô (có thông báo "Đã lưu"). Giá trị không bao giờ hiện lại; đã đặt thì nhãn ô báo "Đã đặt". Muốn **xóa** giá trị đã lưu: để ô trống rồi bấm Enter (thông báo "Đã xóa"). `hint` đổi nhãn lúc chưa đặt. Không có `default`.
+- `password` là ô nhập bí mật (token, mật khẩu, khóa API...). Cần `id` (tên biến hợp lệ, không trùng id khác và không thuộc id dành riêng). Là **ô nhập một dòng ngay trong thẻ**, dùng được cả ngoài lẫn trong dialog của `link`: trông giống `input` (có nút Chạy trong ô, chạy `script`), chữ bị che, nút con mắt để hiện / ẩn. Gõ tới đâu lưu tới đó, chữ vẫn nằm trong ô và mở lại vẫn còn; xóa hết chữ thì xóa giá trị đã lưu. `hint` là nhãn ô. Không có `default`.
 - Lưu: AES-256-GCM, khóa trong Android Keystore (không xuất ra được), file theo `id` ở `no_backup/secrets/` (không vào sao lưu tự động). App phụ có kho riêng, không đọc được bí mật của app chính. Gỡ app hoặc đổi máy thì không giải mã lại được, phải nhập lại.
 - Giá trị **không nằm trong kho biến**: không vào `$id` của các lệnh khác, không lưu ở `STATE_DIR`; chỉ có trong lệnh của thẻ khai báo `secrets`.
 - Đọc bí mật: thẻ khai báo `secrets = "id1,id2"` (chuỗi, cách nhau dấu phẩy). **Chỉ `script` của thẻ đó** nhận `$id1`, `$id2` (không áp cho `get`, `desc-sh`, `visible-sh`... hay thẻ khác). Chúng được **export** như biến môi trường của lệnh, nên script con (`sh file.sh`, `python`...) cũng đọc được; chạy `env` thì dòng của chúng hiện `***` vì đầu ra đã bị lọc. Mục tiêu là **không in bí mật ra màn hình**, không phải giấu khỏi tiến trình khác: `ps` (nếu đưa vào tham số) và `/proc/<pid>/environ` của lệnh vẫn thấy với cùng uid hoặc root.
 - Cách chạy: trước script, app giải mã các id đã khai báo vào thư mục tạm quyền riêng tư (tên ngẫu nhiên), đoạn mở đầu đọc vào biến, export rồi xóa thư mục ngay; app xóa lại khi lệnh kết thúc (kể cả lỗi / hủy). Id chưa đặt giá trị thì biến để trống.
 - Mọi đầu ra của lệnh (log, banner, thông báo, kết quả) bị thay giá trị bí mật bằng `***`. Chỉ lọc giá trị nguyên bản dài từ 4 ký tự; dạng đã biến đổi (base64, băm, cắt một phần) không lọc được.
-- Giới hạn: root và tiến trình cùng uid với app vẫn đọc được trong lúc lệnh chạy; trong dialog của `link` giá trị lưu ngay khi Enter (Hủy của dialog không hoàn tác), và thẻ `link` đó khai báo `secrets` thì `script` chạy khi bấm Xác nhận đọc được, terminal và chat chưa nhận `secrets`.
+- Giới hạn: root và tiến trình cùng uid với app vẫn đọc được trong lúc lệnh chạy; trong dialog của `link` giá trị lưu ngay khi gõ (Hủy của dialog không hoàn tác), và thẻ `link` đó khai báo `secrets` thì `script` chạy khi bấm Xác nhận đọc được, terminal và chat chưa nhận `secrets`.
 
 ### 7.1 App phụ (`type = "subapp"`)
 

@@ -75,6 +75,9 @@ class SecretStore(private val dir: File, private val tempRoot: File) {
     /** Tăng mỗi khi tập giá trị đổi, để giao diện (`PasswordItem`) vẽ lại. */
     private var version by mutableIntStateOf(0)
 
+    /** Số lần tập giá trị đã đổi; giao diện theo dõi để đọc lại. */
+    val revision: Int get() = version
+
     private fun file(id: String): File? = if (ShellText.isValidVarName(id)) File(dir, id) else null
 
     /** Đã đặt giá trị cho [id] chưa. Đọc [version] nên giao diện tự cập nhật khi đặt / xóa. */

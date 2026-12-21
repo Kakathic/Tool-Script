@@ -471,39 +471,23 @@ private fun textAccent(level: TextLevel): Color? = when (level) {
 private const val TextLevelTintAlpha = 0.16f
 
 /**
- * `password`: ô nhập một dòng ngay trong thẻ (dùng được cả ngoài lẫn trong dialog, không mở hộp thoại thứ hai). Chữ bị che, nút Hiện / Ẩn bên phải;
- * bấm Enter (Done) trên bàn phím thì lưu mã hóa theo `id` ([SecretStore]) và xóa ô; ô trống mà đã có giá trị thì Enter xóa giá trị đã lưu. Đã đặt thì nhãn ô báo "Đã đặt".
- * Giá trị không bao giờ hiện lại và không đi qua kho biến. Trong dialog của `link` giá trị được lưu ngay khi Enter (Hủy của dialog không hoàn tác).
+ * `password`: ô nhập một dòng giống `input` (cũng có nút Chạy trong ô), chữ bị che, nút con mắt để hiện / ẩn.
+ * Gõ tới đâu lưu mã hóa tới đó theo `id` ([SecretStore]) và chữ vẫn nằm trong ô (mở lại vẫn còn); xóa hết chữ thì xóa giá trị đã lưu.
+ * Giá trị không đi qua kho biến. Trong dialog của `link` cũng lưu ngay (Hủy của dialog không hoàn tác).
  */
 @Composable
 private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
     val id = item.id ?: return
     val secrets = env.secrets ?: return
-    var draft by remember { mutableStateOf("") }
+    var draft by remember(id, secrets) { mutableStateOf(secrets.get(id).orEmpty()) }
     var visible by remember { mutableStateOf(false) }
-    val isSet = secrets.has(id)
-    val focus = LocalFocusManager.current
-    val haptic = LocalHapticFeedback.current
-    val savedMsg = stringResource(R.string.password_saved)
-    val deletedMsg = stringResource(R.string.password_deleted)
-    // Enter: có chữ thì lưu; ô trống mà đã có giá trị thì xóa giá trị đã lưu; ô trống và chưa đặt thì không làm gì.
-    val confirmEntry: () -> Unit = {
-        if (draft.isNotEmpty()) {
-            if (secrets.set(id, draft)) {
-                draft = ""
-                visible = false
-                focus.clearFocus()
-                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                env.feedback.showSnackbar(savedMsg)
-            }
-        } else if (isSet) {
-            secrets.delete(id)
-            visible = false
-            focus.clearFocus()
-            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-            env.feedback.showSnackbar(deletedMsg)
-        }
+    // Cùng id có thể được sửa ở nơi khác (trang và dialog): đọc lại khi kho đổi.
+    val revision = secrets.revision
+    LaunchedEffect(id, secrets, revision) {
+        val stored = secrets.get(id).orEmpty()
+        if (stored != draft) draft = stored
     }
+    val focus = LocalFocusManager.current
     ItemSurface(modifier, inGroup) {
         Column(Modifier.padding(CardInsideMargin)) {
             TitleRow(item) { Text(item.title, style = MiuixTheme.textStyles.headline1) }
@@ -513,30 +497,68 @@ private fun PasswordItem(item: Item, env: RenderEnv, modifier: Modifier, enabled
             Spacer(Modifier.height(12.dp))
             AppTextField(
                 value = draft,
-                onValueChange = { draft = it.replace("\n", "").replace("\r", "") },
+                onValueChange = { text ->
+                    val value = text.replace("\n", "").replace("\r", "")
+                    if (value != draft) {
+                        draft = value
+                        if (value.isEmpty()) secrets.delete(id) else secrets.set(id, value)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
-                label = if (isSet) stringResource(R.string.password_replace_hint) else item.hint ?: stringResource(R.string.password_hint),
+                label = item.hint.orEmpty(),
                 enabled = enabled,
                 singleLine = true,
                 insideMargin = TEXT_FIELD_MARGIN,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { confirmEntry() }),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(if (visible) R.string.password_hide else R.string.password_show),
-                            color = MiuixTheme.colorScheme.primary,
-                            style = MiuixTheme.textStyles.body2,
+                        Box(
                             modifier = Modifier
+                                .padding(start = RUN_BUTTON_GAP_START, end = if (env.varsOnly) RUN_BUTTON_GAP else 0.dp)
+                                .size(RUN_BUTTON_HEIGHT)
+                                .alpha(if (enabled) 1f else 0.4f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = enabled) { visible = !visible }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                        )
+                                .clickable(enabled = enabled) { visible = !visible },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye),
+                                contentDescription = stringResource(if (visible) R.string.password_hide else R.string.password_show),
+                                modifier = Modifier.size(22.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                        if (!env.varsOnly) InputRunButton(item, env, enabled)
                     }
                 },
             )
         }
+    }
+}
+
+/** Nút Chạy nằm ngay trong ô nhập (`input`, `password`), sát mép phải. */
+@Composable
+private fun InputRunButton(item: Item, env: RenderEnv, enabled: Boolean) {
+    val runEnabled = enabled && !item.script.isNullOrBlank()
+    val onRun = withTapHaptic { env.run(item, item.script) }
+    Box(
+        modifier = Modifier
+            .padding(start = RUN_BUTTON_GAP_START, end = RUN_BUTTON_GAP)
+            .height(RUN_BUTTON_HEIGHT)
+            .alpha(if (runEnabled) 1f else 0.4f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
+            .clickable(enabled = runEnabled, onClick = onRun)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.action_run),
+            color = MiuixTheme.colorScheme.primary,
+            style = MiuixTheme.textStyles.body2,
+        )
     }
 }
 
@@ -800,27 +822,7 @@ private fun InputItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: B
                 ),
                 // Nút Chạy nằm ngay trong ô nhập, sát mép phải (trang dialog không có nút).
                 trailingIcon = if (env.varsOnly) null else {
-                    {
-                        val runEnabled = enabled && !item.script.isNullOrBlank()
-                        val onRun = withTapHaptic { env.run(item, item.script) }
-                        Box(
-                            modifier = Modifier
-                                .padding(start = RUN_BUTTON_GAP_START, end = RUN_BUTTON_GAP)
-                                .height(RUN_BUTTON_HEIGHT)
-                                .alpha(if (runEnabled) 1f else 0.4f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = RUN_BUTTON_ALPHA))
-                                .clickable(enabled = runEnabled, onClick = onRun)
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_run),
-                                color = MiuixTheme.colorScheme.primary,
-                                style = MiuixTheme.textStyles.body2,
-                            )
-                        }
-                    }
+                    { InputRunButton(item, env, enabled) }
                 },
             )
         }

@@ -2,10 +2,6 @@
     <string name="app_name" translatable="false">Tool Script</string>
 
     <!-- Chung -->
-    <string name="password_saved">Saved</string>
-    <string name="password_replace_hint">Set. Type a new value to replace, or leave empty and press Enter to delete</string>
-    <string name="password_deleted">Deleted</string>
-    <string name="password_hint">Enter value</string>
     <string name="password_show">Show</string>
     <string name="password_hide">Hide</string>
     <string name="action_cancel">Cancel</string>
