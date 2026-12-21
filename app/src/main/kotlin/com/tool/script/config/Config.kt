@@ -870,9 +870,12 @@ object TomlParser {
             }
         }
         // `secrets = "a,b,c"`: id các `password` mà `script` của thẻ này được đọc (thành biến shell không export). Tên không hợp lệ làm tên biến thì bỏ và cảnh báo.
-        val secrets = t.str("secrets").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().filter { name ->
+        val declaredSecrets = t.str("secrets").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().filter { name ->
             ShellText.isValidVarName(name).also { ok -> if (!ok) warnings += AppText.get(R.string.cfg_secrets_invalid, label, title, name) }
         }
+        // Thẻ `password` luôn đọc được bí mật của chính nó, không cần khai báo trong `secrets`.
+        val ownSecret = id?.takeIf { type == ItemType.Password && ShellText.isValidVarName(it) }
+        val secrets = (listOfNotNull(ownSecret) + declaredSecrets).distinct()
         val children = if (isGroup) parseChildren(t, warnings, ids, "$label \"$title\"") else emptyList()
 
         return Item(
