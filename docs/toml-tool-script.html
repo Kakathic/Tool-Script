@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Hướng dẫn cấu hình TOML · Tool Script</title>
+<style>
+ :root {
+  --bg:#0a0c10; --bg-elev:#12151b; --bg-soft:#1a1e26;
+  --fg:#e8ebf1; --fg-soft:#9aa4b2; --fg-muted:#5b6472;
+  --accent:#4f46e5; --accent-soft:#1e1b4b;
+  --green:#10b981; --orange:#f59e0b; --red:#ef4444;
+  --purple:#8b5cf6; --pink:#ec4899;
+  --border:#232833;
+  --shadow:0 1px 3px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.18);
+  --shadow-lg:0 20px 50px rgba(0,0,0,.55);
+  --radius:8px; --radius-lg:12px;
+  --mono:'JetBrains Mono','SF Mono','Cascadia Code','Fira Code',Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg:#fafafa; --bg-elev:#ffffff; --bg-soft:#f4f5f7;
+    --fg:#1a1a1a; --fg-soft:#525a6b; --fg-muted:#8a93a6;
+    --accent:#2563eb; --accent-soft:#dbeafe;
+    --green:#10b981; --orange:#f59e0b; --red:#ef4444;
+    --purple:#8b5cf6; --pink:#ec4899;
+    --border:#e5e7eb;
+    --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+    --shadow-lg:0 10px 30px rgba(0,0,0,.08);
+  }
+}
+*{box-sizing:border-box;}
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+body{
+  margin:0;
+  padding-top: 57px; /* ĐÃ SỬA: Đẩy toàn bộ nội dung xuống dưới để không bị thanh menu che khuất */
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-wrap: break-word;
+}
+a{color:var(--accent);text-decoration:none;}
+a:hover{text-decoration:underline;}
+
+.topbar{
+  position:fixed; /* ĐÃ SỬA: Chuyển từ sticky sang fixed để ghim cứng tuyệt đối */
+  top:0;
+  left:0;
+  right:0;
+  z-index:100; /* ĐÃ SỬA: Tăng z-index để luôn nằm trên sidebar, overlay và mọi nội dung khác */
+  background:var(--bg-elev);
+  border-bottom:1px solid var(--border);
+  padding:10px 24px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  box-shadow:var(--shadow);
+  width:100%;
+  height:57px; /* ĐÃ SỬA: Cố định chiều cao khớp với padding-top của body và top của sidebar */
+  box-sizing:border-box; /* ĐÃ SỬA: Đảm bảo padding không làm tăng chiều cao tổng vượt quá 57px */
+}
+.topbar .logo{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;}
+.brand-dot{position:relative;width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0;}
+.brand-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--green);animation:pulsePing 1.8s cubic-bezier(0,0,.2,1) infinite;}
+@keyframes pulsePing{0%{transform:scale(1);opacity:.65;}75%,100%{transform:scale(3.2);opacity:0;}}
+.topbar .logo .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple));}
+.topbar .spacer{flex:1;}
+.topbar .search{flex:0 1 420px;padding:7px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);color:var(--fg);font-size:14px;outline:none;transition:border-color .15s,flex-basis .2s ease;}
+.topbar .search:focus{border-color:var(--accent);}
+.topbar .search.has-text{flex-basis:260px;}
+.topbar .search{min-width:0;}
+.search-count{flex:none;min-width:34px;text-align:center;font-size:12px;color:var(--fg-muted);font-variant-numeric:tabular-nums;}
+.search-nav{flex:none;width:28px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);color:var(--fg-soft);font-size:11px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+.search-nav:hover:not(:disabled){color:var(--accent);border-color:var(--accent);}
+.search-nav:disabled{opacity:.4;cursor:default;}
+.search-count[hidden],.search-nav[hidden]{display:none;}
+
+.tok-comment{color:var(--fg-muted);font-style:italic;}
+.tok-table{color:#7c3aed;font-weight:600;}
+.tok-key{color:#0f766e;}
+.tok-str{color:#b45309;}
+.tok-num{color:#c2410c;}
+.tok-bool{color:#be185d;}
+
+.code-wrap{position:relative;margin:1em 0;}
+.code-wrap>pre{margin:0;padding-right:84px;}
+.code-actions{position:absolute;top:8px;right:8px;display:flex;flex-wrap:nowrap;gap:6px;z-index:2;white-space:nowrap;}
+.copy-btn{position:relative;top:auto;right:auto;width:30px;height:30px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg-elev);color:var(--fg-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.85;transition:color .15s,border-color .15s,opacity .15s;}
+.copy-btn:hover{color:var(--accent);border-color:var(--accent);opacity:1;}
+.copy-btn::before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:var(--icon-copy) center/contain no-repeat;mask:var(--icon-copy) center/contain no-repeat;}
+.copy-btn.copied{color:var(--green);border-color:var(--green);opacity:1;}
+.copy-btn.copied::before{-webkit-mask-image:var(--icon-check);mask-image:var(--icon-check);}
+.wrap-code-btn{width:30px;height:30px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg-elev);color:var(--fg-soft);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.85;transition:color .15s,border-color .15s,opacity .15s;}
+.wrap-code-btn::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--icon-wrap) center/contain no-repeat;mask:var(--icon-wrap) center/contain no-repeat;}
+.wrap-code-btn:hover{color:var(--accent);border-color:var(--accent);opacity:1;}
+.wrap-code-btn[aria-pressed="true"]{color:var(--green);border-color:var(--green);opacity:1;}
+.wrap-btn{flex:none;height:30px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);color:var(--fg-soft);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;}
+.wrap-btn:hover{color:var(--accent);border-color:var(--accent);}
+.wrap-btn[aria-pressed="true"]{color:var(--green);border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--bg-soft));}
+.main.no-wrap pre,.main.no-wrap pre code{white-space:pre;word-break:normal;overflow-x:auto;}
+.main.wrap-enabled pre,.main.wrap-enabled pre code{white-space:pre-wrap;word-break:break-word;}
+:root{
+  --icon-copy:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z'/%3E%3C/svg%3E");
+  --icon-wrap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 19h6v-2H4v2zM20 5H4v2h16V5zm-3 6H4v2h13.25c1.1 0 2 .9 2 2s-.9 2-2 2H15v-2l-3 3 3 3v-2h2c2.21 0 4-1.79 4-4s-1.79-4-4-4z'/%3E%3C/svg%3E");
+--icon-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E");
+}
+@media print{.copy-btn{display:none;}}
+
+/* Nút ẩn/hiện Mục lục */
+.btn-toc {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+.btn-toc:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.layout{
+  display:grid;
+  grid-template-columns:260px 1fr;
+  max-width:1400px;
+  margin:0 auto;
+  width:100%;
+  transition:grid-template-columns 0.2s ease;
+}
+.layout.sidebar-hidden{grid-template-columns:1fr;}
+
+.sidebar{
+  position:sticky;
+  top:57px;
+  align-self:start;
+  height:calc(100vh - 57px);
+  overflow-y:auto;
+  padding:24px 16px 24px 24px;
+  border-right:1px solid var(--border);
+  background:var(--bg);
+}
+.sidebar.hidden{display:none;}
+.sidebar h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--fg-muted);margin:18px 0 6px;font-weight:600;}
+.sidebar h3:first-child{margin-top:0;}
+.sidebar a{display:block;padding:4px 10px;border-radius:5px;color:var(--fg-soft);font-size:13.5px;border-left:2px solid transparent;margin-left:-2px;}
+.sidebar a:hover{background:var(--bg-soft);color:var(--fg);text-decoration:none;}
+.sidebar a.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:500;}
+
+.main{padding:32px 40px 80px;min-width:0;width:100%;}
+
+.main h1{font-size:30px;font-weight:700;margin:0 0 8px;letter-spacing:-.5px;}
+.main h2{font-size:22px;font-weight:700;margin:40px 0 12px;padding-top:16px;border-top:1px solid var(--border);letter-spacing:-.3px;scroll-margin-top:80px;}
+.main h2:first-of-type{border-top:none;padding-top:0;}
+.main h3{font-size:17px;font-weight:600;margin:24px 0 8px;scroll-margin-top:80px;color:var(--fg);}
+.main h4{font-size:14px;font-weight:600;margin:16px 0 6px;color:var(--fg-soft);text-transform:uppercase;letter-spacing:.5px;}
+.main p{margin:8px 0 12px;color:var(--fg);}
+.main ul,.main ol{margin:8px 0 12px;padding-left:22px;}
+.main li{margin:4px 0;}
+.main code{font-family:var(--mono);font-size:13px;background:var(--bg-soft);padding:1px 5px;border-radius:4px;color:var(--accent);overflow-wrap:break-word;}
+.main pre{
+  background:var(--bg-soft);
+  padding:14px;
+  border-radius:var(--radius);
+  overflow-x:auto;
+  border:1px solid var(--border);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.main pre code{background:none;padding:0;color:var(--fg);white-space: pre-wrap;word-break: break-all;}
+
+.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;margin:14px 0;border-radius:0 6px 6px 0;font-size:14px;}
+.callout.warn{border-color:var(--orange);background:rgba(245,158,11,.12);}
+.callout.tip{border-color:var(--green);background:rgba(16,185,129,.10);}
+.callout.danger{border-color:var(--red);background:rgba(239,68,68,.10);}
+
+.demo-block{margin:18px 0;max-width:100%;}
+.demo-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--fg-muted);margin-bottom:6px;font-weight:600;}
+.demo-frame{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-lg);padding:0;overflow:hidden;box-shadow:var(--shadow-lg);font-family:var(--sans);position:relative;max-width:100%;}
+.d-toolbar{background:var(--accent);color:#fff;padding:12px 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px;}
+.d-toolbar .d-back{font-size:18px;opacity:.9;}
+.d-toolbar .d-title{flex:1;}
+.d-toolbar .d-menu{font-size:18px;opacity:.9;padding:0 4px;}
+.d-body{padding:12px 14px;}
+.d-group{background:var(--bg-soft);border-radius:10px;padding:4px 14px;margin-bottom:12px;}
+.d-group-title{font-size:12px;color:var(--fg-muted);text-transform:uppercase;letter-spacing:.5px;padding:12px 0 6px;font-weight:600;}
+.d-item{display:flex;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);gap:12px;max-width:100%;}
+.d-item:last-child{border-bottom:none;}
+.d-item .d-icon{width:30px;height:30px;background:var(--accent-soft);color:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.d-item .d-content{flex:1;min-width:0;}
+.d-item .d-title2{font-size:14px;font-weight:500;color:var(--fg);}
+.d-item .d-desc{font-size:12px;color:var(--fg-muted);margin-top:1px;}
+.d-item .d-summary{font-size:12px;color:var(--fg-soft);margin-top:1px;}
+.d-item .d-trail{font-size:13px;color:var(--fg-muted);flex-shrink:0;}
+.d-item .d-trail .d-chevron{font-size:14px;opacity:.6;}
+.d-grid{display:grid;grid-template-columns:repeat(2,1fr);padding-bottom:4px;}
+.d-cell{padding:10px 8px 12px;border-bottom:1px solid var(--border);}
+.d-cell:nth-child(odd){border-right:1px solid var(--border);}
+.d-cell:nth-last-child(-n+2){border-bottom:none;}
+.d-cell .d-title-row{display:flex;align-items:center;gap:8px;}
+.d-cell .d-title-row .d-title2{flex:1;min-width:0;}
+.d-cell .d-icon{width:30px;height:30px;background:var(--accent-soft);color:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.d-cell .d-cell-widget{font-size:14px;color:var(--accent);opacity:.8;}
+.d-cell .d-title2{font-size:14px;font-weight:500;color:var(--fg);}
+.d-cell .d-desc{font-size:12px;color:var(--fg-muted);margin-top:1px;}
+.d-switch{width:38px;height:22px;background:var(--green);border-radius:11px;position:relative;flex-shrink:0;transition:background .15s;}
+.d-switch.off{background:var(--fg-muted);}
+.d-switch::after{content:'';position:absolute;top:2px;left:18px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3);}
+.d-switch.off::after{left:2px;}
+.d-progress{height:6px;background:var(--bg-soft);border-radius:3px;overflow:hidden;margin-top:4px;}
+.d-progress>div{height:100%;background:var(--accent);width:45%;border-radius:3px;}
+.d-fab{position:absolute;bottom:16px;right:16px;width:48px;height:48px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.3);}
+.d-menu-popup{position:absolute;top:48px;right:8px;background:var(--bg-elev);border:1px solid var(--border);border-radius:8px;padding:6px 0;min-width:180px;box-shadow:var(--shadow-lg);z-index:5;}
+.d-menu-popup .d-mi{padding:9px 14px;font-size:13px;color:var(--fg);display:flex;align-items:center;gap:8px;}
+.d-menu-popup .d-mi .d-check{color:var(--accent);}
+.d-richtext{padding:6px 0;border-bottom:1px solid var(--border);}
+.d-richtext:last-child{border-bottom:none;}
+.d-row{padding:5px 0;font-size:13px;}
+.d-row.bold{font-weight:700;}
+.d-row.italic{font-style:italic;}
+.d-row.underline{text-decoration:underline;}
+.d-row.strike{text-decoration:line-through;}
+.d-row.mono{font-family:var(--mono);background:var(--bg-soft);padding:2px 6px;border-radius:3px;display:inline-block;}
+.d-row.link{color:var(--accent);text-decoration:underline;}
+.d-row.center{text-align:center;}
+.d-row.right{text-align:right;}
+.d-divider{border-top:1px solid var(--border);margin:8px 0;}
+
+/* Custom responsive table for Mobile */
+.tbl-container {
+  width: 100%;
+  overflow-x: auto;
+  margin: 14px 0;
+  -webkit-overflow-scrolling: touch;
+}
+.tbl{
+  width: 100%;
+  border-collapse:collapse;
+  table-layout: fixed;
+  font-size:13.5px;
+  background:var(--bg-elev);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  min-width: 600px;
+}
+.tbl th,.tbl td{
+  text-align:left;
+  padding:9px 12px;
+  border-bottom:1px solid var(--border);
+  vertical-align:top;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.tbl th{background:var(--bg-soft);font-weight:600;font-size:12.5px;color:var(--fg-soft);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+.tbl.cols-2 th:nth-child(1),.tbl.cols-2 td:nth-child(1){width:28%;}
+.tbl.cols-2 th:nth-child(2),.tbl.cols-2 td:nth-child(2){width:72%;}
+.tbl.cols-3 th:nth-child(1),.tbl.cols-3 td:nth-child(1){width:24%;}
+.tbl.cols-3 th:nth-child(2),.tbl.cols-3 td:nth-child(2){width:28%;}
+.tbl.cols-3 th:nth-child(3),.tbl.cols-3 td:nth-child(3){width:48%;}
+.tbl.cols-4 th:nth-child(1),.tbl.cols-4 td:nth-child(1){width:18%;}
+.tbl.cols-4 th:nth-child(2),.tbl.cols-4 td:nth-child(2){width:18%;}
+.tbl.cols-4 th:nth-child(3),.tbl.cols-4 td:nth-child(3){width:16%;}
+.tbl.cols-4 th:nth-child(4),.tbl.cols-4 td:nth-child(4){width:48%;}
+.tbl.cols-5 th:nth-child(1),.tbl.cols-5 td:nth-child(1){width:14%;}
+.tbl.cols-5 th:nth-child(2),.tbl.cols-5 td:nth-child(2){width:14%;}
+.tbl.cols-5 th:nth-child(3),.tbl.cols-5 td:nth-child(3){width:14%;}
+.tbl.cols-5 th:nth-child(4),.tbl.cols-5 td:nth-child(4){width:14%;}
+.tbl.cols-5 th:nth-child(5),.tbl.cols-5 td:nth-child(5){width:44%;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl td code,.tbl th code{font-size:12px;white-space:nowrap;}
+.tbl .field-name{color:var(--accent);font-family:var(--mono);font-size:12.5px;white-space:normal;overflow-wrap:anywhere;}
+.tbl .field-type{color:var(--purple);font-family:var(--mono);font-size:12.5px;white-space:normal;overflow-wrap:anywhere;}
+
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;vertical-align:middle;white-space:nowrap;}
+.badge.req{background:rgba(239,68,68,.15);color:var(--red);}
+.badge.opt{background:var(--bg-soft);color:var(--fg-muted);}
+.badge.new{background:rgba(16,185,129,.15);color:var(--green);}
+.badge.shell{background:rgba(245,158,11,.15);color:var(--orange);}
+.badge.alias{background:rgba(139,92,246,.15);color:var(--purple);}
+
+mark.search-hit{background:var(--orange);color:#1a1a1a;padding:0 1px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.05);}
+mark.search-hit.current{background:var(--accent);color:#fff;}
+.search-no-result{padding:24px;text-align:center;color:var(--fg-muted);font-size:14px;}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+
+.kv-list{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13px;}
+.kv-list dt{color:var(--fg-muted);}
+.kv-list dd{margin:0;}
+
+.toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin:18px 0;}
+.toc-card{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:block;color:inherit;text-decoration:none;transition:all .15s;}
+.toc-card:hover{border-color:var(--accent);box-shadow:var(--shadow);text-decoration:none;}
+.toc-card .tc-name{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;}
+.toc-card .tc-desc{font-size:12.5px;color:var(--fg-soft);margin-top:3px;}
+
+/* Back to top button styling */
+.back-to-top {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, visibility .25s ease, transform .2s ease;
+  z-index: 99;
+}
+.back-to-top.show {
+  opacity: 1;
+  visibility: visible;
+}
+.back-to-top:hover {
+  transform: translateY(-3px);
+}
+
+footer {
+  text-align: center;
+  padding: 24px;
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 13.5px;
+}
+
+/* Mobile Overlay */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  top: 57px;
+  left: 0;
+  width: 100vw;
+  height: calc(100vh - 57px);
+  background: rgba(0,0,0,0.4);
+  z-index: 99;
+}
+.sidebar-overlay.show {
+  display: block;
+}
+
+/* Mobile Media Queries */
+@media (max-width: 900px){
+  .grid-2{grid-template-columns:1fr;}
+  .layout{grid-template-columns:1fr;}
+  .sidebar{
+    display:none;
+  }
+  /* Mobile Sidebar Slide-out Drawer */
+  .sidebar.mobile-show{
+    display: block !important;
+    position: fixed;
+    top: 57px;
+    left: 0;
+    width: 280px;
+    max-width: 80vw;
+    height: calc(100vh - 57px);
+    background: var(--bg-elev);
+    z-index: 100;
+    box-shadow: var(--shadow-lg);
+  }
+  .main{padding:20px 16px 60px;}
+  
+  .topbar .search {
+    flex: 0 1 240px;
+    font-size: 13px;
+    padding: 5px 8px;
+  }
+  .topbar .search.has-text { flex-basis: 130px; }
+}
+
+@media (max-width: 600px){
+  .topbar{padding:10px 12px; gap: 8px;}
+  .topbar .logo{font-size:13px;}
+  
+  .topbar .search {
+    flex: 0 1 170px;
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .topbar .search.has-text { flex-basis: 90px; }
+  
+  .main h1{font-size:22px;}
+  .main h2{font-size:18px;scroll-margin-top:60px;}
+  .main h3{font-size:15px;}
+  .toc-grid{grid-template-columns:1fr;}
+  .kv-list{grid-template-columns:1fr;}
+}
+
+@media (max-width: 480px){
+  .search-count{display:none;}
+  .search-nav{width:26px;height:26px;}
+}
+
+
+/* Table sizing: keep documentation tables readable without excessive width. */
+.tbl-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tbl.cols-2 th:nth-child(1), .tbl.cols-2 td:nth-child(1) { width: 28%; }
+.tbl.cols-2 th:nth-child(2), .tbl.cols-2 td:nth-child(2) { width: 72%; }
+.tbl.cols-3 th:nth-child(1), .tbl.cols-3 td:nth-child(1) { width: 24%; }
+.tbl.cols-3 th:nth-child(2), .tbl.cols-3 td:nth-child(2) { width: 28%; }
+.tbl.cols-3 th:nth-child(3), .tbl.cols-3 td:nth-child(3) { width: 48%; }
+.tbl.cols-4 th:nth-child(1), .tbl.cols-4 td:nth-child(1) { width: 18%; }
+.tbl.cols-4 th:nth-child(2), .tbl.cols-4 td:nth-child(2) { width: 18%; }
+.tbl.cols-4 th:nth-child(3), .tbl.cols-4 td:nth-child(3) { width: 16%; }
+.tbl.cols-4 th:nth-child(4), .tbl.cols-4 td:nth-child(4) { width: 48%; }
+.tbl.cols-5 th:nth-child(1), .tbl.cols-5 td:nth-child(1) { width: 16%; }
+.tbl.cols-5 th:nth-child(2), .tbl.cols-5 td:nth-child(2) { width: 16%; }
+.tbl.cols-5 th:nth-child(3), .tbl.cols-5 td:nth-child(3) { width: 14%; }
+.tbl.cols-5 th:nth-child(4), .tbl.cols-5 td:nth-child(4) { width: 14%; }
+.tbl.cols-5 th:nth-child(5), .tbl.cols-5 td:nth-child(5) { width: 40%; }
+.tbl.pending-table th:nth-child(1), .tbl.pending-table td:nth-child(1) { width: 25%; }
+.tbl.pending-table th:nth-child(2), .tbl.pending-table td:nth-child(2) { width: 32%; }
+.tbl.pending-table th:nth-child(3), .tbl.pending-table td:nth-child(3) { width: 43%; }
+.tbl.am-extra-table th:nth-child(1), .tbl.am-extra-table td:nth-child(1) { width: 26%; }
+.tbl.am-extra-table th:nth-child(2), .tbl.am-extra-table td:nth-child(2) { width: 16%; }
+.tbl.am-extra-table th:nth-child(3), .tbl.am-extra-table td:nth-child(3) { width: 58%; }
+.tbl td code, .tbl th code { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+
+/* Page field tables: scoped layouts keep inherited-field tables readable. */
+.tbl.page-specific-fields{min-width:680px;}
+.tbl.page-specific-fields th:nth-child(1),.tbl.page-specific-fields td:nth-child(1){width:20%;}
+.tbl.page-specific-fields th:nth-child(2),.tbl.page-specific-fields td:nth-child(2){width:18%;}
+.tbl.page-specific-fields th:nth-child(3),.tbl.page-specific-fields td:nth-child(3){width:12%;}
+.tbl.page-specific-fields th:nth-child(4),.tbl.page-specific-fields td:nth-child(4){width:50%;}
+.tbl.node-info-fields{min-width:760px;}
+.tbl.node-info-fields th:nth-child(1),.tbl.node-info-fields td:nth-child(1){width:18%;}
+.tbl.node-info-fields th:nth-child(2),.tbl.node-info-fields td:nth-child(2){width:22%;}
+.tbl.node-info-fields th:nth-child(3),.tbl.node-info-fields td:nth-child(3){width:11%;}
+.tbl.node-info-fields th:nth-child(4),.tbl.node-info-fields td:nth-child(4){width:11%;}
+.tbl.node-info-fields th:nth-child(5),.tbl.node-info-fields td:nth-child(5){width:38%;}
+.tbl.clickable-fields{min-width:820px;}
+.tbl.clickable-fields th:nth-child(1),.tbl.clickable-fields td:nth-child(1){width:18%;}
+.tbl.clickable-fields th:nth-child(2),.tbl.clickable-fields td:nth-child(2){width:28%;}
+.tbl.clickable-fields th:nth-child(3),.tbl.clickable-fields td:nth-child(3){width:11%;}
+.tbl.clickable-fields th:nth-child(4),.tbl.clickable-fields td:nth-child(4){width:43%;}
+.tbl.page-specific-fields td:nth-child(2),.tbl.node-info-fields td:nth-child(2),.tbl.clickable-fields td:nth-child(2){overflow-wrap:anywhere;}
+.tbl.node-info-fields td:nth-child(4){font-family:var(--mono);font-size:12px;}
+@media (max-width:720px){
+  .tbl.page-specific-fields{min-width:650px;}
+  .tbl.node-info-fields{min-width:730px;}
+  .tbl.clickable-fields{min-width:790px;}
+}
+html,body{overflow-x:clip;}
+.d-radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--fg-muted);flex-shrink:0;}
+.d-radio.on{border:5px solid var(--accent);}
+.d-check{width:20px;height:20px;border-radius:5px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.d-input{margin-top:6px;border:1px solid var(--border);border-radius:14px;padding:7px 12px;font-size:13px;color:var(--fg-soft);background:var(--bg-elev);}
+.d-btns{display:flex;gap:10px;margin-top:10px;}
+.d-btns span{flex:1;text-align:center;padding:9px;border-radius:10px;background:var(--bg-soft);font-size:13px;font-weight:600;}
+.d-btns span.pri{background:var(--accent);color:#fff;}
+.d-tabs{display:flex;border-top:1px solid var(--border);}
+.d-tabs span{flex:1;text-align:center;padding:9px 2px;font-size:11px;color:var(--fg-muted);}
+.d-tabs span.on{color:var(--accent);font-weight:700;}
+/* Theme theo app Tool Script (bảng màu và kích thước Miuix) */
+:root{
+  --bg:#000000; --bg-elev:#242424; --bg-soft:#242424; --chip:#434343;
+  --fg:#f2f2f2; --fg-soft:rgba(255,255,255,.62); --fg-muted:rgba(255,255,255,.42);
+  --accent:#277af7; --accent-soft:rgba(39,122,247,.18); --border:#393939; --track:#505050;
+  --glass:rgba(36,36,36,.72); --bar:rgba(0,0,0,.72); --green:#277af7;
+  --radius:16px; --radius-lg:28px; --shadow:none; --shadow-lg:none;
+  --sans:'MiSans',-apple-system,BlinkMacSystemFont,Roboto,'Noto Sans',sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f7f7f7; --bg-elev:#ffffff; --bg-soft:#ffffff; --chip:#f0f0f0;
+    --fg:#000000; --fg-soft:rgba(0,0,0,.6); --fg-muted:rgba(0,0,0,.42);
+    --accent:#3482ff; --accent-soft:rgba(52,130,255,.12); --border:#e0e0e0; --track:#e6e6e6;
+    --glass:rgba(255,255,255,.72); --bar:rgba(247,247,247,.72); --green:#3482ff;
+    --shadow:none; --shadow-lg:none;
+  }
+  .tok-table{color:#7c3aed}.tok-key{color:#0f766e}.tok-str{color:#b45309}
+}
+@media (prefers-color-scheme: dark){
+  .tok-table{color:#b69cff}.tok-key{color:#5fd0c0}.tok-str{color:#f0b36a}.tok-num{color:#ff9c6b}.tok-bool{color:#ff7eb6}
+}
+.topbar{background:var(--bar);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border-bottom:none;}
+.brand-dot,.brand-dot::after{background:var(--accent);box-shadow:none;}
+.topbar .search,.btn-toc,.search-nav,.wrap-btn{background:var(--bg-elev);border-color:transparent;border-radius:999px;}
+.topbar .search{padding-left:16px;}
+.search-nav{border-radius:50%;}
+.topbar .search:focus{border-color:var(--accent);}
+.sidebar{border-right:none;}
+.sidebar h3{letter-spacing:0;text-transform:none;font-size:13px;padding-left:12px;}
+.sidebar a{border-left:none;border-radius:12px;margin:0;padding:6px 12px;}
+.sidebar a.active{border:none;}
+.main h1{font-size:34px;font-weight:400;}
+.main h2{border-top:none;padding-top:0;font-weight:500;}
+.main h3{font-weight:500;}
+.main pre{border:none;border-radius:var(--radius);padding:16px;}
+.main code{background:var(--chip);border-radius:6px;}
+.main pre code{background:none;}
+.copy-btn,.wrap-code-btn{background:var(--chip);border-color:transparent;border-radius:10px;}
+.callout,.callout.warn,.callout.tip,.callout.danger{border:none;border-radius:var(--radius);padding:12px 16px;}
+.tbl-container{border-radius:var(--radius);background:var(--bg-elev);}
+.tbl{border-radius:0;box-shadow:none;}
+.tbl th{background:var(--bg-elev);text-transform:none;letter-spacing:0;font-weight:500;color:var(--fg-muted);}
+.toc-card,footer{border-color:transparent;}
+footer{background:transparent;}
+.back-to-top{background:var(--accent);box-shadow:none;}
+.search-nav:hover:not(:disabled){color:var(--accent);}
+/* Khung minh họa giống màn hình app */
+.demo-label{text-transform:none;letter-spacing:0;font-size:13px;padding-left:4px;font-weight:500;}
+.demo-frame{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);max-width:420px;}
+.d-toolbar{background:transparent;color:var(--fg);padding:18px 20px 6px;display:block;}
+.d-toolbar .d-back{display:block;font-size:28px;line-height:1;font-weight:300;margin-left:-2px;}
+.d-toolbar .d-title{display:block;font-size:30px;font-weight:400;margin-top:4px;}
+.d-body{padding:8px 16px 16px;}
+.d-group{background:var(--bg-elev);border-radius:16px;padding:0 16px;margin-bottom:16px;}
+.d-group-title{font-size:13px;text-transform:none;letter-spacing:0;color:var(--fg-muted);padding:4px 12px 8px;font-weight:500;}
+.d-item{padding:14px 0;border-bottom:none;min-height:52px;}
+.d-item .d-title2{font-size:16px;font-weight:500;}
+.d-item .d-desc{font-size:13px;color:var(--fg-soft);}
+.d-item .d-icon{width:24px;height:24px;background:none;border-radius:0;color:var(--fg);}
+.d-icon svg{width:24px;height:24px;display:block;}
+.d-switch{width:49px;height:28px;border-radius:14px;background:var(--accent);}
+.d-switch.off{background:var(--track);}
+.d-switch::after{top:4px;left:25px;width:20px;height:20px;box-shadow:none;}
+.d-switch.off::after{left:4px;}
+.d-check{border-radius:50%;width:24px;height:24px;}
+.d-radio{width:20px;height:20px;}
+.d-input{border:none;border-radius:14px;background:var(--chip);padding:12px 16px;}
+.d-btns span{border-radius:16px;background:var(--chip);padding:12px;font-size:15px;}
+.d-btns span.pri{background:var(--accent);}
+.d-progress{background:var(--track);height:8px;border-radius:4px;margin-top:8px;}
+.d-progress>div{border-radius:4px;}
+.d-tabs{border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(20px);border-radius:999px;padding:4px;margin:4px 8px 0;}
+.d-tabs span{border-radius:999px;font-size:12px;color:var(--fg);}
+.d-tabs span svg{display:block;margin:0 auto 2px;width:22px;height:22px;}
+.d-tabs span.on{background:var(--accent-soft);color:var(--accent);}
+.d-toolbar .d-acts{display:flex;justify-content:flex-end;gap:18px;}
+.d-acts svg{width:24px;height:24px;}
+.btn-toc{white-space:nowrap;}
+.topbar .logo{white-space:nowrap;flex-shrink:0;} @media(max-width:600px){.topbar .search{min-width:0;}}
+</style>
+</head>
+<body>
+<div class="topbar">
+<button aria-label="Toggle Table of Contents" class="btn-toc" id="tocToggle">
+<span>☰</span> <span>Mục lục</span>
+</button>
+<div class="logo"><span class="brand-dot"></span><span>Tool Script</span></div>
+<div class="spacer"></div>
+<input autocomplete="off" class="search" enterkeyhint="search" id="search" inputmode="search" placeholder="Tìm mục / khóa..." type="search"/>
+<span aria-live="polite" class="search-count" hidden="" id="searchCount"></span>
+<button aria-label="Kết quả trước" class="search-nav" disabled="" hidden="" id="searchPrev" type="button">▲</button>
+<button aria-label="Kết quả sau" class="search-nav" disabled="" hidden="" id="searchNext" type="button">▼</button>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+<a href="#intro">1. Giới thiệu</a>
+<a href="#rules">2. Cú pháp và cấu trúc</a>
+<a href="#main">3. main.toml</a>
+<a href="#shared">4. Khóa chung của item</a>
+<h3>Loại item</h3>
+<a href="#group">5. [[group]]</a>
+<a href="#text">6. text</a>
+<a href="#button">7. button</a>
+<a href="#switch">8. switch và checkbox</a>
+<a href="#input">9. input</a>
+<a href="#password">10. password và secrets</a>
+<a href="#slider">11. slider và progress</a>
+<a href="#select">12. radio, dropdown, select</a>
+<a href="#applist">13. applist</a>
+<a href="#file">14. file và folder</a>
+<a href="#link">15. link và dialog</a>
+<a href="#url">16. url</a>
+<a href="#download">17. download</a>
+<a href="#web">18. webpage và html</a>
+<a href="#terminal">19. terminal</a>
+<a href="#chat">20. chat</a>
+<a href="#subapp">21. subapp (app phụ)</a>
+<a href="#fab">22. [fab] và [menu]</a>
+<h3>Nâng cao</h3>
+<a href="#cond">23. Biến, visible, readonly, lock</a>
+<a href="#refresh">24. Làm mới và chữ động</a>
+<a href="#shell">25. Chế độ hiển thị (shell)</a>
+<a href="#state">26. Lưu giá trị theo id</a>
+<a href="#lang">27. Đa ngôn ngữ (@khóa)</a>
+<a href="#env">28. Executor, env.sh và lệnh dựng sẵn</a>
+<a href="#boot">29. Khởi động, tìm kiếm và xử lý lỗi</a>
+<h3>Thực hành</h3>
+<a href="#example">30. Ví dụ đầy đủ</a>
+<a href="#tips">31. Lưu ý và lỗi hay gặp</a>
+</aside>
+<main class="main">
+<section id="intro">
+<h1>Hướng dẫn cấu hình TOML cho Tool Script</h1>
+<div class="callout "><strong>Tool Script</strong> (<code>com.tool.script</code>) là app Android dựng giao diện từ file TOML bằng Kotlin, Jetpack Compose và thư viện Miuix. Thêm tính năng chỉ cần thêm vài dòng TOML, không sửa Kotlin.</div>
+<p>Tài liệu dành cho người viết hoặc bảo trì trang TOML: mọi loại item, khóa, giá trị mặc định và hành vi khi chạy. Mục 2-4 là quy tắc chung, các mục sau đi vào từng type, rồi đến phần nâng cao, ví dụ đầy đủ và lỗi hay gặp. Nội dung soạn theo <code>docs/schema.md</code> (bản nháp v0.6) và parser <code>config/Config.kt</code>.</p>
+<pre><code>[[item]]
+type   = "switch"
+id     = "game_mode"
+title  = "Chế độ game"
+script = "echo $game_mode &gt; /sys/xxx"</code></pre>
+</section>
+<section id="rules">
+<h2>2. Cú pháp và cấu trúc</h2>
+<h3>Cấu trúc file</h3>
+<pre><code>assets/configs/
+├─ main.toml          # [app] và danh sách [[tab]]
+├─ icons/             # icon tab, icon item
+├─ tools/*.toml       # chat cố định trong menu (tùy chọn)
+└─ pages/*.toml       # nội dung từng tab / trang con</code></pre>
+<h3>Bảng hợp lệ trong một trang</h3>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Bảng</th><th>Ý nghĩa</th></tr><tr><td class="field-name">[[item]]</td><td>Một item đứng riêng, mỗi item một thẻ</td></tr><tr><td class="field-name">[[group]]</td><td>Một thẻ lớn gom nhiều item</td></tr><tr><td class="field-name">[[group.item]]</td><td>Item con của group ngay phía trên</td></tr><tr><td class="field-name">[fab] + [[fab.item]]</td><td>Nút nổi góc dưới phải</td></tr><tr><td class="field-name">[menu] + [[menu.item]]</td><td>Menu ba chấm của trang con</td></tr></table></div>
+<ul><li>Loại thành phần khai báo bằng khóa <code>type</code>, không phải bằng tên bảng.</li><li>Thứ tự <code>[[item]]</code> và <code>[[group]]</code> trên trang là thứ tự trong file.</li><li>Group không lồng group (<code>[[group.group]]</code> bị bỏ kèm cảnh báo).</li><li>Khóa lạ (thường do gõ sai) bị bỏ qua và hiện cảnh báo cấu hình.</li><li>Chuỗi nhiều dòng dùng <code>"""..."""</code> hoặc <code>'''...'''</code>. Lệnh có nháy kép hoặc <code>$</code> nên đặt trong nháy đơn.</li></ul>
+<h3>Đường dẫn</h3>
+<ul><li>Không bắt đầu bằng <code>/</code>: tính từ <code>assets/configs</code> (app phụ: từ thư mục chứa <code>main.toml</code> của nó).</li><li>Bắt đầu bằng <code>/</code>: đọc file ngoài APK, app phải có quyền đọc.</li><li><code>main.toml</code> của app chính luôn đọc từ assets.</li></ul>
+</section>
+<section id="main">
+<h2>3. main.toml: app và tab</h2>
+<pre><code>[app]
+name    = "Tool Script"                   # tiêu đề thanh trên
+env     = "export PATH=$PATH:/data/adb/bin"
+init-sh = "mkdir -p $EXT_DIR/cache"
+lang-sh = "lang/lang.sh"
+
+[[tab]]
+id    = "tools"
+title = "Công cụ"
+icon  = "icons/home.svg"
+file  = "pages/tools.toml"</code></pre>
+<h3>[app]</h3>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">name</td><td>-</td><td>Tên app, làm tiêu đề thanh trên cùng</td></tr><tr><td class="field-name">env</td><td>-</td><td>Shell chạy đầu tiên trước mọi lệnh của app (đặt <code>PATH</code>, nạp hàm chung). Chưa có <code>$id</code> và biến dựng sẵn như <code>SDK</code>, <code>ROOT_MODE</code></td></tr><tr><td class="field-name">init-sh</td><td>-</td><td>Chạy một lần mỗi lần mở app, sau khi nạp TOML. In <code>@progress N</code> để đẩy thanh tiến trình, tối đa 60 giây; lỗi vẫn vào app</td></tr><tr><td class="field-name">lang</td><td>-</td><td>Tệp <code>khóa=văn bản</code></td></tr><tr><td class="field-name">lang-sh</td><td>-</td><td>Tệp shell in ra <code>khóa=văn bản</code></td></tr><tr><td class="field-name">load-string</td><td>-</td><td><code>khóa=văn bản</code> viết thẳng</td></tr><tr><td class="field-name">load-string-sh</td><td>-</td><td>Lệnh shell in <code>khóa=văn bản</code></td></tr></table></div>
+<h3>[[tab]]</h3>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">id</td><td>-</td><td>Định danh, dùng cho <code>link</code> với <code>tab = "..."</code></td></tr><tr><td class="field-name">title</td><td>bắt buộc</td><td>Tên tab</td></tr><tr><td class="field-name">icon</td><td>bắt buộc</td><td>Đường dẫn icon (trong configs hoặc <code>/sdcard/...</code>)</td></tr><tr><td class="field-name">file</td><td>-</td><td>File trang của tab</td></tr></table></div>
+<p>Thiếu <code>title</code> hoặc <code>icon</code> thì tab bị bỏ. Chế độ dọc hiện tối đa 5 tab trong cửa sổ trượt; màn hình rộng từ 600dp tự tính theo chiều ngang; chỉ có 1 tab thì ẩn thanh tab.</p>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Tool Script</span></div><div class="d-body"><div class="d-group-title">Hệ thống</div><div class="d-group"><div class="d-item"><div class="d-icon"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></g></svg></div><div class="d-content"><div class="d-title2">Chế độ game</div><div class="d-desc">Tăng xung CPU/GPU</div></div><div class="d-switch"></div></div><div class="d-item"><div class="d-icon"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M19.5 12c0-.23-.01-.45-.03-.68l1.86-1.41c.4-.3.51-.86.26-1.3l-1.87-3.23a.987.987 0 0 0-1.25-.42l-2.15.91c-.37-.26-.76-.49-1.17-.68l-.29-2.31c-.06-.5-.49-.88-.99-.88h-3.73c-.51 0-.94.38-1 .88l-.29 2.31c-.41.19-.8.42-1.17.68l-2.15-.91c-.46-.2-1-.02-1.25.42L2.41 8.62c-.25.44-.14.99.26 1.3l1.86 1.41a7.343 7.343 0 0 0 0 1.35l-1.86 1.41c-.4.3-.51.86-.26 1.3l1.87 3.23c.25.44.79.62 1.25.42l2.15-.91c.37.26.76.49 1.17.68l.29 2.31c.06.5.49.88.99.88h3.73c.5 0 .93-.38.99-.88l.29-2.31c.41-.19.8-.42 1.17-.68l2.15.91c.46.2 1 .02 1.25-.42l1.87-3.23c.25-.44.14-.99-.26-1.3l-1.86-1.41c.03-.23.04-.45.04-.68zm-7.46 3.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/></g></svg></div><div class="d-content"><div class="d-title2">Cài đặt nâng cao</div></div><div class="d-trail"><span class="d-chevron">›</span></div></div></div><div class="d-tabs"><span class="on"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="5" width="18" height="2" rx="1"/><rect x="3" y="11" width="18" height="2" rx="1"/><rect x="3" y="17" width="18" height="2" rx="1"/><circle cx="8" cy="6" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="10" cy="18" r="2.5"/></g></svg>Công cụ</span><span><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></g></svg>Tính năng</span><span><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v2h-2V7zm0 4h2v6h-2v-6z"/></g></svg>Giới thiệu</span></div></div></div></div>
+</section>
+<section id="shared">
+<h2>4. Khóa chung của item</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">type</td><td>bắt buộc</td><td>Loại thành phần</td></tr><tr><td class="field-name">id</td><td>tùy loại</td><td>Tên biến. Chữ, số, <code>_</code>; không trùng nhau</td></tr><tr><td class="field-name">title</td><td>bắt buộc</td><td>Tiêu đề. <code>[[group]]</code>, <code>html</code> không bắt buộc; <code>text</code> bỏ được nếu có <code>desc</code></td></tr><tr><td class="field-name">desc</td><td>-</td><td>Mô tả phụ</td></tr><tr><td class="field-name">icon</td><td>-</td><td>Icon bên trái. Không dùng cho <code>text</code>, <code>[[group]]</code></td></tr><tr><td class="field-name">icon_size</td><td>24</td><td>Kích thước icon (dp)</td></tr><tr><td class="field-name">icon_tint</td><td>true</td><td><code>false</code> giữ nguyên màu ảnh</td></tr><tr><td class="field-name">divider</td><td>false</td><td>Kẻ ngang dưới item, chỉ trong group</td></tr><tr><td class="field-name">visible / visible-sh</td><td>-</td><td>Sai thì ẩn (<a href="#cond">mục điều kiện</a>)</td></tr><tr><td class="field-name">readonly / readonly-sh</td><td>-</td><td>Đúng thì mờ, không bấm được</td></tr><tr><td class="field-name">lock / lock-sh</td><td>-</td><td>Đúng thì bấm chỉ hiện lý do</td></tr><tr><td class="field-name">title-sh / desc-sh</td><td>-</td><td>Lệnh shell in tiêu đề / mô tả động</td></tr><tr><td class="field-name">refresh</td><td>false</td><td><code>true</code> hoặc <code>"id1,id2"</code>: làm mới sau khi lệnh thành công</td></tr><tr><td class="field-name">shell</td><td>live</td><td>Cách hiện kết quả (<a href="#shell">mục shell</a>)</td></tr><tr><td class="field-name">confirm</td><td>-</td><td>Nội dung hộp xác nhận trước khi chạy</td></tr><tr><td class="field-name">timeout</td><td>không giới hạn</td><td>Số giây. Riêng <code>get</code> mặc định 30 giây</td></tr><tr><td class="field-name">secrets</td><td>-</td><td><code>"id1,id2"</code>: các <code>password</code> mà <code>script</code> được đọc</td></tr></table></div>
+<h3>Bảng tổng hợp type</h3>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>type</th><th>Giao diện</th><th>Khóa riêng</th></tr><tr><td class="field-name">text</td><td>Đoạn chữ</td><td><code>style</code></td></tr><tr><td class="field-name">button</td><td>Nút chạy lệnh</td><td><code>script</code></td></tr><tr><td class="field-name">switch</td><td>Công tắc</td><td><code>script</code>, <code>get</code></td></tr><tr><td class="field-name">checkbox</td><td>Ô tích</td><td><code>script</code>, <code>get</code></td></tr><tr><td class="field-name">input</td><td>Ô nhập</td><td><code>hint</code>, <code>default</code>, <code>input_type</code>, <code>script</code></td></tr><tr><td class="field-name">password</td><td>Ô nhập bí mật</td><td><code>hint</code>, <code>script</code></td></tr><tr><td class="field-name">slider</td><td>Thanh trượt</td><td><code>min</code>, <code>max</code>, <code>step</code>, <code>default</code>, <code>script</code></td></tr><tr><td class="field-name">progress</td><td>Thanh tiến độ</td><td><code>min</code>, <code>max</code>, <code>default</code>, <code>get</code></td></tr><tr><td class="field-name">radio</td><td>Nút tròn</td><td><code>options</code>, <code>default</code>, <code>script</code></td></tr><tr><td class="field-name">dropdown</td><td>Menu thả xuống</td><td><code>options</code>, <code>default</code>, <code>script</code></td></tr><tr><td class="field-name">select</td><td>Hộp chọn</td><td><code>options</code>, <code>multi</code>, <code>columns</code>, <code>separator</code></td></tr><tr><td class="field-name">applist</td><td>Chọn app</td><td><code>options-sh</code>, <code>multi</code>, <code>separator</code></td></tr><tr><td class="field-name">file / folder</td><td>Chọn đường dẫn</td><td><code>start</code>, <code>ext</code>, <code>multi</code>, <code>hint</code>, <code>separator</code></td></tr><tr><td class="field-name">link</td><td>Chuyển tab / trang con</td><td><code>tab</code>, <code>page</code>, <code>style</code></td></tr><tr><td class="field-name">url</td><td>Mở web</td><td><code>url</code></td></tr><tr><td class="field-name">download</td><td>Tải tệp rồi chạy script</td><td><code>url</code>, <code>url-sh</code>, <code>script</code></td></tr><tr><td class="field-name">webpage / html</td><td>Trang HTML</td><td><code>file</code>, <code>html</code>, <code>height</code>, <code>fullscreen</code></td></tr><tr><td class="field-name">terminal</td><td>Terminal</td><td><code>cwd</code>, <code>init</code></td></tr><tr><td class="field-name">chat</td><td>Trang chat</td><td><code>script</code>, <code>greeting</code>, <code>page</code>...</td></tr><tr><td class="field-name">subapp</td><td>App phụ</td><td><code>config</code></td></tr></table></div>
+<div class="callout tip">Item bắt buộc có <code>id</code>: <code>switch</code>, <code>checkbox</code>, <code>input</code>, <code>password</code>, <code>slider</code>, <code>progress</code>, <code>radio</code>, <code>dropdown</code>, <code>select</code>, <code>applist</code>, <code>file</code>, <code>folder</code>, <code>download</code>. <code>subapp</code> cũng cần <code>id</code> (mã app phụ).</div>
+</section>
+<section id="group">
+<h2>5. [[group]]</h2>
+<p>Gom item vào một thẻ lớn. <code>group</code> không phải một <code>type</code>. Dùng được <code>title</code> (tùy chọn), <code>visible</code>, <code>readonly</code>, <code>lock</code> và bản <code>-sh</code>.</p>
+<ul><li><code>readonly</code> / <code>lock</code> của group áp cho mọi item con; lý do riêng của item con được ưu tiên.</li><li>Mọi item con đều ẩn thì ẩn cả group.</li><li><code>divider = true</code> đặt ở item đứng <strong>trên</strong> đường kẻ.</li></ul>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Cài đặt</span></div><div class="d-body"><div class="d-group-title">Công tắc</div><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Chế độ game</div></div><div class="d-switch"></div></div><div class="d-item"><div class="d-content"><div class="d-title2">Wi-Fi</div></div><div class="d-switch off"></div></div></div></div></div></div>
+<pre><code>[[group]]
+title = "Công tắc"
+
+[[group.item]]
+type    = "switch"
+id      = "game_mode"
+title   = "Chế độ game"
+divider = true
+
+[[group.item]]
+type  = "switch"
+id    = "wifi"
+title = "Wi-Fi"</code></pre>
+</section>
+<section id="text">
+<h2>6. text</h2>
+<p>Đoạn chữ chỉ để đọc; nội dung viết ở <code>desc</code>. <code>icon</code> bị bỏ qua.</p>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>style</th><th>Nền thẻ</th></tr><tr><td class="field-name">normal</td><td>Mặc định</td></tr><tr><td class="field-name">info</td><td>Màu chủ đạo</td></tr><tr><td class="field-name">warning</td><td>Hổ phách</td></tr><tr><td class="field-name">error</td><td>Đỏ</td></tr></table></div>
+<pre><code>[[item]]
+type  = "text"
+style = "warning"
+title = "Lưu ý"
+desc  = "Các thao tác dưới đây cần root."
+
+[[item]]
+type    = "text"
+title   = "Pin"
+desc    = "Đang đọc..."
+desc-sh = "dumpsys battery | grep level"</code></pre>
+</section>
+<section id="button">
+<h2>7. button</h2>
+<p>Bấm thẻ để chạy <code>script</code>. Kết quả hiện theo <code>shell</code>.</p>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Bảo trì</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-icon"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v10zM18 4h-2.5l-.71-.71c-.18-.18-.44-.29-.7-.29H9.91c-.26 0-.52.11-.7.29L8.5 4H6c-.55 0-1 .45-1 1s.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1z"/></g></svg></div><div class="d-content"><div class="d-title2">Xóa cache</div><div class="d-desc">Giải phóng bộ nhớ</div></div></div></div></div></div></div>
+<pre><code>[[item]]
+type    = "button"
+title   = "Xóa cache"
+desc    = "Giải phóng bộ nhớ"
+confirm = "Xóa toàn bộ cache?"
+script  = "sync; echo 3 &gt; /proc/sys/vm/drop_caches"
+shell   = "banner"
+timeout = "30"</code></pre>
+</section>
+<section id="switch">
+<h2>8. switch và checkbox</h2>
+<p>Hai type cùng quy tắc, chỉ khác hình dạng. <code>script</code> chạy khi đổi, <code>$id</code> = <code>1</code> (bật) hoặc <code>0</code> (tắt); trạng thái <strong>chỉ đổi khi lệnh thành công</strong>.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">script</td><td>-</td><td>Lệnh chạy khi đổi. Không có thì chỉ lưu giá trị</td></tr><tr><td class="field-name">get</td><td>-</td><td>Đọc trạng thái thật khi item hiện; in <code>1</code> / <code>true</code> / <code>on</code> là bật. Kết quả thay giá trị đã lưu</td></tr></table></div>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Điều khiển</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Chế độ game</div><div class="d-desc">Tăng xung CPU/GPU</div></div><div class="d-switch"></div></div><div class="d-item"><div class="d-content"><div class="d-title2">Tự dọn dẹp</div></div><div class="d-check">✓</div></div></div></div></div></div>
+<pre><code>[[item]]
+type   = "switch"
+id     = "wifi"
+title  = "Wi-Fi"
+get    = "settings get global wifi_on"
+script = 'svc wifi $([ "$wifi" = 1 ] &amp;&amp; echo enable || echo disable)'
+
+[[item]]
+type   = "checkbox"
+id     = "auto_clean"
+title  = "Tự dọn dẹp"
+script = 'echo "auto_clean = $auto_clean"'</code></pre>
+</section>
+<section id="input">
+<h2>9. input</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">hint</td><td>-</td><td>Nhãn gợi ý của ô</td></tr><tr><td class="field-name">default</td><td>-</td><td>Giá trị ban đầu</td></tr><tr><td class="field-name">input_type</td><td>text</td><td><code>text</code> hoặc <code>number</code></td></tr><tr><td class="field-name">script</td><td>-</td><td>Có thì hiện nút Chạy trong ô</td></tr></table></div>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Nhập liệu</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Tên máy chủ</div><div class="d-input">example.com  ▶</div></div></div></div></div></div></div>
+<pre><code>[[item]]
+type       = "input"
+id         = "host"
+title      = "Tên máy chủ"
+hint       = "Địa chỉ"
+default    = "example.com"
+input_type = "text"
+script     = 'ping -c 3 "$host"'</code></pre>
+</section>
+<section id="password">
+<h2>10. password và secrets</h2>
+<p>Ô nhập bí mật một dòng (token, khóa API...), có nút hiện / ẩn. Gõ tới đâu lưu tới đó, xóa hết chữ thì xóa giá trị. Mã hóa AES-256-GCM với khóa trong Android Keystore, file theo <code>id</code> ở <code>no_backup/secrets/</code>. Không có <code>default</code>.</p>
+<ul><li>Thẻ <code>password</code> tự đọc được giá trị của mình trong <code>script</code> của nó.</li><li>Thẻ khác phải khai <code>secrets = "id1,id2"</code>; <strong>chỉ <code>script</code></strong> nhận các biến đó (không áp cho <code>get</code>, <code>*-sh</code>).</li><li>Đầu ra lệnh thay giá trị bí mật (từ 4 ký tự) bằng <code>***</code>.</li></ul>
+<pre><code>[[item]]
+type  = "password"
+id    = "api_key"
+title = "API key"
+hint  = "Dán khóa vào đây"
+
+[[item]]
+type    = "button"
+title   = "Gọi API"
+secrets = "api_key"
+script  = 'curl -H "Authorization: Bearer $api_key" https://example.com'</code></pre>
+<div class="callout warn">Bộ lọc chỉ che đầu ra. Root hoặc tiến trình cùng uid vẫn đọc được trong lúc lệnh chạy; dạng đã biến đổi (base64, băm, cắt một phần) không bị lọc. Trong dialog, giá trị lưu ngay khi gõ, bấm Hủy không hoàn tác. Terminal và chat chưa nhận <code>secrets</code>.</div>
+</section>
+<section id="slider">
+<h2>11. slider và progress</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">min</td><td>0</td><td>Giá trị nhỏ nhất</td></tr><tr><td class="field-name">max</td><td>100</td><td>Giá trị lớn nhất (nhỏ hơn <code>min</code> thì đổi chỗ)</td></tr><tr><td class="field-name">step</td><td>1</td><td>Bước nhảy của <code>slider</code>; nên chia hết <code>max - min</code></td></tr><tr><td class="field-name">default</td><td>min</td><td>Giá trị ban đầu</td></tr><tr><td class="field-name">script</td><td>-</td><td>Lệnh của <code>slider</code></td></tr><tr><td class="field-name">get</td><td>-</td><td>Chỉ <code>progress</code>: in một số, đọc khi item xuất hiện</td></tr></table></div>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Thông số</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Âm lượng</div><div class="d-progress"><div style="width:60%"></div></div></div><div class="d-trail">60</div></div><div class="d-item"><div class="d-content"><div class="d-title2">Pin</div><div class="d-progress"><div style="width:82%;background:var(--green)"></div></div></div><div class="d-trail">82</div></div></div></div></div></div>
+<pre><code>[[item]]
+type   = "slider"
+id     = "volume"
+title  = "Âm lượng"
+min    = "0"
+max    = "100"
+step   = "5"
+script = 'echo "Âm lượng: $volume"'
+
+[[item]]
+type  = "progress"
+id    = "battery"
+title = "Pin"
+get   = "cat /sys/class/power_supply/battery/capacity"</code></pre>
+</section>
+<section id="select">
+<h2>12. radio, dropdown, select</h2>
+<p><code>options</code> là mảng chuỗi <code>"nhãn|giá trị"</code>, tách ở dấu <code>|</code> đầu tiên; không có <code>|</code> thì nhãn = giá trị. <code>$id</code> nhận <strong>giá trị</strong>.</p>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>type</th><th>Cách chọn</th></tr><tr><td class="field-name">radio</td><td>Hiện sẵn mọi lựa chọn, mỗi dòng một nút tròn</td></tr><tr><td class="field-name">dropdown</td><td>Menu thả xuống ngay dưới hàng</td></tr><tr><td class="field-name">select</td><td>Hộp thoại; từ 6 mục thì toàn màn hình có ô tìm không phân biệt dấu</td></tr></table></div>
+<h3>Khóa riêng của select</h3>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">multi</td><td>true</td><td>Chọn nhiều hay một</td></tr><tr><td class="field-name">columns</td><td>1</td><td><code>1</code> hoặc <code>2</code> cột (chỉ hộp thoại nhỏ)</td></tr><tr><td class="field-name">separator</td><td>xuống dòng</td><td>Dấu nối các giá trị trong <code>$id</code> khi <code>multi</code></td></tr><tr><td class="field-name">default</td><td>-</td><td>Giá trị chọn sẵn</td></tr></table></div>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Chọn</span></div><div class="d-body"><div class="d-group-title">Hiệu năng</div><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Tiết kiệm pin</div></div><div class="d-radio"></div></div><div class="d-item"><div class="d-content"><div class="d-title2">Cân bằng</div></div><div class="d-radio on"></div></div></div><div class="d-btns"><span>Hủy</span><span class="pri">Xác nhận</span></div></div></div></div>
+<pre><code>[[item]]
+type    = "radio"
+id      = "profile"
+title   = "Chế độ"
+options = ["Cân bằng|balanced", "Hiệu năng|performance"]
+script  = 'echo "$profile"'
+
+[[item]]
+type    = "dropdown"
+id      = "governor"
+title   = "Governor"
+options = ["schedutil", "Tiết kiệm|powersave"]
+script  = 'echo "$governor"'
+
+[[item]]
+type      = "select"
+id        = "features"
+title     = "Tính năng bật"
+multi     = true
+columns   = "2"
+separator = ","
+options   = ["Âm thanh|audio", "Mạng|net", "Màn hình|screen"]
+default   = "audio,net"
+script    = 'echo "Đã chọn: $features"'</code></pre>
+<div class="callout tip"><code>select</code> nhiều mục chỉ lưu và chạy <code>script</code> khi bấm <strong>Xác nhận</strong> và có thay đổi. <code>multi = false</code> với dưới 6 mục: chạm là chạy luôn.</div>
+<h3>Id dành riêng app_language</h3>
+<p><code>radio</code>, <code>dropdown</code> hoặc <code>select</code> (<code>multi = false</code>) có <code>id = "app_language"</code> đổi ngôn ngữ app ngay; chỉ nhận <code>system</code>, <code>en</code>, <code>vi</code>; không chạy <code>script</code>.</p>
+<pre><code>[[item]]
+type    = "radio"
+id      = "app_language"
+title   = "Ngôn ngữ"
+options = ["Hệ thống|system", "English|en", "Tiếng Việt|vi"]</code></pre>
+</section>
+<section id="applist">
+<h2>13. applist</h2>
+<p>Chọn ứng dụng trên máy. Không khai <code>options</code>: danh sách do lệnh <code>options-sh</code> in ra, mỗi dòng một package (nhận cả dạng <code>package:com.x</code>). Lệnh chạy lại mỗi lần mở danh sách.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">options-sh</td><td>bắt buộc</td><td>Lệnh in danh sách package</td></tr><tr><td class="field-name">multi</td><td>true</td><td>Chọn nhiều hay một</td></tr><tr><td class="field-name">separator</td><td>xuống dòng</td><td>Dấu nối package trong <code>$id</code></td></tr><tr><td class="field-name">default</td><td>-</td><td>Package chọn sẵn</td></tr><tr><td class="field-name">timeout</td><td>20</td><td>Giới hạn giây cho <code>options-sh</code></td></tr></table></div>
+<pre><code>[[item]]
+type       = "applist"
+id         = "target_apps"
+title      = "Ứng dụng áp dụng"
+options-sh = "pm list packages -3"
+multi      = true
+script     = 'echo "$target_apps"'</code></pre>
+<div class="callout warn">Khóa cũ <code>get</code> của <code>applist</code> đã đổi thành <code>options-sh</code>.</div>
+</section>
+<section id="file">
+<h2>14. file và folder</h2>
+<p>Ô đường dẫn (gõ tay được) kèm nút mở trình chọn toàn màn hình. Chọn xong bấm Xác nhận thì chạy <code>script</code> với <code>$id</code> là đường dẫn.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">start</td><td>/sdcard</td><td>Thư mục mở đầu</td></tr><tr><td class="field-name">ext</td><td>-</td><td>Lọc đuôi, chỉ <code>file</code>: <code>"zip,apk"</code></td></tr><tr><td class="field-name">multi</td><td>false</td><td>Chọn nhiều</td></tr><tr><td class="field-name">separator</td><td>xuống dòng</td><td>Dấu nối đường dẫn</td></tr><tr><td class="field-name">hint</td><td>-</td><td>Gợi ý trong ô</td></tr></table></div>
+<pre><code>[[item]]
+type    = "file"
+id      = "firmware"
+title   = "Chọn tệp"
+ext     = "zip,apk"
+start   = "/sdcard/Download"
+confirm = "Chạy với tệp đã chọn?"
+script  = 'unzip -l "$firmware"'
+
+[[item]]
+type   = "folder"
+id     = "outdir"
+title  = "Thư mục đích"
+script = 'ls "$outdir"'</code></pre>
+</section>
+<section id="link">
+<h2>15. link và dialog</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">tab</td><td>-</td><td><code>id</code> của một tab để chuyển tới</td></tr><tr><td class="field-name">page</td><td>-</td><td>File trang con</td></tr><tr><td class="field-name">style</td><td>page</td><td><code>page</code> hoặc <code>dialog</code> (chỉ với <code>page</code>)</td></tr><tr><td class="field-name">script</td><td>-</td><td>Chỉ <code>dialog</code>: chạy khi bấm Xác nhận</td></tr></table></div>
+<p>Phải có <code>tab</code> hoặc <code>page</code>; có cả hai thì dùng <code>tab</code>. Dialog dưới 5 mục là hộp nhỏ giữa màn hình, từ 5 mục là toàn màn hình.</p>
+<div class="demo-block"><div class="demo-label">Minh họa (dialog)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Nhập nhanh</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Tên</div><div class="d-input">Kakathic</div></div></div><div class="d-item"><div class="d-content"><div class="d-title2">Ghi log</div></div><div class="d-switch"></div></div></div><div class="d-btns"><span>Hủy</span><span class="pri">Xác nhận</span></div></div></div></div>
+<pre><code>[[item]]
+type  = "link"
+title = "Đến tab Công cụ"
+tab   = "tools"
+
+[[item]]
+type   = "link"
+title  = "Nhập nhanh"
+page   = "pages/quick.toml"
+style  = "dialog"
+script = 'echo "$ten"'</code></pre>
+<div class="callout warn">Item trong dialog chỉ truyền biến: <code>script</code> và <code>confirm</code> của chúng bị bỏ qua. <code>button</code>, <code>link</code>, <code>url</code>, <code>subapp</code>, <code>webpage</code>, <code>html</code>, <code>terminal</code>, <code>chat</code>, <code>download</code> không dùng được trong dialog. Bấm Hủy khôi phục giá trị như lúc mở.</div>
+</section>
+<section id="url">
+<h2>16. url</h2>
+<p>Bấm thẻ mở liên kết bằng Custom Tabs ngay trên app. <code>url</code> bắt buộc, chỉ nhận <code>http://</code> hoặc <code>https://</code> và phải có host.</p>
+<pre><code>[[item]]
+type  = "url"
+title = "Trang chủ"
+desc  = "Mở ngay trong app"
+url   = "https://github.com/Kakathic/Tool-Script"</code></pre>
+</section>
+<section id="download">
+<h2>17. download</h2>
+<p>Tải tệp vào cache với tên ngẫu nhiên (giữ đuôi tệp), chạy <code>script</code> với <code>$id</code> là đường dẫn, xong thì xóa tệp.</p>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Tải tệp</span></div><div class="d-body"><div class="d-group"><div class="d-item"><div class="d-content"><div class="d-title2">Tải module</div><div class="d-desc">Đang tải</div></div><span class="d-desc">42% &nbsp;Hủy</span></div><div class="d-progress" style="margin:-6px 0 14px"><div style="width:42%;height:100%;background:var(--accent)"></div></div><div class="d-item"><div class="d-content"><div class="d-title2">Tải công cụ</div></div><span style="color:var(--accent)">Tải</span></div></div></div></div></div>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">id</td><td>bắt buộc</td><td>Tên biến chứa đường dẫn tệp, chỉ dùng được trong <code>script</code></td></tr><tr><td class="field-name">script</td><td>bắt buộc</td><td>Chạy sau khi tải xong</td></tr><tr><td class="field-name">url</td><td>-</td><td>Địa chỉ tải, chỉ <code>https://</code></td></tr><tr><td class="field-name">url-sh</td><td>-</td><td>Lệnh in ra địa chỉ tải (dòng đầu). Bỏ qua nếu có <code>url</code></td></tr><tr><td class="field-name">confirm</td><td>-</td><td>Hỏi trước khi tải</td></tr><tr><td class="field-name">timeout</td><td>20 cho <code>url-sh</code></td><td>Số giây cho <code>url-sh</code> và <code>script</code></td></tr></table></div>
+<pre><code>[[item]]
+type   = "download"
+id     = "rom_file"
+title  = "Tải module"
+url    = "https://example.com/module.zip"
+script = '''echo "Đã tải: $rom_file"'''</code></pre>
+<h3>Lấy link bằng lệnh</h3>
+<pre><code>[[item]]
+type   = "download"
+id     = "latest"
+title  = "Tải bản mới nhất"
+url-sh = '''echo "https://example.com/latest.zip"'''
+script = '''ls -l "$latest"'''</code></pre>
+<h3>Tải xong thì ẩn thẻ</h3>
+<p>Script tạo tệp đánh dấu, <code>refresh</code> trỏ vào chính thẻ. Xóa tệp <code>rom_file.done</code> thì thẻ hiện lại.</p>
+<pre><code>[[item]]
+type       = "download"
+id         = "rom_file"
+title      = "Tải module"
+url        = "https://example.com/module.zip"
+script     = '''sh "$rom_file" &amp;&amp; touch "$STATE_DIR/rom_file.done"'''
+refresh    = "rom_file"
+visible-sh = '[ -f "$STATE_DIR/rom_file.done" ] &amp;&amp; echo 0 || echo 1'</code></pre>
+<h3>Hành vi</h3>
+<ul><li>Đang tải có phần trăm và nút Hủy; lỗi thì hiện "Thử lại". Không có thông báo hệ thống, không tải tiếp khi đứt mạng.</li><li>Tệp bị xóa khi <code>script</code> kết thúc, kể cả lỗi hoặc bị hủy. Muốn giữ thì <code>script</code> phải tự chép đi.</li><li>Làm mới hoặc chuyển trang không làm mất lượt tải.</li><li>Nhiều thẻ tải cùng lúc được, mỗi lượt một tệp riêng.</li></ul>
+<div class="callout warn">Thoát hẳn app bằng Back khi đang tải thì <code>script</code> có thể không chạy và tệp bị xóa.</div>
+<div class="callout warn">Đặt <code>id</code> khác nhau cho các thẻ <code>download</code> ở mọi trang: trùng <code>id</code> thì hai thẻ bị coi là một lượt tải. Tránh để hai <code>script</code> cùng ghi vào một tệp đích.</div>
+</section>
+<section id="web">
+<h2>18. webpage và html</h2>
+<p>Trang HTML chạy được lệnh shell. <code>webpage</code> mở toàn màn hình khi bấm thẻ; <code>html</code> nhúng thẳng trong trang.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">file</td><td>-</td><td>Đường dẫn file <code>.html</code> (ưu tiên hơn <code>html</code>)</td></tr><tr><td class="field-name">html</td><td>-</td><td>Nội dung HTML viết thẳng</td></tr><tr><td class="field-name">height</td><td>tự co</td><td>Chỉ <code>html</code>: chiều cao (dp)</td></tr><tr><td class="field-name">fullscreen</td><td>false</td><td>Chỉ <code>webpage</code>: mở sẵn toàn màn hình, Back hai lần là đóng</td></tr><tr><td class="field-name">shell</td><td>live</td><td>Cách hiện kết quả của <code>ToolScript.run</code> / <code>data-run</code></td></tr></table></div>
+<pre><code>[[item]]
+type  = "webpage"
+title = "Bảng điều khiển"
+file  = "pages/html/panel.html"
+
+[[item]]
+type   = "html"
+title  = "Trạng thái"
+height = 160
+html   = '''
+&lt;h3&gt;Máy&lt;/h3&gt;
+&lt;pre data-sh="getprop ro.product.model" data-interval="5000"&gt;&lt;/pre&gt;
+'''</code></pre>
+<h3>Cầu nối window.ToolScript</h3>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Hàm</th><th>Ý nghĩa</th></tr><tr><td class="field-name">exec(lệnh, {timeout})</td><td>Chạy im lặng, trả <code>{code, output, ok, timedOut, canceled}</code></td></tr><tr><td class="field-name">execStream(lệnh, onChunk, onDone)</td><td>Nhận đầu ra theo từng đoạn, trả <code>id</code></td></tr><tr><td class="field-name">run(lệnh, {shell, title, timeout})</td><td>Chạy và để app hiển thị kết quả</td></tr><tr><td class="field-name">cancel(id)</td><td>Dừng lệnh và cả cây tiến trình</td></tr><tr><td class="field-name">get(id) / set(id, v) / vars()</td><td>Đọc / ghi biến của item</td></tr><tr><td class="field-name">onBack(fn)</td><td>Xử lý Back của <code>webpage</code>, trả <code>true</code> nếu đã xử lý</td></tr><tr><td class="field-name">close()</td><td>Đóng <code>webpage</code></td></tr></table></div>
+<h3>Thuộc tính HTML, không cần viết JS</h3>
+<pre><code>&lt;button data-run="reboot" data-confirm="Khởi động lại?" data-out="#kq"&gt;Reboot&lt;/button&gt;
+&lt;pre id="kq"&gt;&lt;/pre&gt;
+&lt;pre data-sh="head -3 /proc/meminfo" data-interval="2000"&gt;&lt;/pre&gt;</code></pre>
+<div class="callout warn">Ô nhập trong thẻ <code>html</code> không bật được bàn phím (thẻ không nhận focus). Form nhập liệu hãy dùng <code>webpage</code>.</div>
+</section>
+<section id="terminal">
+<h2>19. terminal</h2>
+<p>Thẻ mở Terminal toàn màn hình: shell thật trong PTY (root nếu có <code>su</code>), chạy được <code>vim</code>, <code>htop</code>, <code>python</code>... Menu 3 gạch cũng có sẵn mục Terminal.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">cwd</td><td>bộ nhớ trong</td><td>Thư mục mở đầu, đường dẫn tuyệt đối</td></tr><tr><td class="field-name">init</td><td>-</td><td>Lệnh chạy sẵn khi mở phiên đầu tiên</td></tr></table></div>
+<ul><li>Mỗi thẻ có nhóm phiên riêng theo <code>id</code> (không có thì theo <code>title</code>).</li><li>Phiên còn khi rời trang, mất khi tắt app.</li><li><code>cwd</code> và <code>init</code> chỉ dùng khi nhóm phiên chưa tồn tại.</li></ul>
+<pre><code>[[item]]
+type  = "terminal"
+id    = "dev_shell"
+title = "Terminal"
+cwd   = "/storage/emulated/0/ToolScript"
+init  = "echo Xin chào"</code></pre>
+</section>
+<section id="chat">
+<h2>20. chat</h2>
+<p>Trang chat nhiều phiên; mỗi câu hỏi chạy <code>script</code> một lần. <strong>stdout</strong> là câu trả lời, <strong>stderr</strong> là tiến trình.</p>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">script</td><td>bắt buộc</td><td>Lệnh chạy cho mỗi câu hỏi</td></tr><tr><td class="field-name">greeting</td><td>-</td><td>Lời chào đầu phiên</td></tr><tr><td class="field-name">greeting-sh</td><td>-</td><td>Lệnh in lời chào, ưu tiên hơn <code>greeting</code></td></tr><tr><td class="field-name">close-sh</td><td>-</td><td>Chạy khi đóng một phiên (tối đa 30 giây)</td></tr><tr><td class="field-name">name</td><td>title</td><td>Tên trên bong bóng trả lời</td></tr><tr><td class="field-name">page</td><td>-</td><td>Trang menu dạng dialog của nút Menu</td></tr><tr><td class="field-name">fold-stderr</td><td>true</td><td>Thu gọn khối tiến trình</td></tr></table></div>
+<h3>Biến môi trường của script</h3>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Biến</th><th>Nội dung</th></tr><tr><td class="field-name">TASK</td><td>Câu hỏi của người dùng</td></tr><tr><td class="field-name">CHAT_ID</td><td>10 chữ số ngẫu nhiên, mỗi phiên một số</td></tr><tr><td class="field-name">CACHE_DIR</td><td>Thư mục dữ liệu của thẻ chat</td></tr><tr><td class="field-name">CHAT_DIR</td><td><code>CACHE_DIR/CHAT_ID</code>, bị xóa khi đóng phiên</td></tr><tr><td class="field-name">CHAT_INBOX</td><td><code>CHAT_DIR/inbox</code>: tin gửi thêm khi script đang chạy (<code>msg_*.txt</code>)</td></tr></table></div>
+<div class="demo-block"><div class="demo-label">Minh họa (giao diện app)</div><div class="demo-frame"><div class="d-toolbar"><span class="d-acts"><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></g></svg><svg fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="currentColor"><path d="M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86a.99.99 0 0 0-.01 1.39c1.13 1.2 1.83 2.8 1.87 4.57.09 3.83-3.08 7.13-6.91 7.17A6.981 6.981 0 0 1 5 12c0-1.84.71-3.51 1.87-4.76.37-.39.37-1-.01-1.38a.993.993 0 0 0-1.43.02A8.92 8.92 0 0 0 3 11.74c-.14 4.88 3.83 9.1 8.71 9.25 5.1.16 9.29-3.93 9.29-9 0-2.37-.92-4.51-2.42-6.11-.38-.41-1.04-.42-1.44-.02z"/></g></svg></span><span class="d-title">Trợ lý</span></div><div class="d-body"><div class="d-group" style="padding:10px 14px">Xin chào, bạn cần gì?</div><div class="d-group" style="padding:10px 14px;margin-left:30%;background:var(--accent-soft)">Kiểm tra pin</div><div class="d-input">☰  Nhập tin nhắn...  ➤</div></div></div></div>
+<pre><code>[[item]]
+type     = "chat"
+id       = "ai_chat"
+title    = "Trợ lý"
+greeting = "Xin chào, bạn cần gì?"
+script   = "python3 $HOME/agent/Ai.py"
+page     = "pages/ai_menu.toml"</code></pre>
+<h3>Chat cố định trong menu (thư mục tools/)</h3>
+<p>Đặt file <code>*.toml</code> vào <code>tools/</code> cạnh <code>main.toml</code>, hoặc <code>$HOME/tools/</code> (chỉ app chính, không cần build lại, có hiệu lực từ lần mở sau). Chỉ nhận <code>type = "chat"</code>, thêm <code>icon</code> tùy chọn; trùng <code>id</code> thì bản ở <code>$HOME</code> đè.</p>
+</section>
+<section id="subapp">
+<h2>21. subapp (app phụ)</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Mặc định</th><th>Mô tả</th></tr><tr><td class="field-name">id</td><td>bắt buộc</td><td>Mã app phụ, không trùng</td></tr><tr><td class="field-name">config</td><td>bắt buộc</td><td>Đường dẫn <code>main.toml</code> riêng</td></tr></table></div>
+<ul><li>Bấm thẻ: <strong>Mở ứng dụng</strong> hoặc <strong>Tạo lối tắt</strong> (Android 8+).</li><li>Tab, trang, <code>[app] env</code>, ngôn ngữ và giá trị item tách riêng (<code>files/subapps/&lt;id&gt;/state</code>).</li><li>Có thêm biến <code>$SUBAPP_ID</code>, <code>$SUBAPP_DIR</code> trong shell.</li><li>App phụ không chứa được app phụ.</li></ul>
+<pre><code>[[item]]
+type   = "subapp"
+id     = "abc"
+title  = "Tool ABC"
+config = "apps/abc/main.toml"</code></pre>
+</section>
+<section id="fab">
+<h2>22. [fab] và [menu]</h2>
+<p><code>[fab]</code> là nút nổi ở file tab và trang con. <code>[menu]</code> là menu ba chấm, <strong>chỉ ở trang con</strong>. Cả hai không dùng được trong <code>main.toml</code> và dialog.</p>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>type của mục</th><th>Hành vi</th></tr><tr><td class="field-name">refresh</td><td>Làm mới trang: đọc lại <code>get</code>, chạy lại <code>-sh</code></td></tr><tr><td class="field-name">top</td><td>Kéo lên đầu trang</td></tr><tr><td class="field-name">button</td><td>Chạy <code>script</code> ngay</td></tr><tr><td class="field-name">file</td><td>Chọn tệp rồi chạy <code>script</code>, cần <code>id</code></td></tr><tr><td class="field-name">folder</td><td>Chọn thư mục rồi chạy <code>script</code>, cần <code>id</code></td></tr></table></div>
+<ul><li><code>[fab]</code> có thể đặt <code>icon</code>; <code>[menu]</code> luôn là ba chấm.</li><li><code>[fab]</code> chỉ còn một mục hiện thì bấm là chạy luôn; <code>[menu]</code> luôn mở danh sách.</li><li><code>refresh</code> / <code>top</code> có tiêu đề mặc định; type khác bắt buộc <code>title</code>.</li><li>Dùng được <code>visible</code>, <code>readonly</code>, <code>lock</code> ở cả bảng cha và từng mục.</li><li>Nút nổi tự ẩn khi cuộn chạm đáy.</li></ul>
+<pre><code>[fab]
+icon = "icons/fab_menu.svg"
+
+[[fab.item]]
+type  = "refresh"
+title = "Làm mới"
+
+[[fab.item]]
+type   = "button"
+title  = "Chạy script"
+script = 'echo "xong"'
+
+[menu]
+
+[[menu.item]]
+type  = "top"
+title = "Lên đầu trang"</code></pre>
+</section>
+<section id="cond">
+<h2>23. Biến, visible, readonly, lock</h2>
+<p>Trong lệnh dùng <code>$id</code>; trong điều kiện viết tên biến <strong>không có <code>$</code></strong>. Toán tử: <code>==</code>, <code>!=</code>, <code>&amp;&amp;</code>, <code>||</code>. Hằng: <code>1</code>, <code>0</code>.</p>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Biến dựng sẵn</th><th>Giá trị</th></tr><tr><td class="field-name">ROOT_MODE</td><td><code>root</code>, <code>system</code>, <code>adb</code>, <code>any</code></td></tr><tr><td class="field-name">DARK_MODE</td><td><code>true</code> / <code>false</code></td></tr><tr><td class="field-name">SDK</td><td>Phiên bản Android SDK</td></tr><tr><td class="field-name">ABI / ARCH</td><td>ABI app đang chạy / kiến trúc CPU</td></tr></table></div>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Khóa</th><th>Điều kiện đúng thì</th><th>Khi bấm</th></tr><tr><td class="field-name">visible</td><td>Hiện (sai thì ẩn hẳn)</td><td>Bình thường</td></tr><tr><td class="field-name">readonly</td><td>Mờ</td><td>Không phản ứng</td></tr><tr><td class="field-name">lock</td><td>Vẫn hiện bình thường</td><td>Snackbar lý do</td></tr></table></div>
+<p><code>lock = "điều kiện|lý do"</code>. Cả <code>readonly</code> và <code>lock</code> đúng thì <code>readonly</code> thắng.</p>
+<h3>Bản -sh</h3>
+<p>Đọc dòng đầu stdout: <code>0</code> hoặc rỗng là sai, <code>1</code> là đúng, <code>1|lý do</code> là đúng kèm lý do. Chạy lại khi biến đổi, tối đa 5 giây; lỗi thì coi như không ẩn, không mờ, không khóa.</p>
+<pre><code>[[item]]
+type     = "button"
+title    = "Chỉ dùng khi có root"
+readonly = "ROOT_MODE != root"
+script   = "id"
+
+[[item]]
+type    = "button"
+title   = "Chạy tối ưu"
+lock-sh = 'test -f /sys/xxx &amp;&amp; echo 0 || echo "1|Máy không hỗ trợ"'
+script  = "echo ok"</code></pre>
+</section>
+<section id="refresh">
+<h2>24. Làm mới và chữ động</h2>
+<ul><li><code>refresh = true</code>: mọi item của trang; <code>"id1,id2"</code>: chỉ các item đó, <strong>trong cùng trang</strong>.</li><li>Chạy sau khi <code>script</code> thành công; item không có <code>script</code> thì làm mới ngay khi đổi giá trị.</li><li><code>title-sh</code> lấy dòng không rỗng đầu tiên; <code>desc-sh</code> lấy cả đầu ra.</li><li>Lệnh lỗi hoặc rỗng thì dùng <code>title</code> / <code>desc</code> khai sẵn.</li></ul>
+<pre><code>[[item]]
+type    = "switch"
+id      = "wifi"
+title   = "Wi-Fi"
+script  = 'svc wifi $([ "$wifi" = 1 ] &amp;&amp; echo enable || echo disable)'
+refresh = "hotspot"
+
+[[item]]
+type     = "switch"
+id       = "hotspot"
+title    = "Hotspot"
+desc-sh  = "echo Đọc lại sau khi đổi Wi-Fi"</code></pre>
+</section>
+<section id="shell">
+<h2>25. Chế độ hiển thị (shell)</h2>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>shell</th><th>Hành vi</th></tr><tr><td class="field-name">live</td><td>Mặc định. Bảng log mở ngay, hiện từng dòng</td></tr><tr><td class="field-name">full</td><td>Log toàn màn hình</td></tr><tr><td class="field-name">hidden</td><td>Chạy ẩn; lỗi thì hiện toast</td></tr><tr><td class="field-name">banner</td><td>Banner trong app, đếm ngược 5 giây sau khi xong</td></tr><tr><td class="field-name">notice</td><td>Banner khi chạy, xong gửi thông báo Android</td></tr><tr><td class="field-name">snackbar</td><td>Chạy ẩn, xong hiện snackbar (4 giây; lỗi 10 giây)</td></tr></table></div>
+<ul><li>Dòng <code>@progress N</code> (0-100) điều khiển thanh tiến trình và không hiện trong log.</li><li>stderr hiện màu đỏ.</li><li>Log đang chạy có nút <strong>Ẩn</strong>: lệnh chạy tiếp, log đi vào thông báo Android (giữ tối đa 12).</li><li><strong>Hủy</strong> và hết <code>timeout</code> đều chạy <code>killtree</code>, giết cả cây tiến trình.</li><li>Giá trị <code>log</code> cũ đã bỏ: báo cảnh báo và dùng <code>live</code>.</li></ul>
+<pre><code>[[item]]
+type  = "button"
+title = "Sao lưu"
+shell = "full"
+script = """
+echo "@progress 10"
+sleep 1
+echo "@progress 100"
+echo "Xong"
+"""</code></pre>
+<div class="callout tip">Muốn chạy nền bằng <code>&amp;</code>, hãy chuyển hướng đầu ra: <code>cmd &gt; /dev/null 2&gt;&amp;1 &amp;</code>, nếu không tiến trình nền vẫn giữ đường ống đọc kết quả.</div>
+</section>
+<section id="state">
+<h2>26. Lưu giá trị theo id</h2>
+<ul><li>Mỗi <code>id</code> là một file cùng tên trong <code>$STATE_DIR</code> (<code>files/state</code>).</li><li>Áp dụng: <code>switch</code>, <code>checkbox</code>, <code>input</code>, <code>radio</code>, <code>dropdown</code>, <code>select</code>, <code>applist</code>, <code>file</code>, <code>folder</code>, <code>slider</code>, <code>progress</code>.</li><li>File chỉ tạo khi giá trị đổi; giá trị không còn hợp lệ thì bị xóa hoặc thay bằng mặc định.</li><li>Biến của mọi trang dùng chung một kho, nên đặt <code>id</code> có tiền tố theo trang.</li></ul>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Lệnh</th><th>Tác dụng</th></tr><tr><td class="field-name">slog &lt;id&gt; &lt;giá trị&gt;</td><td>Ghi</td></tr><tr><td class="field-name">slog &lt;id&gt;</td><td>Tạo file rỗng</td></tr><tr><td class="field-name">slog -d &lt;id&gt;</td><td>Xóa</td></tr><tr><td class="field-name">glog &lt;id&gt;</td><td>Đọc</td></tr><tr><td class="field-name">glog &lt;id&gt; &lt;giá trị&gt;</td><td>Ghi nếu chưa có, rồi in</td></tr></table></div>
+</section>
+<section id="lang">
+<h2>27. Đa ngôn ngữ (@khóa)</h2>
+<p>Viết <code>@khóa</code> trong chuỗi, app thay bằng văn bản trong bảng nạp từ <code>[app]</code>. Thứ tự đè: <code>lang</code> &lt; <code>lang-sh</code> &lt; <code>load-string</code> &lt; <code>load-string-sh</code>. Khóa không có trong bảng được giữ nguyên; cần viết liền chữ phía sau thì dùng <code>@{khóa}</code>.</p>
+<pre><code># lang/lang.sh
+case "$LANGAPP" in
+  vi) echo "wifi_title=Wi-Fi nhanh" ;;
+  *)  echo "wifi_title=Fast Wi-Fi" ;;
+esac</code></pre>
+<ul><li>Không thay ở khóa kỹ thuật (<code>id</code>, <code>type</code>, <code>icon</code>, <code>shell</code>, <code>page</code>, <code>file</code>, <code>visible</code>...). Trong <code>options</code> chỉ thay phần nhãn.</li><li>Bảng chuỗi chỉ nạp lúc mở app.</li></ul>
+<div class="callout warn"><code>@khóa</code> trong <code>script</code> cũng bị thay: tránh bản dịch chứa <code>'</code>, <code>"</code>, <code>$</code>, dấu huyền lệnh hoặc <code>\</code> nếu lệnh đặt nó trong nháy.</div>
+</section>
+<section id="env">
+<h2>28. Executor, env.sh và lệnh dựng sẵn</h2>
+<div class="tbl-container"><table class="tbl cols-3"><tr><th>Ưu tiên</th><th>Backend</th><th>ROOT_MODE</th></tr><tr><td class="field-name">1</td><td>su (root)</td><td><code>root</code></td></tr><tr><td class="field-name">2</td><td>Lệnh tích hợp ROM</td><td><code>system</code></td></tr><tr><td class="field-name">3</td><td>adb (Wireless Debugging)</td><td><code>adb</code></td></tr><tr><td class="field-name">4</td><td>Không root</td><td><code>any</code></td></tr></table></div>
+<div class="callout warn">Backend ROM và adb hiện <strong>chưa làm</strong>; app dùng <code>su</code> hoặc shell thường.</div>
+<p><code>assets/scripts/env.sh</code> được nạp trước mọi lệnh. Thứ tự: <code>env.sh</code> → <code>[app] env</code> → biến của item → lệnh.</p>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Biến</th><th>Nội dung</th></tr><tr><td class="field-name">$HOME</td><td><code>no_backup/home</code></td></tr><tr><td class="field-name">$BIN_DIR</td><td><code>$HOME/bin</code>, nằm trong <code>PATH</code></td></tr><tr><td class="field-name">$STATE_DIR</td><td>Nơi lưu giá trị item</td></tr><tr><td class="field-name">$SCRIPTS_DIR</td><td><code>no_backup/scripts</code></td></tr><tr><td class="field-name">$EXT_ROOT / $EXT_DIR</td><td>Bộ nhớ trong / <code>ToolScript</code> trong đó</td></tr><tr><td class="field-name">$FILES_DIR / $CACHE_DIR</td><td>Thư mục riêng của app</td></tr><tr><td class="field-name">$LANGAPP</td><td>Ngôn ngữ app (<code>vi</code> / <code>en</code>)</td></tr><tr><td class="field-name">$LANGUAGE / $COUNTRY</td><td>Ngôn ngữ / quốc gia của máy</td></tr></table></div>
+<div class="tbl-container"><table class="tbl cols-2"><tr><th>Lệnh</th><th>Công dụng</th></tr><tr><td class="field-name">busybox</td><td>BusyBox tĩnh: <code>busybox ls</code>, <code>busybox wget</code>...</td></tr><tr><td class="field-name">glog / slog</td><td>Đọc / ghi giá trị item</td></tr><tr><td class="field-name">killtree</td><td>Giết cả cây tiến trình</td></tr></table></div>
+</section>
+<section id="boot">
+<h2>29. Khởi động, tìm kiếm và xử lý lỗi</h2>
+<ul><li>Splash → xin quyền bộ nhớ → chép assets → chạy <code>scripts/init.sh</code> (<code>@progress N</code>) → nạp TOML → màn hình chính.</li><li><code>init.sh</code> lỗi: vẫn vào app kèm banner cảnh báo.</li><li>TOML sai cú pháp: trang đó hiện thẻ lỗi kèm file và dòng.</li><li>Thiếu khóa bắt buộc hoặc <code>type</code> lạ: bỏ mục đó, cảnh báo ở đầu trang.</li><li>Crash app: mở Trung tâm lỗi với stack trace; lỗi không lưu ra file.</li><li><code>script = "@crash"</code> hoặc <code>"@crash-thread"</code> để thử màn hình lỗi (nên kèm <code>confirm</code>).</li></ul>
+<p><strong>Tìm kiếm trong app</strong> (ngăn menu 3 gạch) tự lập chỉ mục theo <code>title</code>, <code>desc</code>, <code>id</code> của tab, trang con và group, không cần khai báo. Bỏ qua item ẩn, <code>text</code>, <code>html</code>, item không tên và nội dung dialog.</p>
+</section>
+<section id="example">
+<h2>30. Ví dụ đầy đủ</h2>
+<p>Một trang dùng nhiều thành phần cùng lúc:</p>
+<pre><code>[[item]]
+type  = "text"
+style = "info"
+title = "Bảng điều khiển"
+desc  = "Trang mẫu"
+
+[[group]]
+title = "Hiệu năng"
+
+[[group.item]]
+type    = "switch"
+id      = "perf_on"
+title   = "Chế độ hiệu năng"
+script  = 'echo "perf_on = $perf_on"'
+divider = true
+
+[[group.item]]
+type     = "radio"
+id       = "perf_level"
+title    = "Mức"
+options  = ["Vừa|mid", "Cao|high"]
+readonly = "perf_on != 1"
+script   = 'echo "$perf_level"'
+
+[[group]]
+title = "Bảo trì"
+
+[[group.item]]
+type    = "button"
+title   = "Xóa cache"
+confirm = "Xóa toàn bộ cache?"
+lock    = "ROOT_MODE != root|Cần quyền root"
+script  = "sync; echo 3 &gt; /proc/sys/vm/drop_caches"
+shell   = "banner"
+
+[fab]
+
+[[fab.item]]
+type = "refresh"
+
+[[fab.item]]
+type = "top"</code></pre>
+</section>
+<section id="tips">
+<h2>31. Lưu ý và lỗi hay gặp</h2>
+<ul><li>Điều kiện viết <code>perf_on == 1</code>, không viết <code>$perf_on</code>.</li><li>Luôn đặt <code>"$id"</code> trong nháy kép bên trong lệnh.</li><li><code>id</code> không trùng giữa các trang (kể cả mục <code>file</code> của <code>[fab]</code> / <code>[menu]</code>).</li><li>Không đặt <code>id</code> trùng tên dành riêng: <code>HOME</code>, <code>PATH</code>, <code>SDK</code>, <code>ABI</code>, <code>ARCH</code>, <code>ROOT_MODE</code>, <code>DARK_MODE</code>, <code>EXT_DIR</code>, <code>STATE_DIR</code>, <code>LANGAPP</code>, <code>PWD</code>, <code>IFS</code>...</li><li>Item con của group là <code>[[group.item]]</code>, không phải <code>[[item]]</code>.</li><li>Bắt buộc <code>title</code> cho đa số item; thiếu là item bị bỏ.</li><li><code>refresh</code> không với tới item ở trang khác.</li><li><code>visible</code> và <code>visible-sh</code> cùng khai thì phải đúng cả hai; <code>readonly</code> / <code>lock</code> chỉ cần một.</li></ul>
+</section>
+</main>
+</div>
+<button class="back-to-top" id="backToTop" title="Lên đầu trang">↑</button>
+<footer>Hướng dẫn cấu hình TOML · Tool Script</footer>
+<script>
+  // Xử lý nút ẩn/hiện Sidebar / Mục lục
+  const tocToggleBtn = document.getElementById('tocToggle');
+  const sidebar = document.getElementById('sidebar');
+  const layout = document.querySelector('.layout');
+  const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+  function toggleSidebar() {
+    const isMobile = window.innerWidth <= 900;
+    if (isMobile) {
+      const isShown = sidebar.classList.toggle('mobile-show');
+      if (sidebarOverlay) {
+        sidebarOverlay.classList.toggle('show', isShown);
+      }
+    } else {
+      sidebar.classList.toggle('hidden');
+      layout.classList.toggle('sidebar-hidden');
+    }
+  }
+
+  function closeMobileSidebar() {
+    if (window.innerWidth <= 900) {
+      sidebar.classList.remove('mobile-show');
+      if (sidebarOverlay) {
+        sidebarOverlay.classList.remove('show');
+      }
+    }
+  }
+
+  if (tocToggleBtn && sidebar && layout) {
+    tocToggleBtn.addEventListener('click', toggleSidebar);
+
+    if (sidebarOverlay) {
+      sidebarOverlay.addEventListener('click', closeMobileSidebar);
+    }
+
+    // Ẩn sidebar trên mobile khi nhấp chọn một mục
+    sidebar.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', closeMobileSidebar);
+    });
+  }
+
+  const backToTopBtn = document.getElementById('backToTop');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 300) {
+      backToTopBtn.classList.add('show');
+    } else {
+      backToTopBtn.classList.remove('show');
+    }
+  });
+
+  backToTopBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Simple TOML syntax highlighting (DOM-built, text content is unchanged)
+  function highlightToml(code) {
+    const lines = code.textContent.split('\n');
+    const frag = document.createDocumentFragment();
+    let plain = '';
+    let inMulti = false;
+    let q3 = '"""';
+
+    function flush() {
+      if (plain) { frag.appendChild(document.createTextNode(plain)); plain = ''; }
+    }
+    function emit(cls, str) {
+      if (!str) return;
+      if (!cls) { plain += str; return; }
+      flush();
+      const span = document.createElement('span');
+      span.className = 'tok-' + cls;
+      span.textContent = str;
+      frag.appendChild(span);
+    }
+    function scan(str) {
+      let i = 0;
+      while (i < str.length) {
+        const c = str[i];
+        if (str.startsWith('"""', i) || str.startsWith("'''", i)) {
+          const q = str.substr(i, 3);
+          const e = str.indexOf(q, i + 3);
+          if (e === -1) { emit('str', str.slice(i)); inMulti = true; q3 = q; return; }
+          emit('str', str.slice(i, e + 3));
+          i = e + 3;
+          continue;
+        }
+        if (c === '"' || c === "'") {
+          let j = i + 1;
+          while (j < str.length && str[j] !== c) { if (c === '"' && str[j] === '\\') j++; j++; }
+          emit('str', str.slice(i, j + 1));
+          i = j + 1;
+          continue;
+        }
+        if (c === '#') { emit('comment', str.slice(i)); return; }
+        const m = /^[A-Za-z0-9_.+:\-]+/.exec(str.slice(i));
+        if (m) {
+          const w = m[0];
+          emit(/^(true|false)$/.test(w) ? 'bool' : (/^[+\-]?\d/.test(w) ? 'num' : ''), w);
+          i += w.length;
+          continue;
+        }
+        emit('', c);
+        i++;
+      }
+    }
+
+    lines.forEach((line, idx) => {
+      const nl = idx < lines.length - 1 ? '\n' : '';
+      if (inMulti) {
+        const end = line.indexOf(q3);
+        if (end === -1) { emit('str', line + nl); return; }
+        emit('str', line.slice(0, end + 3));
+        inMulti = false;
+        scan(line.slice(end + 3));
+        emit('', nl);
+        return;
+      }
+      if (/^\s*#/.test(line)) { emit('comment', line); emit('', nl); return; }
+      let m = /^(\s*)(\[\[?)([\w.\-"' ]+)(\]\]?)(\s*)(#.*)?$/.exec(line);
+      if (m) {
+        emit('', m[1]); emit('table', m[2] + m[3] + m[4]); emit('', m[5]);
+        if (m[6]) emit('comment', m[6]);
+        emit('', nl);
+        return;
+      }
+      m = /^(\s*)([A-Za-z0-9_\-."]+)(\s*=\s*)(.*)$/.exec(line);
+      if (m) {
+        emit('', m[1]); emit('key', m[2]); emit('', m[3]);
+        scan(m[4]);
+        emit('', nl);
+        return;
+      }
+      scan(line);
+      emit('', nl);
+    });
+    flush();
+    code.textContent = '';
+    code.appendChild(frag);
+  }
+
+  document.querySelectorAll('main pre code').forEach(highlightToml);
+
+  // Copy button for every code block
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  const mainRoot = document.querySelector('main.main');
+  if (mainRoot) mainRoot.classList.add('no-wrap');
+
+  document.querySelectorAll('main pre').forEach(pre => {
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    const actions = document.createElement('div');
+    actions.className = 'code-actions';
+    wrap.appendChild(actions);
+
+    const wrapBtn = document.createElement('button');
+    wrapBtn.type = 'button';
+    wrapBtn.className = 'wrap-code-btn';
+    wrapBtn.setAttribute('aria-pressed', 'false');
+    wrapBtn.setAttribute('aria-label', 'Line wrap: off');
+    wrapBtn.title = 'Line wrap: off';
+    actions.appendChild(wrapBtn);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.title = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
+    actions.appendChild(btn);
+
+    wrapBtn.addEventListener('click', () => {
+      const on = mainRoot ? !mainRoot.classList.contains('wrap-enabled') : false;
+      if (mainRoot) {
+        mainRoot.classList.toggle('wrap-enabled', on);
+        mainRoot.classList.toggle('no-wrap', !on);
+      }
+      document.querySelectorAll('.wrap-code-btn').forEach(b => {
+        b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-label', on ? 'Line wrap: on' : 'Line wrap: off');
+        b.title = on ? 'Line wrap: on' : 'Line wrap: off';
+      });
+    });
+
+    let resetTimer = null;
+    btn.addEventListener('click', () => {
+      copyText(pre.textContent.replace(/\n+$/, '')).then(ok => {
+        if (!ok) return;
+        btn.classList.add('copied');
+        btn.title = 'Copied';
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.title = 'Copy';
+        }, 1500);
+      });
+    });
+  });
+
+  // Live search functionality - highlights matches and hides sections with no match
+  const searchInput = document.getElementById('search');
+  if (searchInput) {
+    const mainEl = document.querySelector('main.main');
+    const mainSections = Array.from(document.querySelectorAll('main section'));
+    let noResultEl = null;
+    let debounceTimer = null;
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function clearHighlights(root) {
+      root.querySelectorAll('mark.search-hit').forEach(mark => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(mark.textContent), mark);
+        parent.normalize();
+      });
+    }
+
+    function highlightText(root, query) {
+      const regex = new RegExp('(' + escapeRegExp(query) + ')', 'gi');
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue || !regex.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+          regex.lastIndex = 0;
+          const tag = node.parentNode && node.parentNode.nodeName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'MARK') return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) nodes.push(n);
+
+      nodes.forEach(node => {
+        regex.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let lastIndex = 0;
+        let match;
+        while ((match = regex.exec(node.nodeValue)) !== null) {
+          if (match.index > lastIndex) {
+            frag.appendChild(document.createTextNode(node.nodeValue.slice(lastIndex, match.index)));
+          }
+          const mark = document.createElement('mark');
+          mark.className = 'search-hit';
+          mark.textContent = match[0];
+          frag.appendChild(mark);
+          lastIndex = match.index + match[0].length;
+          if (match[0].length === 0) regex.lastIndex++;
+        }
+        frag.appendChild(document.createTextNode(node.nodeValue.slice(lastIndex)));
+        node.parentNode.replaceChild(frag, node);
+      });
+    }
+
+    function showNoResult(show) {
+      if (show) {
+        if (!noResultEl) {
+          noResultEl = document.createElement('div');
+          noResultEl.className = 'search-no-result';
+          noResultEl.textContent = 'Không tìm thấy mục phù hợp.';
+          mainEl.appendChild(noResultEl);
+        }
+      } else if (noResultEl) {
+        noResultEl.remove();
+        noResultEl = null;
+      }
+    }
+
+    let marks = [];
+    let currentIdx = -1;
+    let lastQuery = '';
+    const prevBtn = document.getElementById('searchPrev');
+    const nextBtn = document.getElementById('searchNext');
+    const countEl = document.getElementById('searchCount');
+
+    function updateNav() {
+      const has = marks.length > 0;
+      const show = lastQuery !== '';
+      searchInput.classList.toggle('has-text', show);
+      if (prevBtn) prevBtn.hidden = !show;
+      if (nextBtn) nextBtn.hidden = !show;
+      if (countEl) countEl.hidden = !show;
+      if (prevBtn) prevBtn.disabled = !has;
+      if (nextBtn) nextBtn.disabled = !has;
+      if (countEl) {
+        countEl.textContent = has ? (currentIdx + 1) + '/' + marks.length : (lastQuery ? '0/0' : '');
+      }
+    }
+
+    function goToMatch(idx, scroll) {
+      if (currentIdx >= 0 && marks[currentIdx]) marks[currentIdx].classList.remove('current');
+      if (!marks.length) {
+        currentIdx = -1;
+        updateNav();
+        return;
+      }
+      currentIdx = (idx + marks.length) % marks.length;
+      const mark = marks[currentIdx];
+      mark.classList.add('current');
+      if (scroll) mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      updateNav();
+    }
+
+    function runSearch(rawQuery) {
+      const query = rawQuery.trim();
+      lastQuery = query;
+
+      mainSections.forEach(section => clearHighlights(section));
+      marks = [];
+      currentIdx = -1;
+
+      if (!query) {
+        mainSections.forEach(section => { section.style.display = ''; });
+        showNoResult(false);
+        updateNav();
+        return;
+      }
+
+      const lowerQuery = query.toLowerCase();
+      let firstMatchSection = null;
+      let matchCount = 0;
+
+      mainSections.forEach(section => {
+        const hasMatch = section.textContent.toLowerCase().includes(lowerQuery);
+        section.style.display = hasMatch ? '' : 'none';
+        if (hasMatch) {
+          highlightText(section, query);
+          matchCount++;
+          if (!firstMatchSection) firstMatchSection = section;
+        }
+      });
+
+      showNoResult(matchCount === 0);
+
+      marks = Array.from(document.querySelectorAll('main mark.search-hit'));
+      goToMatch(0, true);
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(debounceTimer);
+      const value = e.target.value;
+      debounceTimer = setTimeout(() => runSearch(value), 150);
+    });
+
+    if (prevBtn) prevBtn.addEventListener('click', () => goToMatch(currentIdx - 1, true));
+    if (nextBtn) nextBtn.addEventListener('click', () => goToMatch(currentIdx + 1, true));
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(debounceTimer);
+        if (searchInput.value.trim() !== lastQuery) {
+          runSearch(searchInput.value);
+        } else {
+          goToMatch(currentIdx + (e.shiftKey ? -1 : 1), true);
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        searchInput.value = '';
+        runSearch('');
+        searchInput.blur();
+      }
+    });
+  }
+</script>
+</body>
+</html>

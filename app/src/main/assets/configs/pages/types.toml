@@ -125,6 +125,12 @@ page  = "pages/types/url.toml"
 
 [[group.item]]
 type  = "link"
+title = "download"
+desc  = "Tải tệp rồi chạy script"
+page  = "pages/types/download.toml"
+
+[[group.item]]
+type  = "link"
 title = "webpage"
 desc  = "Thẻ mở trang HTML toàn màn hình, chạy được lệnh shell"
 page  = "pages/types/webpage.toml"

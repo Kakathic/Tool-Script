@@ -1,0 +1,23 @@
+# type = "download": tải tệp vào cache (tên ngẫu nhiên), chạy script với $id = đường dẫn tệp, xong thì xóa tệp.
+# Trường riêng: url (https) hoặc url-sh (lệnh in ra url). script bắt buộc.
+
+[[group]]
+title = "Tải tệp (download)"
+
+[[group.item]]
+type    = "download"
+id      = "dl_file"
+title   = "Tải README"
+desc    = 'url cố định'
+url     = "https://raw.githubusercontent.com/Kakathic/Tool-Script/HEAD/README.md"
+script  = '''ls -l "$dl_file"'''
+shell   = "full"
+
+[[group.item]]
+type    = "download"
+id      = "dl_sh"
+title   = "Tải qua url-sh"
+desc    = 'url-sh in ra địa chỉ tải'
+url-sh  = '''echo "https://github.com/Kakathic/Tool-Script/archive/HEAD.zip"'''
+script  = '''ls -l "$dl_sh"'''
+shell   = "full"

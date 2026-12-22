@@ -485,4 +485,11 @@
     <string name="files_conflict_backup">Đổi tên tệp bị đè thành .bak</string>
     <string name="files_conflict_skip">Bỏ qua</string>
     <string name="files_conflict_all">Áp dụng cho tất cả</string>
+    <string name="download_start">Tải</string>
+    <string name="download_running">Đang chạy…</string>
+    <string name="download_retry">Thử lại</string>
+    <string name="download_failed">Tải không thành công</string>
+    <string name="cfg_download_missing_script">%1$s: download \"%2$s\" thiếu khóa script, bỏ qua</string>
+    <string name="cfg_download_missing_url">%1$s: download \"%2$s\" thiếu khóa url hoặc url-sh, bỏ qua</string>
+    <string name="cfg_download_url_invalid">%1$s: download \"%2$s\" có địa chỉ không hợp lệ \"%3$s\" (chỉ nhận https://), bỏ qua</string>
 </resources>

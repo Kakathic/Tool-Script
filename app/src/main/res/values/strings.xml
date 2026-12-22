@@ -497,4 +497,11 @@
     <string name="files_conflict_backup">Rename overwritten file to .bak</string>
     <string name="files_conflict_skip">Skip</string>
     <string name="files_conflict_all">Apply to all</string>
+    <string name="download_start">Download</string>
+    <string name="download_running">Running…</string>
+    <string name="download_retry">Retry</string>
+    <string name="download_failed">Download failed</string>
+    <string name="cfg_download_missing_script">%1$s: download \"%2$s\" is missing script, ignored</string>
+    <string name="cfg_download_missing_url">%1$s: download \"%2$s\" is missing url or url-sh, ignored</string>
+    <string name="cfg_download_url_invalid">%1$s: download \"%2$s\" has an invalid address \"%3$s\" (only https:// is allowed), ignored</string>
 </resources>

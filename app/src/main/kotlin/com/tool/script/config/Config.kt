@@ -40,7 +40,9 @@ enum class ItemType(val key: String) {
     /** Thẻ HTML nhúng ngay trong trang (WebView, JS luôn bật, có cầu nối `ToolScript`). Không lưu giá trị (xem docs/schema.md, mục `html`). */
     Html("html"),
     /** Ô nhập bí mật (token, mật khẩu...): lưu mã hóa theo `id`, không vào kho biến, chỉ đưa vào `script` của thẻ khai báo `secrets` (xem docs/schema.md, mục `password`). */
-    Password("password");
+    Password("password"),
+    /** Thẻ tải tệp vào cache (tên ngẫu nhiên), chạy `script` với `$id` = đường dẫn rồi xóa tệp. Không lưu giá trị (xem docs/schema.md, mục `download`). */
+    Download("download");
 
     companion object {
         fun from(key: String?): ItemType? = entries.firstOrNull { it.key == key }
@@ -135,6 +137,8 @@ data class Item(
     val config: String? = null,
     // url: địa chỉ http / https mở bằng Custom Tabs khi bấm thẻ
     val url: String? = null,
+    // download: lệnh shell in ra địa chỉ tải (dùng khi không khai báo `url`)
+    val urlSh: String? = null,
     // terminal: thư mục mở đầu (đường dẫn tuyệt đối) và lệnh chạy sẵn khi mở phiên lần đầu
     val cwd: String? = null,
     val initCmd: String? = null,
@@ -328,7 +332,7 @@ object TomlParser {
     private val ITEM_KEYS = setOf(
         "type", "id", "title", "desc", "icon", "icon_size", "icon_tint", "visible", "visible-sh", "readonly", "readonly-sh", "lock", "lock-sh", "refresh", "title-sh", "desc-sh", "confirm", "timeout",
         "script", "get", "hint", "default", "input_type", "min", "max", "step", "options", "options-sh", "separator",
-        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "cwd", "init",
+        "columns", "tab", "page", "style", "shell", "divider", "multi", "start", "ext", "config", "url", "url-sh", "cwd", "init",
         "file", "html", "height", "fullscreen", "greeting", "greeting-sh", "close-sh", "name", "fold-stderr", "secrets",
     )
 
@@ -628,7 +632,7 @@ object TomlParser {
             type == ItemType.Slider ||
             type == ItemType.Checkbox || type == ItemType.Radio || type == ItemType.Progress ||
             type == ItemType.Dropdown || type == ItemType.Select ||
-            type == ItemType.AppList || type == ItemType.File || type == ItemType.Folder || type == ItemType.Password
+            type == ItemType.AppList || type == ItemType.File || type == ItemType.Folder || type == ItemType.Password || type == ItemType.Download
         if (needsId) {
             if (id == null) {
                 warnings += AppText.get(R.string.cfg_item_missing_id, label, title, type.key)
@@ -688,6 +692,23 @@ object TomlParser {
             }
             if (!isWebUrl(raw)) {
                 warnings += AppText.get(R.string.cfg_url_invalid, label, title, raw)
+                return null
+            }
+        }
+
+        if (type == ItemType.Download) {
+            // Cần `script` (tệp bị xóa ngay sau khi chạy) và `url` (chỉ https) hoặc `url-sh`; có cả hai thì dùng `url`.
+            if (t.str("script").isNullOrBlank()) {
+                warnings += AppText.get(R.string.cfg_download_missing_script, label, title)
+                return null
+            }
+            val raw = t.str("url")?.trim().orEmpty()
+            if (raw.isEmpty() && t.str("url-sh").isNullOrBlank()) {
+                warnings += AppText.get(R.string.cfg_download_missing_url, label, title)
+                return null
+            }
+            if (raw.isNotEmpty() && !(isWebUrl(raw) && raw.startsWith("https://", ignoreCase = true))) {
+                warnings += AppText.get(R.string.cfg_download_url_invalid, label, title, raw)
                 return null
             }
         }
@@ -923,7 +944,8 @@ object TomlParser {
             start = t.str("start")?.trim()?.takeIf { it.startsWith("/") },
             ext = t.str("ext")?.split(",", ";", " ")?.map { it.trim().removePrefix(".").lowercase() }?.filter { it.isNotEmpty() }.orEmpty(),
             config = if (type == ItemType.SubApp) t.str("config")?.trim() else null,
-            url = if (type == ItemType.Url) t.str("url")?.trim() else null,
+            url = if (type == ItemType.Url || type == ItemType.Download) t.str("url")?.trim()?.takeIf { it.isNotEmpty() } else null,
+            urlSh = if (type == ItemType.Download) t.str("url-sh")?.takeIf { it.isNotBlank() } else null,
             cwd = if (type == ItemType.Terminal) t.str("cwd")?.trim()?.takeIf { it.startsWith("/") } else null,
             initCmd = if (type == ItemType.Terminal) t.str("init")?.trim()?.takeIf { it.isNotEmpty() } else null,
             htmlFile = if (isHtml) t.str("file")?.trim()?.takeIf { it.isNotEmpty() }?.let(::resolvePath) else null,
@@ -1222,7 +1244,7 @@ object ConfigRepository {
         if (!link.dialog) return items
         fun filter(list: List<Item>): List<Item> = list.mapNotNull { item ->
             when (item.type) {
-                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal, ItemType.Chat, ItemType.WebPage, ItemType.Html -> {
+                ItemType.Button, ItemType.Link, ItemType.SubApp, ItemType.Url, ItemType.Terminal, ItemType.Chat, ItemType.WebPage, ItemType.Html, ItemType.Download -> {
                     warnings += AppText.get(R.string.cfg_dialog_item_unsupported, file, item.type.key, item.title)
                     null
                 }

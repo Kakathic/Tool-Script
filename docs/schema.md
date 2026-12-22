@@ -367,6 +367,7 @@ script = "python3 $HOME/agent/Ai.py"
 | `slider` | `min`, `max`, `step`, `default`, `script` |
 | `link` | `tab` (id của một `[[tab]]`, chuyển tab) hoặc `page` (đường dẫn file trang con, mở trang mới) |
 | `url` | `url` (bắt buộc, chỉ `http://` hoặc `https://`); bấm thẻ mở liên kết ngay trong app bằng Custom Tabs, xem bên dưới |
+| `download` | `id`, `script` (bắt buộc), `url` (chỉ `https://`) hoặc `url-sh`; tải tệp rồi chạy `script`, xem mục 7.2 |
 | `webpage` | `file` hoặc `html` (nội dung HTML), `fullscreen`, `shell`, `timeout`; bấm thẻ mở trang HTML toàn màn hình có cầu nối `ToolScript` chạy shell, xem mục `webpage` / `html` bên dưới |
 | `html` | `file` hoặc `html`, `height` (dp), `shell`, `timeout`; thẻ HTML nhúng ngay trong trang, xem mục `webpage` / `html` bên dưới |
 | `terminal` | `cwd` (thư mục mở đầu, đường dẫn tuyệt đối), `init` (lệnh chạy sẵn khi mở phiên lần đầu); bấm thẻ mở trang Terminal, xem mục 5.4 |
@@ -442,6 +443,25 @@ config = "apps/abc/main.toml"        # bắt buộc: tương đối `assets/conf
 - Nút Back: ở màn hình chính của app (không còn trang con, hộp thoại, menu nào đang mở), Back lần đầu hiện toast, Back lần hai trong 2 giây mới thoát. App phụ mở từ thẻ thì Back lần hai quay về trang thẻ; mở từ lối tắt thì thoát hẳn (tác vụ riêng trong Recents). App chính cũng áp dụng, Back lần hai đóng app.
 - Mục Nguồn trong app phụ: "Khởi động lại" mở lại chính app phụ (nạp lại TOML), "Đóng" chỉ đóng app phụ, không thoát tiến trình nên app chính vẫn chạy.
 - Phiên bản hiện tại: các app phụ cùng chạy trong một tiến trình với app chính, dùng chung backend (root / thường), Nhật ký chạy script và chủ đề / ngôn ngữ. Mở cùng một app phụ từ thẻ lẫn lối tắt thì có hai bản chạy song song (chung thư mục dữ liệu).
+
+### 7.2 Tải tệp (`type = "download"`)
+
+```toml
+[[item]]
+type   = "download"
+id     = "rom_file"
+title  = "Tải module"
+url    = "https://example.com/module.zip"
+script = '''echo "Đã tải: $rom_file"'''
+```
+
+- `id` và `script` bắt buộc. Cần `url` (chỉ `https://`) hoặc `url-sh`; có cả hai thì dùng `url`.
+- `url-sh`: lệnh shell, dòng đầu tiên có chữ là địa chỉ tải (phải là `https://`). Giới hạn 20 giây, đổi bằng `timeout`.
+- Tệp lưu ở cache của app với tên ngẫu nhiên, giữ đuôi tệp lấy từ địa chỉ (nếu có). `$id` là đường dẫn đầy đủ, chỉ dùng được trong `script`, không được lưu.
+- `script` chạy xong (thành công, lỗi hoặc bị hủy) thì tệp bị xóa. Cần giữ lại thì `script` phải tự chép đi. Lệnh chạy nền (`&`) có thể không còn thấy tệp.
+- Đang tải có phần trăm, thanh tiến trình và nút Hủy. Lỗi thì hàng hiện "Thử lại". `confirm` được hỏi trước khi tải.
+- Không tải tiếp khi đứt mạng, không tải nền bằng thông báo. App bị tắt thì tệp dở được xóa ở lần mở sau.
+- Không dùng được trong dialog.
 
 ### Lưu giá trị theo id
 

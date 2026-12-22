@@ -24,6 +24,8 @@ class App : Application() {
 
         // Mỗi lần khởi động xóa APK cập nhật cũ trong cache, không giữ lại.
         Thread { com.tool.script.util.UpdateInstaller.clean(this) }.start()
+        // Tệp của type `download` còn sót (app bị tắt giữa chừng): xóa. Gọi trên luồng chính để không xóa nhầm lượt tải mới.
+        com.tool.script.util.FileDownloader.clean(this)
 
         // Log đã ẩn cần Context của ứng dụng để gửi thông báo.
         AppText.attach(this)

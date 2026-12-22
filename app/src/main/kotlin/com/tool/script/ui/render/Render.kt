@@ -114,6 +114,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.TextButton
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.geometry.Rect
@@ -245,9 +246,14 @@ class RenderEnv(
         item: Item,
         command: String?,
         extra: Map<String, String> = emptyMap(),
+        /** true = nơi gọi đã hỏi `confirm` rồi. */
+        skipConfirm: Boolean = false,
+        /** Chạy đúng một lần khi lượt này kết thúc theo bất kỳ cách nào (xong, lỗi, bị hủy, không chạy được); dùng để dọn tệp tạm. */
+        onEnd: () -> Unit = {},
         onDone: (ExecResult) -> Unit = {},
     ) {
         if (varsOnly) {
+            onEnd()
             onDone(ExecResult(0, ""))
             return
         }
@@ -258,13 +264,16 @@ class RenderEnv(
         }
         if (command.isNullOrBlank()) {
             finish(ExecResult(0, ""))
+            onEnd()
             return
         }
         val notifies = item.shell == ShellMode.Banner || item.shell == ShellMode.Notice
         val action: () -> Unit = action@{
             // Lệnh demo `@crash` / `@crash-thread`: cố ý làm app crash để xem Trung tâm lỗi (xem crash/CrashDemo.kt).
-            if (CrashDemo.trigger(command)) return@action
-            if (notifies && feedback.isBusy(item)) return@action
+            if (CrashDemo.trigger(command) || (notifies && feedback.isBusy(item))) {
+                onEnd()
+                return@action
+            }
             val runId = if (notifies) feedback.beginRun(item) else 0
             val job = scope.launch {
                 // Chỉ `script` của thẻ khai báo `secrets` được đọc bí mật (không áp cho get, desc-sh, visible-sh... hay lệnh khác).
@@ -306,9 +315,10 @@ class RenderEnv(
                     if (notifies) feedback.endRun(runId)
                 }
             }
+            job.invokeOnCompletion { onEnd() }
             if (notifies) feedback.attachJob(runId, job)
         }
-        val message = item.confirm
+        val message = if (skipConfirm) null else item.confirm
         if (message != null) confirm = ConfirmRequest(message, action) else action()
     }
 }
@@ -412,6 +422,7 @@ fun ItemRenderer(rawItem: Item, env: RenderEnv, inGroup: Boolean = false, parent
             ItemType.Radio -> RadioItem(item, env, modifier, enabled, inGroup)
             ItemType.Progress -> ProgressItem(item, env, modifier, inGroup)
             ItemType.Password -> PasswordItem(item, env, modifier, enabled, inGroup)
+            ItemType.Download -> DownloadItem(item, env, modifier, enabled, inGroup)
         }
         // Item bị lock: vẫn vẽ bình thường nhưng một lớp trong suốt nuốt mọi chạm và hiện snackbar lý do.
         if (lockMsg != null) {
@@ -631,6 +642,62 @@ private fun ButtonItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: 
             enabled = enabled,
             onClick = withTapHaptic { env.run(item, item.script) },
         )
+    }
+}
+
+// download: bấm hàng (hoặc "Tải" / "Thử lại") thì tải rồi chạy `script`; đang tải thì có thanh tiến trình và nút Hủy.
+@Composable
+private fun DownloadItem(item: Item, env: RenderEnv, modifier: Modifier, enabled: Boolean, inGroup: Boolean) {
+    val context = LocalContext.current.applicationContext
+    val state = Downloads.state(env, item)
+    val phase = state?.phase
+    val idle = phase == null || phase == DownloadPhase.Failed
+    val start = withTapHaptic {
+        val begin = { Downloads.start(context, env, item) }
+        val message = item.confirm
+        if (message != null) env.confirm = ConfirmRequest(message, begin) else begin()
+    }
+    ItemSurface(modifier, inGroup) {
+        BasicComponent(
+            insideMargin = CardInsideMargin,
+            title = item.title,
+            summary = item.desc,
+            startAction = itemIcon(item),
+            enabled = enabled,
+            endActions = {
+                if (phase == DownloadPhase.Downloading) {
+                    state?.progress?.let {
+                        Text(
+                            "${(it * 100).roundToInt()}%",
+                            modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                    }
+                    TextButton(text = stringResource(R.string.action_cancel), onClick = { Downloads.cancel(env, item) })
+                } else {
+                    Text(
+                        stringResource(
+                            when (phase) {
+                                DownloadPhase.Running -> R.string.download_running
+                                DownloadPhase.Failed -> R.string.download_retry
+                                else -> R.string.download_start
+                            },
+                        ),
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                        color = if (phase == DownloadPhase.Failed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                        style = MiuixTheme.textStyles.body2,
+                    )
+                }
+            },
+            onClick = if (idle) start else null,
+        )
+        if (phase == DownloadPhase.Downloading) {
+            LinearProgressIndicator(
+                progress = state?.progress,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
+        }
     }
 }
 
