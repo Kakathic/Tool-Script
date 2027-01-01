@@ -1,0 +1,40 @@
+# Cài Python qua môi trường Termux riêng của app (kho: Kakathic/Tool-Script-Packages).
+
+[[item]]
+type    = "text"
+title   = "Chỉ hỗ trợ arm64"
+desc    = "Làm lần lượt: Cài môi trường, rồi Cài Python."
+style   = "info"
+
+[[group]]
+title = "Python"
+
+[[group.item]]
+type    = "download"
+id      = "dl_termux"
+title   = "1. Cài môi trường"
+desc    = "Tải và giải nén bootstrap"
+url     = "https://github.com/Kakathic/Tool-Script-Packages/releases/download/bootstrap/bootstrap-aarch64.zip"
+script  = 'termux-setup "$dl_termux"'
+shell   = "full"
+
+[[group.item]]
+type   = "button"
+title  = "2. Cài Python"
+desc   = "pkg install python python-pip"
+script = 'tpkg update && tpkg install -y python python-pip'
+shell  = "full"
+
+[[group.item]]
+type   = "button"
+title  = "Kiểm tra phiên bản"
+script = 'python3 -V && pip -V'
+shell  = "full"
+
+[[group.item]]
+type    = "button"
+title   = "Gỡ môi trường"
+desc    = "Xóa Python và mọi gói đã cài"
+confirm = "Xóa toàn bộ môi trường Termux trong app?"
+script  = 'termux-setup --remove'
+shell   = "full"

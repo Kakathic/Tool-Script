@@ -50,3 +50,10 @@ id    = "fab"
 title = "Nút nổi"
 icon  = "icons/fab_menu.svg"
 file  = "pages/fab_demo.toml"
+
+# Tab 7: cài Python qua môi trường Termux riêng
+[[tab]]
+id    = "python"
+title = "Python"
+icon  = "icons/tools.svg"
+file  = "pages/python.toml"
