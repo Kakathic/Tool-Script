@@ -20,5 +20,12 @@ export COUNTRY="@COUNTRY@"
 # Đường dẫn PATH
 export PATH="$BIN_DIR:$PATH"
 
+# Môi trường Termux (chỉ khi đã cài, xem bin/termux-setup). Đứng trước busybox để pkg gọi đúng công cụ.
+if [ -x "$FILES_DIR/usr/bin/bash" ]; then
+  export PREFIX="$FILES_DIR/usr"
+  export TMPDIR="$PREFIX/tmp"
+  export PATH="$PREFIX/bin:$PATH"
+fi
+
 # Trang chủ
 cd "$HOME"
