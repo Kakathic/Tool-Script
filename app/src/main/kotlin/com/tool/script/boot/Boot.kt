@@ -25,6 +25,7 @@ import com.tool.script.state.StateFiles
 import com.tool.script.state.VariableStore
 import com.tool.script.util.APP_LANGUAGE_ID
 import com.tool.script.util.AssetInstaller
+import com.tool.script.util.TermuxInstaller
 import com.tool.script.util.LanguagePrefs
 import com.tool.script.util.EnvFile
 import com.tool.script.util.ShellText
@@ -234,7 +235,20 @@ class BootViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(stage = BootStage.Script, progress = 0f) }
         var scriptError: String? = null
         try {
-            // Chép các thư mục cần thiết của assets (xem AssetInstaller) ra $HOME (no_backup/home), trước khi chạy script.
+            // Dữ liệu bản cũ trong no_backup chuyển sang files, rồi cài Termux đóng sẵn trong APK (lần đầu).
+            withContext(Dispatchers.IO) {
+                runCatching { AssetInstaller.migrate(app) }
+                    .onFailure { log(app.getString(R.string.boot_assets_failed, (it.message ?: it).toString())) }
+                runCatching {
+                    if (TermuxInstaller.needsInstall(app)) {
+                        log(app.getString(R.string.boot_bootstrap_installing))
+                        TermuxInstaller.install(app, ::log)
+                    }
+                    // apt cần thư mục này; hệ thống có thể dọn cache nên tạo lại mỗi lần mở (bằng quyền app, không phải root).
+                    if (File(Util.binDir(app), "apt").exists()) File(app.cacheDir, "apt/archives/partial").mkdirs()
+                }.onFailure { log(app.getString(R.string.boot_bootstrap_failed, (it.message ?: it).toString())) }
+            }
+            // Chép các thư mục cần thiết của assets (xem AssetInstaller), trước khi chạy script.
             withContext(Dispatchers.IO) { runCatching { AssetInstaller.install(app) } }
                 .onSuccess { r ->
                     if (r.copied > 0) log(app.getString(R.string.boot_assets_copied, r.copied.toString(), r.total.toString()))

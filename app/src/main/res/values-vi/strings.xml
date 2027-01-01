@@ -286,6 +286,8 @@
     <string name="boot_assets_copied">assets: chép %1$s/%2$s tệp</string>
     <string name="boot_assets_error">assets: lỗi %1$s</string>
     <string name="boot_assets_failed">assets: không chép được: %1$s</string>
+    <string name="boot_bootstrap_installing">Đang cài môi trường Termux (lần đầu)...</string>
+    <string name="boot_bootstrap_failed">Môi trường Termux: không cài được: %1$s</string>
     <string name="boot_duplicate_id">Id \"%1$s\" trùng giữa các trang: dùng chung một giá trị, tùy chọn và khoảng giá trị của item cuối được áp dụng</string>
     <string name="boot_env_unknown_key">env.sh: key lạ %1$s, giữ nguyên</string>
     <string name="boot_env_failed">Không chuẩn bị được env.sh: %1$s</string>

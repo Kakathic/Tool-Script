@@ -1,6 +1,6 @@
 # Truy cập thư mục home từ trình quản lý tệp
 
-App có `HomeDocumentsProvider` (`provider/HomeDocumentsProvider.kt`, authority `com.tool.script.MTDataFilesProvider` (đặt theo chuẩn của MT Manager, xem [L-JINBIN/MTDataFilesProvider](https://github.com/L-JINBIN/MTDataFilesProvider))) lộ `$HOME` (`no_backup/home`) qua Storage Access Framework, giống Termux. MT Manager và mọi trình quản lý tệp hỗ trợ SAF đều thấy mục "Tool Script".
+App có `HomeDocumentsProvider` (`provider/HomeDocumentsProvider.kt`, authority `com.tool.script.MTDataFilesProvider` (đặt theo chuẩn của MT Manager, xem [L-JINBIN/MTDataFilesProvider](https://github.com/L-JINBIN/MTDataFilesProvider))) lộ `$HOME` (`files/home`) qua Storage Access Framework, giống Termux. MT Manager và mọi trình quản lý tệp hỗ trợ SAF đều thấy mục "Tool Script".
 
 ## Dùng trong MT Manager
 
@@ -31,11 +31,11 @@ Kết quả trả về: `result` (boolean), `message` (lý do lỗi). Nhờ đó
 
 Dung lượng còn trống hiện dưới tên "Tool Script" trong trình chọn tệp: provider chỉ gửi cột `available_bytes` (số byte), hệ thống tự ghép chữ theo ngôn ngữ máy. Không đặt `summary` nên không có chuỗi riêng.
 
-Thông báo lỗi trả cho trình quản lý tệp: các lỗi hay gặp (liên kết mềm chỉ đọc, trùng tên, không phải thư mục, tạo / xóa / đổi tên / chép / di chuyển thất bại, chuyển / chép thư mục vào chính nó) lấy từ `strings.xml` (tiền tố `fm_`, có en và vi, theo ngôn ngữ app). Các lỗi hiếm gặp (thiếu tham số, ngoài `no_backup`, thao tác trên thư mục gốc...) để tiếng Anh ngay trong code.
+Thông báo lỗi trả cho trình quản lý tệp: các lỗi hay gặp (liên kết mềm chỉ đọc, trùng tên, không phải thư mục, tạo / xóa / đổi tên / chép / di chuyển thất bại, chuyển / chép thư mục vào chính nó) lấy từ `strings.xml` (tiền tố `fm_`, có en và vi, theo ngôn ngữ app). Các lỗi hiếm gặp (thiếu tham số, ngoài `$HOME`, thao tác trên thư mục gốc...) để tiếng Anh ngay trong code.
 
 ## Giới hạn
 
 - Provider chạy bằng uid của app. Tệp do script root tạo (chủ sở hữu root) hiện ra nhưng không đọc / ghi được; cho script `chown` lại cho app hoặc tạo tệp bằng quyền app.
-- Liên kết mềm là chỉ đọc: không ghi, không đổi tên, không di chuyển, không chmod / đặt giờ sửa, không tạo tệp bên trong liên kết thư mục (đều sẽ tác động lên tệp đích, vd `bin/ls` → `libbusybox.so`). Chỉ xóa (xóa chính liên kết) và chép được. Cờ bị ẩn trong danh sách và bị chặn thật ở từng thao tác.
+- Liên kết mềm là chỉ đọc: không ghi, không đổi tên, không di chuyển, không chmod / đặt giờ sửa, không tạo tệp bên trong liên kết thư mục (đều sẽ tác động lên tệp đích, vd liên kết trỏ ra tệp ngoài `$HOME`). Chỉ xóa (xóa chính liên kết) và chép được. Cờ bị ẩn trong danh sách và bị chặn thật ở từng thao tác.
 - Tệp nằm bên trong một thư mục đích của liên kết (đi vào qua liên kết thư mục) chưa bị coi là chỉ đọc.
 - Chỉ lộ `$HOME`, chưa lộ `files/state` và thư mục `ToolScript/` ở bộ nhớ ngoài (cái sau đã đọc được trực tiếp nếu có quyền bộ nhớ).

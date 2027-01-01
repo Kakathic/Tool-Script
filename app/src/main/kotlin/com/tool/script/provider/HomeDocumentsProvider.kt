@@ -17,22 +17,23 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
 import com.tool.script.R
 import com.tool.script.util.Util
+import com.tool.script.util.Util
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.Locale
 
 /**
- * Cho trình quản lý tệp (MT Manager, Files...) xem và sửa thư mục riêng của app (`no_backup`) qua Storage Access Framework,
+ * Cho trình quản lý tệp (MT Manager, Files...) xem và sửa `$HOME` của app (`files/home`) qua Storage Access Framework,
  * giống Termux. App khác không đọc được thư mục riêng của app, nên đây là cổng chính thức.
  *
  * - Authority đặt theo chuẩn của MT Manager (`<package>.MTDataFilesProvider`, như thư viện chính thức L-JINBIN/MTDataFilesProvider) để MT nhận ra
  *   và bật phần mở rộng (liên kết mềm, chmod...). Đổi authority thì phải thêm lại bộ nhớ cục bộ trong MT.
- * - documentId = đường dẫn thật của tệp (vd `/data/user/0/com.tool.script/no_backup/bin/glog`), chỉ nhận đường dẫn nằm trong `no_backup`.
+ * - documentId = đường dẫn thật của tệp (vd `/data/user/0/com.tool.script/files/home/a.txt`), chỉ nhận đường dẫn nằm trong `$HOME`.
  * - Provider chạy bằng quyền (uid) của app: tệp do script root tạo (chủ sở hữu root) có thể xem được nhưng không đọc / ghi được.
  * - Liên kết mềm: SAF chỉ có "thư mục" và "tệp" nên Java đi theo liên kết tới đích. Để MT Manager nhận ra liên kết, provider gửi thêm
  *   cột riêng của MT: `mt_extras` (`st_mode|uid|gid[|đích liên kết]`, lấy bằng lstat / readlink) và `mt_path`.
- * - Liên kết mềm là chỉ đọc: không ghi, không tạo bên trong, không đổi tên / di chuyển / chmod (vì sẽ tác động lên tệp đích, vd `bin/ls` → `libbusybox.so`);
+ * - Liên kết mềm là chỉ đọc: không ghi, không tạo bên trong, không đổi tên / di chuyển / chmod (vì sẽ tác động lên tệp đích, vd liên kết trỏ ra tệp ngoài `$HOME`);
  *   chỉ còn xóa (xóa chính liên kết) và chép. Vừa ẩn cờ trong `include`, vừa chặn thật ở từng thao tác.
  * - chmod, tạo liên kết mềm, đặt giờ sửa: SAF thuần không có, nên làm theo lệnh `call()` riêng của MT Manager (`mt:setPermissions`,
  *   `mt:createSymlink`, `mt:setLastModified`), xem [call].
@@ -43,7 +44,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
     private lateinit var base: File
 
     override fun onCreate(): Boolean {
-        base = context!!.noBackupFilesDir.canonicalFile
+        base = Util.homeDir(context!!).canonicalFile
         return true
     }
 
@@ -181,7 +182,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
      * - `mt:setPermissions` (`permissions`: int): chmod.
      * - `mt:createSymlink` (`path`: đích): tạo liên kết mềm tại documentId (tệp chưa tồn tại).
      * - `mt:setLastModified` (`time`: long): đặt giờ sửa.
-     * Kết quả: `result` (boolean) và `message` (lý do lỗi). Mọi đường dẫn vẫn bị giới hạn trong `no_backup`.
+     * Kết quả: `result` (boolean) và `message` (lý do lỗi). Mọi đường dẫn vẫn bị giới hạn trong `$HOME`.
      */
     @Suppress("DEPRECATION")
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
@@ -233,7 +234,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     // ---------------------------------------------------------------- Hàm phụ
 
-    /** Đổi documentId thành File, chỉ nhận đường dẫn nằm trong `no_backup` (chặn `..` và đường dẫn ngoài). */
+    /** Đổi documentId thành File, chỉ nhận đường dẫn nằm trong `$HOME` (chặn `..` và đường dẫn ngoài). */
     private fun fileFor(documentId: String?): File {
         val file = resolve(documentId)
         if (!exists(file)) throw FileNotFoundException("Not found: $documentId")
@@ -247,7 +248,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
         val path = file.path
         val inside = path == base.path || path.startsWith(base.path + "/")
         if (!inside || path.split('/').any { it == ".." || it == "." }) {
-            throw FileNotFoundException("Outside the no_backup folder: $documentId")
+            throw FileNotFoundException("Outside the home folder: $documentId")
         }
         return file
     }

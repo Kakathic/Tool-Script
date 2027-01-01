@@ -15,3 +15,5 @@
 *.keystore
 # Khóa beta công khai (dùng tạm, xem app/build.gradle.kts) được phép commit
 !app/beta.jks
+# Bootstrap Termux do CI tải về (chạy build ở máy thì tự tải vào đúng chỗ)
+app/src/main/assets/lib/*/bootstrap.zip

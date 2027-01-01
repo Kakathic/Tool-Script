@@ -19,7 +19,7 @@ script = "echo $game_mode > /sys/xxx"
 ## 2. Luồng chạy
 
 1. Splash: xin quyền bộ nhớ, dò backend thực thi (su, rồi shell thường), `ROOT_MODE` cho biết kết quả.
-2. Chép `scripts`, `bin`, `lib/<abi>` từ assets ra `no_backup`, tạo `env.sh`, chạy `init.sh` (cài busybox).
+2. Cài Termux đóng sẵn (lần đầu), chép `scripts`, `bin`, `lib/<abi>` từ assets ra `files`, tạo `env.sh`, chạy `init.sh`.
 3. Nạp `main.toml` (danh sách tab), rồi từng file trang. Trang con được nạp luôn lúc này.
 4. Vào màn hình chính. Script khởi động lỗi vẫn vào app, kèm banner cảnh báo.
 

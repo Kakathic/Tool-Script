@@ -17,14 +17,13 @@ export LANGUAGE="@LANGUAGE@"
 export LANGAPP="@LANGAPP@"
 export COUNTRY="@COUNTRY@"
 
-# Đường dẫn PATH
+# Đường dẫn PATH ($BIN_DIR = $FILES_DIR/usr/bin: công cụ của app và Termux)
 export PATH="$BIN_DIR:$PATH"
 
-# Môi trường Termux (chỉ khi đã cài, xem bin/termux-setup). Đứng trước busybox để pkg gọi đúng công cụ.
-if [ -x "$FILES_DIR/usr/bin/bash" ]; then
+# Môi trường Termux (app tự cài từ APK khi mở lần đầu)
+if [ -x "$BIN_DIR/bash" ]; then
   export PREFIX="$FILES_DIR/usr"
   export TMPDIR="$PREFIX/tmp"
-  export PATH="$PREFIX/bin:$PATH"
 fi
 
 # Trang chủ
