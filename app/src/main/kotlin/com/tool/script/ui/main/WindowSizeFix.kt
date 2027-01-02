@@ -17,6 +17,13 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.background
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 /**
  * Sửa lỗi popup / dropdown / menu nổi lệch vị trí neo sau khi xoay màn hình.
@@ -32,7 +39,15 @@ fun ProvideCorrectWindowSize(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val info = remember(real, density) { CorrectedWindowInfo(real, density) }
     Box(Modifier.fillMaxSize().onSizeChanged { info.measured = it }) {
-        CompositionLocalProvider(LocalWindowInfo provides info) { content() }
+        // Xoay ngang trên máy có cutout: chừa hai bên cho mọi màn hình, dải chừa ra cùng màu nền.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+        ) {
+            CompositionLocalProvider(LocalWindowInfo provides info) { content() }
+        }
     }
 }
 

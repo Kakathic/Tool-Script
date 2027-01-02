@@ -657,6 +657,7 @@ class FeedbackHost(private val context: Context) {
         val pending = pendingNotice
         pendingNotice = null
         if (granted) {
+            LogCenter.repostMissed()
             if (pending != null) post(pending.first, pending.second)
             return
         }

@@ -51,6 +51,8 @@ object LogCenter {
     private var appContext: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val hidden = LinkedHashMap<Int, LogEntry>()
+    /** Log ẩn có thông báo bị bỏ vì lúc đó chưa được phép; gửi lại khi có quyền (xem [repostMissed]). */
+    private val missed = HashSet<Int>()
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -70,6 +72,7 @@ object LogCenter {
 
     /** Lấy log đã ẩn ra để mở lại: bỏ khỏi danh sách ẩn và gỡ thông báo của nó. Không có (đã bị bỏ, hoặc ứng dụng đã khởi động lại) thì null. */
     fun take(id: Int): LogEntry? {
+        missed.remove(id)
         val entry = hidden.remove(id) ?: return null
         entry.notifyJob?.cancel()
         entry.notifyJob = null
@@ -81,6 +84,7 @@ object LogCenter {
         while (hidden.size > MAX_KEPT) {
             val oldest = hidden.values.firstOrNull { !it.running } ?: return
             hidden.remove(oldest.id)
+            missed.remove(oldest.id)
             appContext?.getSystemService(NotificationManager::class.java)?.cancel(oldest.id)
         }
     }
@@ -111,10 +115,22 @@ object LogCenter {
     private fun hasPermission(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    /** Gửi các thông báo đã bị bỏ, nếu giờ đã được phép. Gọi sau hộp xin quyền và khi Activity hiện lại (vd vừa bật trong Cài đặt). */
+    fun repostMissed() {
+        val context = appContext ?: return
+        if (missed.isEmpty() || !hasPermission(context)) return
+        val ids = missed.toList()
+        missed.clear()
+        ids.forEach { id -> hidden[id]?.let(::post) }
+    }
+
     private fun post(entry: LogEntry) {
         val context = appContext ?: return
-        // Chưa có quyền thông báo (Android 13+): bỏ qua, có quyền rồi thì lần cập nhật sau sẽ gửi.
-        if (!hasPermission(context)) return
+        // Chưa có quyền thông báo (Android 13+): ghi nhớ để gửi lại khi có quyền, kể cả khi lệnh đã xong.
+        if (!hasPermission(context)) {
+            missed.add(entry.id)
+            return
+        }
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             // Mức thấp: cập nhật liên tục không kêu / không rung / không hiện nổi.

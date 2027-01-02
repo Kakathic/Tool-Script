@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tool.script.ChatActivity
 import com.tool.script.R
+import androidx.core.app.NotificationManagerCompat
 
 /**
  * Giữ nền cho Chat: dịch vụ foreground chạy khi còn phiên chat đang chạy script, để rời app hệ thống không giết tiến trình.
@@ -23,6 +24,7 @@ import com.tool.script.R
 class ChatService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var shown = -1
+    private var allowed = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -31,7 +33,11 @@ class ChatService : Service() {
                 shutdown()
                 return
             }
-            if (count != shown) {
+            // Vừa được cấp quyền thông báo: bản gửi lúc chưa có quyền đã bị bỏ, phải gửi lại.
+            val now = NotificationManagerCompat.from(this@ChatService).areNotificationsEnabled()
+            val granted = now && !allowed
+            allowed = now
+            if (count != shown || granted) {
                 shown = count
                 getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, build(count))
             }
@@ -47,6 +53,7 @@ class ChatService : Service() {
         }
         val count = ChatManager.running().coerceAtLeast(1)
         shown = count
+        allowed = NotificationManagerCompat.from(this).areNotificationsEnabled()
         startForeground(NOTIFICATION_ID, build(count))
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, POLL_MS)
