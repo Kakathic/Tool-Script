@@ -1,12 +1,25 @@
-# Python trong app
+# Termux và Python trong app
 
-Môi trường Termux build riêng cho `com.tool.script` (`arm64-v8a`), kho gói: https://github.com/Kakathic/Tool-Script-Packages
+Môi trường Termux build riêng cho `com.tool.script`, kho gói: https://github.com/Kakathic/Tool-Script-Packages
 
-1. Tab Python → **Cài môi trường**: tải bootstrap, giải nén vào `$FILES_DIR/usr`.
-2. **Cài Python**.
+## Bố cục
 
-Sau khi cài, mọi lệnh của app có `$PREFIX/bin` trong `PATH`.
+| Đường dẫn | Nội dung |
+|---|---|
+| `files/home` | `$HOME` |
+| `files/usr` | `$PREFIX` (Termux) |
+| `files/usr/bin` | `$BIN_DIR`: Termux, busybox, `glog`, `slog`, `killtree`, `tpkg` |
+| `files/scripts` | `init.sh`, `env.sh` |
+| `assets/lib/<abi>/` | `libbusybox.so`, và `bootstrap.zip` nếu kiến trúc đó có |
 
-- Cài thêm gói: `tpkg install <gói>` (gói phải có trong kho).
-- Đổi tên gói app thì phải build lại toàn bộ kho.
-- Cần `targetSdk = 28`.
+## Cách cài
+
+CI tải bootstrap vào `assets/lib/arm64-v8a/bootstrap.zip`. App giải nén khi mở lần đầu. Đã có `usr/bin/bash` thì không ghi đè.
+Build ở máy: tự tải `bootstrap-aarch64.zip` vào đường dẫn trên, thiếu thì app chỉ có busybox.
+
+## Dùng
+
+- Tab Python → **Cài Python**. Cài thêm gói: `tpkg install <gói>`.
+- Lệnh chỉ busybox có (ví dụ `wget`): `busybox wget`.
+- **Đặt lại môi trường** rồi mở lại app để lấy bootstrap mới trong APK.
+- Đổi tên gói app thì phải build lại kho gói. Cần `targetSdk = 28`.

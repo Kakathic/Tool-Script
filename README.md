@@ -39,9 +39,9 @@ app/                           # beta.jks, proguard-rules.pro, build.gradle.kts
 └─ src/main/
    ├─ assets/
    │  ├─ configs/            # main.toml, pages/*.toml, icons/ (mẫu); đọc thẳng từ assets, không chép
-   │  ├─ scripts/            # init.sh (khởi động, cài busybox), env.sh (biến dùng chung): chép ra no_backup/scripts
-   │  ├─ bin/                # glog, slog, killtree: chép ra $HOME/bin ($BIN_DIR, trong PATH)
-   │  └─ lib/<abi>/libbusybox.so  # chép ra $HOME/lib, init.sh cài thành $BIN_DIR/busybox
+   │  ├─ scripts/            # init.sh (khởi động), env.sh (biến dùng chung): chép ra files/scripts
+   │  ├─ bin/                # glog, slog, killtree: chép ra files/usr/bin ($BIN_DIR, trong PATH)
+   │  └─ lib/<abi>/libbusybox.so  # chép thành $BIN_DIR/busybox; cạnh đó là bootstrap.zip (CI tải)
    ├─ kotlin/com/tool/script/
    │  ├─ App.kt, MainActivity.kt
    │  ├─ boot/               # splash + máy trạng thái khởi động

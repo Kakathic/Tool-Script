@@ -1,26 +1,17 @@
-# Cài Python qua môi trường Termux riêng của app (kho: Kakathic/Tool-Script-Packages).
+# Python qua môi trường Termux đóng sẵn trong APK (kho: Kakathic/Tool-Script-Packages).
 
 [[item]]
 type    = "text"
 title   = "Chỉ hỗ trợ arm64"
-desc    = "Làm lần lượt: Cài môi trường, rồi Cài Python."
+desc    = "Môi trường được cài khi mở app lần đầu."
 style   = "info"
 
 [[group]]
 title = "Python"
 
 [[group.item]]
-type    = "download"
-id      = "dl_termux"
-title   = "1. Cài môi trường"
-desc    = "Tải và giải nén bootstrap"
-url     = "https://github.com/Kakathic/Tool-Script-Packages/releases/download/bootstrap/bootstrap-aarch64.zip"
-script  = 'termux-setup "$dl_termux"'
-shell   = "full"
-
-[[group.item]]
 type   = "button"
-title  = "2. Cài Python"
+title  = "Cài Python"
 desc   = "pkg install python python-pip"
 script = 'tpkg update && tpkg install -y python python-pip'
 shell  = "full"
@@ -33,8 +24,8 @@ shell  = "full"
 
 [[group.item]]
 type    = "button"
-title   = "Gỡ môi trường"
-desc    = "Xóa Python và mọi gói đã cài"
-confirm = "Xóa toàn bộ môi trường Termux trong app?"
-script  = 'termux-setup --remove'
+title   = "Đặt lại môi trường"
+desc    = "Xóa Python và mọi gói đã cài thêm"
+confirm = "Xóa môi trường Termux? Đóng hẳn app rồi mở lại để cài lại."
+script  = '[ -n "$PREFIX" ] || { echo "Chưa có môi trường."; exit 1; }; "$BIN_DIR/busybox" rm -rf "$PREFIX" && echo "Đã xóa. Đóng hẳn app rồi mở lại."'
 shell   = "full"

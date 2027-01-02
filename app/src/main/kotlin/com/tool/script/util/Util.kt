@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Process
 import android.system.Os
+import android.system.OsConstants
 import android.provider.Settings
 import com.tool.script.MainActivity
 import java.io.File
@@ -62,8 +63,21 @@ object Util {
         Runtime.getRuntime().exit(0)
     }
 
-    /** `$HOME` của app: `no_backup/home` (không bị Auto Backup sao lưu), nơi chép assets `bin`, `lib`. */
-    fun homeDir(context: Context): File = File(context.noBackupFilesDir, "home").apply { mkdirs() }
+    /** `$HOME` của app: `files/home`, cùng chỗ với Termux. */
+    fun homeDir(context: Context): File = File(context.filesDir, "home").apply { mkdirs() }
+
+    /** `$PREFIX`: `files/usr` (môi trường Termux và công cụ của app). */
+    fun prefixDir(context: Context): File = File(context.filesDir, "usr")
+
+    /** `$BIN_DIR`: `files/usr/bin`. */
+    fun binDir(context: Context): File = File(prefixDir(context), "bin").apply { mkdirs() }
+
+    /** Xóa tệp hoặc cả cây thư mục; liên kết mềm chỉ xóa chính nó, không đi theo tới đích. */
+    fun deleteTree(file: File) {
+        val mode = runCatching { Os.lstat(file.path).st_mode }.getOrNull() ?: return
+        if (OsConstants.S_ISDIR(mode)) file.listFiles()?.forEach(::deleteTree)
+        file.delete()
+    }
 
     /** Thư mục dữ liệu riêng của app phụ [appId] (type `subapp`): `files/subapps/<appId>`. */
     fun subAppDir(context: Context, appId: String): File = File(context.filesDir, "subapps/$appId")
@@ -72,13 +86,13 @@ object Util {
     fun subAppStateDir(context: Context, appId: String): File = File(subAppDir(context, appId), "state")
 
     /**
-     * `$SUBAPP_DIR` trong script của app phụ [appId]: `no_backup/subapps/<appId>`, cạnh `home` và `scripts` (không bị Auto Backup sao lưu).
+     * `$SUBAPP_DIR` trong script của app phụ [appId]: `no_backup/subapps/<appId>`, không bị Auto Backup sao lưu.
      * Khác [subAppDir] (`files/subapps/<id>`, chứa `state`). Không nằm trong `$HOME` nên trình quản lý tệp (DocumentsProvider) không thấy.
      */
     fun subAppWorkDir(context: Context, appId: String): File = File(context.noBackupFilesDir, "subapps/$appId")
 
-    /** `no_backup/scripts`, cạnh `$HOME`: chứa `init.sh` (chép từ assets) và `env.sh` đã thay key. */
-    fun scriptsDir(context: Context): File = File(context.noBackupFilesDir, "scripts").apply { mkdirs() }
+    /** `files/scripts`, cạnh `$HOME`: chứa `init.sh` (chép từ assets) và `env.sh` đã thay key. */
+    fun scriptsDir(context: Context): File = File(context.filesDir, "scripts").apply { mkdirs() }
 
     /** ABI chính thức mà tiến trình app đang chạy (một giá trị, vd `arm64-v8a`), không phải danh sách ABI máy hỗ trợ. */
     fun abi(): String {

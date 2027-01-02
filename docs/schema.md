@@ -88,7 +88,7 @@ load-string-sh = "echo wifi_desc=Bật hoặc tắt"   # lệnh shell nhập th�
 
 ### env.sh (biến dùng chung cho mọi lệnh)
 
-`assets/scripts/env.sh` (tùy chọn) chứa các biến dùng chung. Mỗi lần mở app, các key dạng `@KEY@` được thay bằng đường dẫn thật rồi ghi ra `no_backup/scripts/env.sh` (cùng thư mục với `init.sh`, nằm cạnh `$HOME`); **mọi lệnh shell chạy qua app đều nạp file này trước** (`script`, `on`, `off`, `get`, lệnh dialog, khởi động lại máy, và cả `init.sh`).
+`assets/scripts/env.sh` (tùy chọn) chứa các biến dùng chung. Mỗi lần mở app, các key dạng `@KEY@` được thay bằng đường dẫn thật rồi ghi ra `files/scripts/env.sh` (cùng thư mục với `init.sh`, nằm cạnh `$HOME`); **mọi lệnh shell chạy qua app đều nạp file này trước** (`script`, `on`, `off`, `get`, lệnh dialog, khởi động lại máy, và cả `init.sh`).
 
 | Key | Giá trị |
 |---|---|
@@ -96,11 +96,11 @@ load-string-sh = "echo wifi_desc=Bật hoặc tắt"   # lệnh shell nhập th�
 | `@APP_DIR@` | thư mục dữ liệu của app |
 | `@FILES_DIR@` | thư mục `files` của app |
 | `@CACHE_DIR@` | thư mục cache của app |
-| `@HOME_DIR@` | `$HOME` của app: `no_backup/home`, nơi app chép assets `bin`, `lib` ra; env.sh dùng nó làm `$HOME` (shell `cd` vào đây) |
-| `@SCRIPTS_DIR@` | `no_backup/scripts` (cạnh `$HOME`): chứa `init.sh` (chép từ assets) và `env.sh` đã thay key |
+| `@HOME_DIR@` | `$HOME` của app: `files/home`; env.sh dùng nó làm `$HOME` (shell `cd` vào đây) |
+| `@SCRIPTS_DIR@` | `files/scripts` (cạnh `$HOME`): chứa `init.sh` (chép từ assets) và `env.sh` đã thay key |
 | `@STATE_DIR@` | thư mục lưu trạng thái các tính năng (`files/state`, app tạo sẵn) |
-| `@NOBACKUP_DIR@` | thư mục `no_backup` của app (không bị Auto Backup sao lưu), chứa `home` và `scripts` |
-| `@BIN_DIR@` | thư mục lệnh dựng sẵn (`$HOME/bin`, nằm trong `PATH`, xem "Lệnh dựng sẵn" bên dưới) |
+| `@NOBACKUP_DIR@` | thư mục `no_backup` của app (không bị Auto Backup sao lưu), chứa `secrets` và `subapps` |
+| `@BIN_DIR@` | thư mục lệnh dựng sẵn (`files/usr/bin`, nằm trong `PATH`, xem "Lệnh dựng sẵn" bên dưới) |
 | `@LIB_DIR@` | thư mục thư viện native của app |
 | `@ABI@` | ABI chính thức mà app đang chạy, một giá trị (vd `arm64-v8a`); `init.sh` dùng để chọn bản busybox |
 | `@ARCH@` | kiến trúc CPU, lấy từ `Os.uname().machine` của Android (như `uname -m`): `aarch64`, `armv7l`, `x86_64`, `i686`... |
@@ -122,22 +122,22 @@ export PATH="$FILES_DIR/bin:$PATH"
 
 ### Chép assets và lệnh dựng sẵn (bin)
 
-**Chép assets.** Lúc khởi động (trước `init.sh`), app chép **các thư mục cần thiết trong assets** (`scripts`, `bin`, `lib`) ra `no_backup` (không bị Auto Backup sao lưu), giữ nguyên đường dẫn: `assets/scripts/init.sh` -> `no_backup/scripts/init.sh` (cạnh `$HOME`), `assets/bin/glog` -> `$HOME/bin/glog`, `assets/lib/<abi>/libbusybox.so` -> `$HOME/lib/<abi>/libbusybox.so`.
+**Chép assets.** Lúc khởi động (trước `init.sh`), app chép **các thư mục cần thiết trong assets** (`scripts`, `bin`, `lib`) ra `files`: `assets/scripts/init.sh` -> `files/scripts/init.sh`, `assets/bin/glog` -> `$BIN_DIR/glog`, `assets/lib/<abi>/libbusybox.so` -> `$BIN_DIR/busybox`.
 
 - Chỉ chép thư mục trong danh sách `INCLUDED` của `util/AssetInstaller.kt` (thêm tên vào đó khi cần thêm thư mục); các thư mục khác như `configs` (app đọc thẳng từ assets) không chép. Trong đó `scripts/env.sh` cũng không chép (có key `@KEY@`, app tự ghi bản đã thay key, xem trên). Trong `lib/` chỉ chép thư mục của ABI đang chạy (`$ABI`).
 - Tệp trong `bin/` được `chmod 755`. Tệp được ghi ra tệp tạm rồi đổi tên nên không bị lỗi "text file busy".
 - Không có tệp đánh dấu: tệp đã chép mang `lastModified` = thời điểm cập nhật app, trùng thì bỏ qua, lệch hoặc mất thì chép lại. Tệp đã chép mà nay không còn trong assets không bị xóa.
 
-**Lệnh dựng sẵn.** `$HOME/bin` (`$BIN_DIR`) nằm trong `PATH` (xem env.sh), nên:
+**Lệnh dựng sẵn.** `files/usr/bin` (`$BIN_DIR`) nằm trong `PATH` (xem env.sh), nên:
 
 - `assets/bin/<tên>`: script dùng chung mọi ABI (glog, slog, killtree), chép là gọi được ngay. Script nên có dòng `#!/system/bin/sh`.
-- `assets/lib/<abi>/libbusybox.so` (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`): file ELF theo ABI. `init.sh` lấy bản của `$ABI`, chép thành `$BIN_DIR/busybox` rồi `chmod 755` và chạy thử. Thêm lệnh ELF mới: bỏ `lib<tên>.so` vào đủ các thư mục ABI rồi thêm đoạn cài tương tự vào `init.sh`.
+- `assets/lib/<abi>/libbusybox.so` (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`): file ELF theo ABI. app chép bản của `$ABI` thành `$BIN_DIR/busybox`. Thêm lệnh ELF mới: bỏ `lib<tên>.so` vào đủ các thư mục ABI, app tự chép thành `$BIN_DIR/<tên>`.
 
 Chạy trực tiếp được vì app target SDK 28 (xem README); file ELF phải liên kết tĩnh, không dùng `linker` dự phòng.
 
 | Lệnh | Nội dung |
 |---|---|
-| `busybox` | BusyBox 1.36.1 (bản NDK của osm0sis, qua Magisk-Modules-Repo/busybox-ndk), biên dịch tĩnh. Gọi applet: `busybox ls`, `busybox wget`... (chưa tạo symlink applet để không đè lệnh hệ thống) |
+| `busybox` | BusyBox 1.36.1 (bản NDK của osm0sis, qua Magisk-Modules-Repo/busybox-ndk), biên dịch tĩnh. Gọi applet: `busybox ls`, `busybox wget`... (chỉ tạo symlink applet khi kiến trúc không có Termux) |
 | `glog`, `slog` | Đọc / ghi giá trị trong `$STATE_DIR` (xem env.sh ở trên) |
 | `killtree` | Giết toàn bộ tiến trình con cháu (và cả tiến trình gốc): `killtree [thông báo] [tệp / thư mục cần xóa]`. Gốc là `$shell_progres`: số = PID, chữ = mẫu cho `pgrep -f`. Nút Hủy của app dùng lệnh này (xem mục 10) |
 
@@ -319,7 +319,7 @@ page     = "pages/ai_menu.toml"   # trang menu (các item bật / tắt), tự m
 
 Muốn một mục Chat luôn có trong nhóm "Công cụ" của menu 3 gạch (cạnh Quản lý file và Terminal) mà không đặt thẻ vào trang nào: đặt file `*.toml` vào thư mục `tools/`.
 
-- Nguồn đọc, theo thứ tự: `tools/` cạnh `main.toml` (assets, hoặc đường dẫn ngoài nếu app phụ nạp từ ngoài) rồi `$HOME/tools/` (thư mục home của app, `no_backup/home/tools`, chỉ app chính). Trong mỗi nguồn xếp theo tên file; trùng `id` thì bản ở `$HOME` đè bản trước. Thêm hoặc sửa file ở `$HOME/tools` có hiệu lực từ lần mở app sau, không cần build lại.
+- Nguồn đọc, theo thứ tự: `tools/` cạnh `main.toml` (assets, hoặc đường dẫn ngoài nếu app phụ nạp từ ngoài) rồi `$HOME/tools/` (thư mục home của app, `files/home/tools`, chỉ app chính). Trong mỗi nguồn xếp theo tên file; trùng `id` thì bản ở `$HOME` đè bản trước. Thêm hoặc sửa file ở `$HOME/tools` có hiệu lực từ lần mở app sau, không cần build lại.
 - Mỗi file là một trang TOML thường (`[[item]]`) và chỉ nhận `type = "chat"`; type khác bị bỏ qua kèm cảnh báo. Khóa dùng như thẻ chat ở trên, thêm `icon` (tùy chọn) cho icon của dòng trong menu, mặc định icon gửi.
 - Bấm mục: đóng menu rồi mở trang chat (mỗi `id` một nhóm phiên, riêng với các thẻ chat khác). Có `page` thì nút Menu của thanh nhập dùng trang đó; đường dẫn `page` tính từ `assets/configs` hoặc là đường dẫn tuyệt đối.
 - Không có thư mục `tools/` hoặc thư mục trống thì nhóm Công cụ giữ nguyên hai mục dựng sẵn.
@@ -436,7 +436,7 @@ config = "apps/abc/main.toml"        # bắt buộc: tương đối `assets/conf
 - Đường dẫn tương đối trong `main.toml` của app phụ (`file`, `page`, `icon`, `lang`, `lang-sh`) tính từ **thư mục chứa `main.toml` đó**, không phải `assets/configs`. Đường dẫn tuyệt đối giữ nguyên. Ví dụ `config = "apps/abc/main.toml"` thì `file = "pages/home.toml"` là `assets/configs/apps/abc/pages/home.toml`.
 - Thanh tab: `main.toml` của app phụ có từ 2 `[[tab]]` thì hiện thanh tab ở dưới như app chính (cửa sổ trượt, giao diện kính, `[fab]` đều dùng được); chỉ 1 tab thì ẩn thanh tab. Bộ demo `apps/demo/` có 4 tab (Trang chủ, Điều khiển, Dữ liệu, Hướng dẫn), `lang/lang.sh` riêng, `init-sh` đếm số lần mở, trang con có `[menu]` và một dialog.
 - Quyền "Lối tắt" (ROM Xiaomi: MIUI / HyperOS): quyền này mặc định tắt và không xin được bằng hộp thoại; thiếu quyền thì lối tắt không xuất hiện dù app đã gửi yêu cầu. Bấm "Tạo lối tắt" thì app đọc app-op `10017` (API nội bộ, qua reflection); thiếu quyền thì hiện hộp thoại hai nút: Vẫn tạo (gửi yêu cầu như thường, phòng khi đọc quyền sai) và Mở cài đặt (trình sửa quyền của Bảo mật Xiaomi, không có thì màn hình Thông tin ứng dụng). Máy không phải Xiaomi hoặc không đọc được quyền thì tạo lối tắt luôn như cũ.
-- Biến riêng của app phụ: `$SUBAPP_ID` (mã `id` của app phụ) và `$SUBAPP_DIR` (`no_backup/subapps/<id>`, cạnh `$HOME` và `scripts`, không bị Auto Backup sao lưu; app tự tạo sẵn thư mục). `$SUBAPP_DIR` để tệp tải về, cache... của app phụ, tách khỏi `$STATE_DIR` (`files/subapps/<id>/state`, giá trị item). App chính không đặt hai biến này, nên script kiểm tra app phụ bằng `[ -n "$SUBAPP_ID" ]`. Dùng được trong `script`, `get`, `*-sh`, `[app] env` và `init-sh` của app phụ; chỉ có trong shell nên không viết được trong điều kiện `visible` / `readonly` / `lock`. Hai tên này là id dành riêng (item không đặt `id` trùng được). `$SUBAPP_DIR` không nằm trong `$HOME` nên MT Manager (DocumentsProvider) không thấy.
+- Biến riêng của app phụ: `$SUBAPP_ID` (mã `id` của app phụ) và `$SUBAPP_DIR` (`no_backup/subapps/<id>`, không bị Auto Backup sao lưu; app tự tạo sẵn thư mục). `$SUBAPP_DIR` để tệp tải về, cache... của app phụ, tách khỏi `$STATE_DIR` (`files/subapps/<id>/state`, giá trị item). App chính không đặt hai biến này, nên script kiểm tra app phụ bằng `[ -n "$SUBAPP_ID" ]`. Dùng được trong `script`, `get`, `*-sh`, `[app] env` và `init-sh` của app phụ; chỉ có trong shell nên không viết được trong điều kiện `visible` / `readonly` / `lock`. Hai tên này là id dành riêng (item không đặt `id` trùng được). `$SUBAPP_DIR` không nằm trong `$HOME` nên MT Manager (DocumentsProvider) không thấy.
 - Dùng chung khâu khởi động: `init.sh`, chép assets, `env.sh` (và mọi biến trong đó) dùng chung với app chính, chạy một lần. Cần biến khác thì khai báo trong `[app] env` của `main.toml` app phụ; phần này chỉ chạy trước lệnh của app phụ.
 - Dữ liệu tách riêng: giá trị item lưu ở `files/subapps/<id>/state`; app tự đặt lại `$STATE_DIR` trỏ tới đó (trước `[app] env` của app phụ) nên `glog` / `slog` ghi đúng chỗ.
 - **App phụ không được chứa app phụ**: item `subapp` nằm trong `main.toml` hay trang của một app phụ bị bỏ kèm cảnh báo.
@@ -882,8 +882,8 @@ Quy tắc chung: ở chế độ `hidden`, nếu lệnh lỗi thì hiện **toas
 
 ## 11. Khởi động và xử lý lỗi
 
-- Trước khi chạy script, app chép các thư mục cần thiết của assets ra `no_backup` (xem "Chép assets và lệnh dựng sẵn"), rồi tạo `env.sh`.
-- Script khởi động `assets/scripts/init.sh` báo tiến trình bằng dòng `@progress N` (0-100), đồng thời cài busybox (`$BIN_DIR/busybox`); không cài được thì thoát mã khác 0 (app vẫn vào, có banner cảnh báo).
+- Trước khi chạy script, app chép các thư mục cần thiết của assets ra `files` (xem "Chép assets và lệnh dựng sẵn"), rồi tạo `env.sh`.
+- Script khởi động `assets/scripts/init.sh` báo tiến trình bằng dòng `@progress N` (0-100), đồng thời kiểm tra busybox (`$BIN_DIR/busybox`); thiếu thì thoát mã khác 0 (app vẫn vào, có banner cảnh báo).
 - Script lỗi: vẫn vào app, hiện banner cảnh báo, xem lỗi trong Trung tâm lỗi.
 - TOML parse lỗi: hiện file, dòng, mô tả lỗi.
 - Thiếu trường bắt buộc hoặc `type` lạ: bỏ qua mục đó và ghi cảnh báo.

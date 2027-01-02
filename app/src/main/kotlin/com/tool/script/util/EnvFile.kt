@@ -12,7 +12,7 @@ class PreparedEnv(val file: File, val unknownKeys: List<String>)
 /**
  * `assets/scripts/env.sh`: file biến dùng chung cho mọi lệnh shell của app.
  * Mỗi lần mở app, các key dạng `@KEY@` trong file được thay bằng đường dẫn thật rồi ghi ra
- * `no_backup/scripts/env.sh` (cạnh `init.sh`, nằm cạnh `$HOME` = `no_backup/home`); mọi lệnh chạy qua app nạp file này trước (xem ExecutorManager).
+ * `files/scripts/env.sh` (cạnh `init.sh`, nằm cạnh `$HOME` = `files/home`); mọi lệnh chạy qua app nạp file này trước (xem ExecutorManager).
  * App phụ (type `subapp`) dùng chung file này; biến riêng của app phụ (như `$STATE_DIR`) được đặt lại ở phần `env` chạy sau (xem BootViewModel).
  */
 object EnvFile {
@@ -38,7 +38,7 @@ object EnvFile {
             "SCRIPTS_DIR" to Util.scriptsDir(context).absolutePath,
             "STATE_DIR" to File(context.filesDir, "state").absolutePath,
             "NOBACKUP_DIR" to context.noBackupFilesDir.absolutePath,
-            "BIN_DIR" to File(home, "bin").absolutePath,
+            "BIN_DIR" to Util.binDir(context).absolutePath,
             "LIB_DIR" to context.applicationInfo.nativeLibraryDir,
             "ABI" to Util.abi(),
             "ARCH" to Util.arch(),

@@ -13,6 +13,7 @@ import com.tool.script.executor.ExecutorManager
 import com.tool.script.ui.terminal.emu.PtyProcess
 import com.tool.script.ui.terminal.emu.TerminalEmulator
 import com.tool.script.util.ShellText
+import com.tool.script.util.Util
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -116,7 +117,7 @@ class TerminalSession(
                 feedText("\u001b[1m" + context.getString(R.string.terminal_welcome, mode).replace("\n", "\r\n").replaceFirst("\r\n", "\u001b[0m\r\n") + "\r\n\r\n")
             }
         }
-        val home = File(context.filesDir, "home").apply { mkdirs() }
+        val home = Util.homeDir(context)
         val rc = File(home, ".tsrc")
         runCatching { rc.writeText(rcScript()) }
         val env = ArrayList<String>()
