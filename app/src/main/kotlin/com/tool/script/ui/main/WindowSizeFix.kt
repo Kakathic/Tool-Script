@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.platform.LocalLayoutDirection
 
 /**
  * Sửa lỗi popup / dropdown / menu nổi lệch vị trí neo sau khi xoay màn hình.
@@ -39,16 +41,26 @@ fun ProvideCorrectWindowSize(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val info = remember(real, density) { CorrectedWindowInfo(real, density) }
     Box(Modifier.fillMaxSize().onSizeChanged { info.measured = it }) {
-        // Xoay ngang trên máy có cutout: chừa hai bên cho mọi màn hình, dải chừa ra cùng màu nền.
+        // Xoay ngang trên máy có cutout: chừa đều hai bên cho mọi màn hình, dải chừa ra cùng màu nền.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                .cutoutSidePadding(),
         ) {
             CompositionLocalProvider(LocalWindowInfo provides info) { content() }
         }
     }
+}
+
+/** Chừa hai bên bằng nhau theo bề rộng cutout (lấy bên lớn hơn) để nội dung không lệch về một phía; lớp con không cộng thêm lần nữa. */
+@Composable
+fun Modifier.cutoutSidePadding(): Modifier {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val cutout = WindowInsets.displayCutout
+    val side = with(density) { maxOf(cutout.getLeft(this, direction), cutout.getRight(this, direction)).toDp() }
+    return padding(horizontal = side).consumeWindowInsets(cutout.only(WindowInsetsSides.Horizontal))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
