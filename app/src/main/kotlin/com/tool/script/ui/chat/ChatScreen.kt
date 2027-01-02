@@ -347,18 +347,18 @@ private fun MessageList(group: ChatGroup, session: ChatSession, dark: Boolean, t
     }
 }
 
-/** Bong bóng ôm theo nội dung, rộng tối đa bằng vùng danh sách (chỉ chừa lề); [name] hiện nhỏ phía trên, cùng phía với bong bóng. */
+/** [name] hiện nhỏ phía trên. Người dùng: bong bóng ôm theo nội dung, nằm bên phải; bot: không đóng khung, rộng hết vùng danh sách. */
 @Composable
 private fun Bubble(user: Boolean, name: String, content: @Composable () -> Unit) {
     val scheme = MiuixTheme.colorScheme
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
         Text(name, color = scheme.onSurfaceVariantSummary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (user) scheme.primary else scheme.surfaceContainer)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) { content() }
+        val frame = if (user) {
+            Modifier.clip(RoundedCornerShape(16.dp)).background(scheme.primary).padding(horizontal = 14.dp, vertical = 10.dp)
+        } else {
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+        }
+        Column(frame) { content() }
     }
 }
 
@@ -449,7 +449,7 @@ private fun styled(message: ChatMessage, rev: Int, term: com.tool.script.util.An
     val scheme = MiuixTheme.colorScheme
     val error = scheme.error
     val text = scheme.onSurface
-    val background = scheme.surfaceContainer
+    val background = scheme.surface
     return remember(message, rev, dark, error, text) {
         val rows = term.snapshot()
         // Bỏ dòng trống ở cuối (script hay in thêm \n).
