@@ -41,7 +41,7 @@ app/                           # beta.jks, proguard-rules.pro, build.gradle.kts
    │  ├─ configs/            # main.toml, pages/*.toml, icons/ (mẫu); đọc thẳng từ assets, không chép
    │  ├─ scripts/            # init.sh (khởi động), env.sh (biến dùng chung): chép ra files/scripts
    │  ├─ bin/                # glog, slog, killtree: chép ra files/usr/bin ($BIN_DIR, trong PATH)
-   │  └─ lib/<abi>/libbusybox.so  # chép thành $BIN_DIR/busybox; cạnh đó là bootstrap.zip (CI tải)
+   │  └─ lib/<abi>/libbusybox.so  # chép thành $BIN_DIR/busybox; cạnh đó là bootstrap.7z (CI tạo)
    ├─ kotlin/com/tool/script/
    │  ├─ App.kt, MainActivity.kt
    │  ├─ boot/               # splash + máy trạng thái khởi động

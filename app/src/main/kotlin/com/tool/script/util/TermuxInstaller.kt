@@ -2,18 +2,18 @@ package com.tool.script.util
 
 import android.content.Context
 import android.system.Os
+import com.hzy.lib7z.Z7Extractor
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipInputStream
 
 /**
- * Cài môi trường Termux đóng sẵn trong APK (`assets/lib/<abi>/bootstrap.zip`, CI tải về từ Tool-Script-Packages) vào `files/usr`.
+ * Cài môi trường Termux đóng sẵn trong APK (`assets/lib/<abi>/bootstrap.7z`, CI tải về từ Tool-Script-Packages) vào `files/usr`.
  * Chạy bằng quyền app lúc khởi động. Đã có `usr/bin/bash` thì không đụng tới, để giữ các gói người dùng đã cài.
  * Kiến trúc không có bootstrap thì bỏ qua (app dùng busybox).
  */
 object TermuxInstaller {
 
-    const val ASSET_NAME = "bootstrap.zip"
+    const val ASSET_NAME = "bootstrap.7z"
 
     /** Bootstrap được build cho đúng tên gói này, đường dẫn đã gắn cứng trong các tệp chạy. */
     private const val BOOTSTRAP_PACKAGE = "com.tool.script"
@@ -55,37 +55,25 @@ object TermuxInstaller {
     }
 
     private fun extract(context: Context, staging: File) {
-        val root = staging.apply { mkdirs() }.canonicalPath + "/"
-        val links = mutableListOf<Pair<String, String>>()
-        ZipInputStream(context.assets.open("lib/${Util.abi()}/$ASSET_NAME").buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name
-                if (name == "SYMLINKS.txt") {
-                    // Mỗi dòng: đích←đường-dẫn-liên-kết
-                    zip.readBytes().toString(Charsets.UTF_8).lineSequence().forEach { line ->
-                        val parts = line.split('←')
-                        if (parts.size == 2) links += parts[0] to parts[1]
-                    }
-                    continue
-                }
-                val out = File(staging, name)
-                if (!out.canonicalPath.startsWith(root)) throw IOException("bootstrap: bad entry $name")
-                if (entry.isDirectory) {
-                    out.mkdirs()
-                    continue
-                }
-                out.parentFile?.mkdirs()
-                out.outputStream().use { zip.copyTo(it) }
-                if (isExecutable(name)) Os.chmod(out.path, MODE_700)
+        staging.mkdirs()
+        val code = Z7Extractor.extractAsset(context.assets, "lib/${Util.abi()}/$ASSET_NAME", staging.path, null)
+        if (code != 0) throw IOException("bootstrap: 7z error $code")
+        // 7z không giữ quyền chạy, đặt lại theo thư mục.
+        staging.walkTopDown().filter { it.isFile }.forEach { file ->
+            if (isExecutable(file.relativeTo(staging).path)) Os.chmod(file.path, MODE_700)
+        }
+        val list = File(staging, "SYMLINKS.txt")
+        if (!list.isFile) throw IOException("bootstrap: missing SYMLINKS.txt")
+        // Mỗi dòng: đích←đường-dẫn-liên-kết
+        list.readLines().forEach { line ->
+            val parts = line.split('←')
+            if (parts.size == 2) {
+                val link = File(staging, parts[1])
+                link.parentFile?.mkdirs()
+                Os.symlink(parts[0], link.path)
             }
         }
-        if (links.isEmpty()) throw IOException("bootstrap: missing SYMLINKS.txt")
-        for ((target, link) in links) {
-            val file = File(staging, link)
-            file.parentFile?.mkdirs()
-            Os.symlink(target, file.path)
-        }
+        list.delete()
     }
 
     private fun isExecutable(name: String): Boolean =
