@@ -17,7 +17,6 @@ import android.webkit.MimeTypeMap
 import androidx.annotation.StringRes
 import com.tool.script.R
 import com.tool.script.util.Util
-import com.tool.script.util.Util
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
