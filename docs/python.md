@@ -10,11 +10,11 @@ Môi trường Termux build riêng cho `com.tool.script`, kho gói: https://gith
 | `files/usr` | `$PREFIX` (Termux) |
 | `files/usr/bin` | `$BIN_DIR`: Termux, busybox, `glog`, `slog`, `killtree`, `tpkg` |
 | `files/scripts` | `init.sh`, `env.sh` |
-| `assets/lib/<abi>/` | `libbusybox.so`, và `bootstrap.zip` nếu kiến trúc đó có |
+| `assets/lib/<abi>/` | `libbusybox.so`, và `bootstrap.7z` nếu kiến trúc đó có |
 
 ## Cách cài
 
-CI tải bootstrap vào `assets/lib/arm64-v8a/bootstrap.zip`. App giải nén khi mở lần đầu. Đã có `usr/bin/bash` thì không ghi đè.
+CI tải bootstrap, đóng lại thành `assets/lib/arm64-v8a/bootstrap.7z`. App giải nén khi mở lần đầu. Đã có `usr/bin/bash` thì không ghi đè.
 Build ở máy: tự tải `bootstrap-aarch64.zip` vào đường dẫn trên, thiếu thì app chỉ có busybox.
 
 ## Dùng

@@ -12,3 +12,6 @@
 -keepclassmembers class com.tool.script.ui.html.HtmlBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JNI của bộ giải 7z: mã native gọi theo tên lớp và phương thức
+-keep class com.hzy.lib7z.** { *; }

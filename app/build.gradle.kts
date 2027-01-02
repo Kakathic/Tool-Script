@@ -28,6 +28,11 @@ android {
         }
     }
 
+    // Giữ bootstrap.7z không nén lại trong APK: đã nén sẵn, và bộ giải 7z cần tua trong tệp.
+    androidResources {
+        noCompress += "7z"
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")

@@ -8,6 +8,7 @@ Chỉ lưu 10 log mới nhất
 ## 0.1.0 · 2026-11-27
 
 - Termux đóng sẵn trong APK (arm64), cài khi mở app lần đầu; tab Python cài `python`. `$HOME` chuyển sang `files/home`, `$BIN_DIR` sang `files/usr/bin`, dữ liệu cũ được chuyển tự động. Xem docs/python.md.
+- Bootstrap trong APK đóng bằng 7z thay zip, APK nhỏ hơn khoảng 15 MB.
 - Type mới `download` (khóa `url` hoặc `url-sh`, `script`): tải tệp qua https vào cache với tên ngẫu nhiên, có tiến trình và nút Hủy, chạy `script` với `$id` = đường dẫn tệp rồi xóa tệp. Xem docs/schema.md mục 7.2 và demo ở tab Các type.
 - Type mới `password` (ô nhập một dòng che chữ có nút Hiện / Ẩn, Enter để lưu, dùng được cả trong dialog; lưu mã hóa bằng Android Keystore theo `id`, không hiện lại giá trị) và khóa `secrets = "id1,id2"`: chỉ `script` của thẻ khai báo mới đọc được bí mật, dưới dạng biến môi trường của lệnh (script con cũng nhận được); đầu ra lệnh (kể cả `env`, `echo`) được thay giá trị bí mật bằng `***` nên không in ra màn hình. Xem docs/schema.md mục 7.0 và demo ở types/password.toml.
 - Type `text` có khóa mới `style` = `normal` (mặc định) / `info` / `warning` / `error`: đổi màu nền thẻ chữ (info xanh, warning hổ phách, error đỏ; chữ giữ nguyên màu), hợp để ghi chú, cảnh báo, báo lỗi trong trang. Giá trị lạ thì cảnh báo và dùng `normal`. Xem docs/schema.md và demo ở types/text.toml.
