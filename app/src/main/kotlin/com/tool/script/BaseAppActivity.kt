@@ -10,6 +10,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.tool.script.crash.PreviousExit
+import com.tool.script.ui.feedback.LogCenter
 
 /**
  * Phần chung của [MainActivity] (app chính) và [SubAppActivity] (app phụ): xử lý xoay màn hình, vòng đời vào / ra nền.
@@ -78,6 +79,7 @@ abstract class BaseAppActivity : ComponentActivity() {
             }
 
             override fun onResume(owner: LifecycleOwner) {
+                LogCenter.repostMissed()
                 if (!resumedFromBackground) return
                 resumedFromBackground = false
                 val choreographer = Choreographer.getInstance()

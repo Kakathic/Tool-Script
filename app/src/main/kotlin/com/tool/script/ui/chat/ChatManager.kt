@@ -1,15 +1,12 @@
 package com.tool.script.ui.chat
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.tool.script.ChatActivity
 import com.tool.script.R
 import com.tool.script.config.Item
@@ -17,6 +14,7 @@ import com.tool.script.ui.render.RenderEnv
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import androidx.core.app.NotificationManagerCompat
 
 /** Menu của thẻ chat: kho biến (chế độ chỉ đổi biến) và các item trong trang `page` của thẻ. */
 class ChatMenu(val env: RenderEnv, val items: List<Item>) {
@@ -77,7 +75,8 @@ object ChatManager {
 
     /** Báo phiên đã trả lời xong khi người dùng không đang xem phiên đó (cần quyền thông báo, không có thì bỏ qua). */
     fun notifyDone(context: Context, group: ChatGroup, session: ChatSession) {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        // Không dùng checkSelfPermission: app target SDK 28 nên trên Android 13+ nó không trả đúng trạng thái.
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(DONE_CHANNEL, context.getString(R.string.chat_title), NotificationManager.IMPORTANCE_DEFAULT))

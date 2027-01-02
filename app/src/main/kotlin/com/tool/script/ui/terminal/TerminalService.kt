@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tool.script.R
 import com.tool.script.TerminalActivity
+import androidx.core.app.NotificationManagerCompat
 
 /**
  * Giữ nền cho Terminal: dịch vụ foreground chạy khi còn phiên Terminal, để rời app (hoặc tắt màn hình) hệ thống không giết tiến trình và các shell vẫn sống.
@@ -25,6 +26,7 @@ class TerminalService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var shownCount = -1
     private var shownKey: String? = null
+    private var allowed = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -34,7 +36,11 @@ class TerminalService : Service() {
             }
             val count = TerminalSessions.running()
             val key = currentKey()
-            if (count != shownCount || key != shownKey) notifyNow(count, key)
+            // Vừa được cấp quyền thông báo: bản gửi lúc chưa có quyền đã bị bỏ, phải gửi lại.
+            val now = NotificationManagerCompat.from(this@TerminalService).areNotificationsEnabled()
+            val granted = now && !allowed
+            allowed = now
+            if (count != shownCount || key != shownKey || granted) notifyNow(count, key)
             handler.postDelayed(this, POLL_MS)
         }
     }
@@ -53,6 +59,7 @@ class TerminalService : Service() {
         val key = currentKey()
         shownCount = count
         shownKey = key
+        allowed = NotificationManagerCompat.from(this).areNotificationsEnabled()
         startForeground(NOTIFICATION_ID, build(count, key))
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, POLL_MS)
