@@ -2,10 +2,13 @@ package com.tool.script
 
 import com.tool.script.util.AppText
 import com.tool.script.R
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
+import android.view.WindowManager
 import com.tool.script.crash.CrashActivity
 import com.tool.script.ui.feedback.LogCenter
 import com.tool.script.util.LanguagePrefs
@@ -19,6 +22,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        drawIntoCutout()
         // Tiến trình ":crash" không gắn bộ bắt lỗi, tránh vòng lặp mở CrashActivity.
         if (currentProcessName()?.endsWith(":crash") == true) return
 
@@ -49,6 +53,32 @@ class App : Application() {
             Process.killProcess(Process.myPid())
             exitProcess(10)
         }
+    }
+
+    /**
+     * Cho mọi cửa sổ Activity vẽ vào vùng cutout, để xoay ngang không bị dải đen; phần nội dung tự chừa lề (ProvideCorrectWindowSize).
+     * Đặt lúc Activity được tạo và gán lại `attributes`: đổi sau khi cửa sổ đã hiện mà không gán lại thì hệ thống không nhận.
+     */
+    private fun drawIntoCutout() {
+        if (Build.VERSION.SDK_INT < 28) return
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                activity.window.attributes = activity.window.attributes.apply {
+                    layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            }
+
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
     }
 
     // Application.getProcessName() chỉ có từ API 28 (minSdk = 24): máy thấp hơn đọc tên tiến trình từ /proc/self/cmdline.
