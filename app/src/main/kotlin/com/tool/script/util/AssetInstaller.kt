@@ -12,6 +12,7 @@ import java.io.IOException
  * Chép các thư mục cần thiết trong assets ([INCLUDED]) ra thư mục riêng của app:
  * - `assets/scripts/...` -> `files/scripts/...` (xem [Util.scriptsDir]): `init.sh`, và `env.sh` do EnvFile ghi.
  * - `assets/bin/...` -> `$BIN_DIR/...` (`files/usr/bin`, xem [Util.binDir]).
+ * - `assets/wrappers/...` -> `files/wrappers/...`: đứng trước `$BIN_DIR` trong PATH; tách riêng để `pkg upgrade` không ghi đè.
  * - `assets/lib/<abi>/lib<tên>.so` -> `$BIN_DIR/<tên>` (vd busybox); chỉ chép ABI đang chạy của app ([Util.abi]).
  * Chạy lúc khởi động, sau TermuxInstaller và trước `init.sh` (xem Boot).
  *
@@ -22,7 +23,7 @@ import java.io.IOException
 object AssetInstaller {
 
     /** Thư mục ở gốc assets được chép; thư mục khác (configs, images, webkit...) bỏ qua. Thêm tên vào đây khi cần thêm thư mục. */
-    private val INCLUDED = setOf("scripts", "bin", "lib")
+    private val INCLUDED = setOf("scripts", "bin", "lib", "wrappers")
 
     /** Đường dẫn (tính từ gốc assets), tệp hoặc thư mục nằm trong [INCLUDED], không chép. */
     private val EXCLUDED = setOf(
@@ -73,6 +74,7 @@ object AssetInstaller {
      * Không ghi đè tệp đã có ở chỗ mới (tệp đó được giữ lại ở chỗ cũ).
      */
     fun migrate(context: Context) {
+        File(Util.binDir(context), "tpkg").delete() // đã thay bằng wrappers/pkg
         Util.deleteTree(File(context.noBackupFilesDir, "scripts"))
         val old = File(context.noBackupFilesDir, "home")
         if (!old.isDirectory) return
@@ -103,6 +105,7 @@ object AssetInstaller {
 
     private fun destination(context: Context, path: String): File = when {
         path.startsWith("scripts/") -> File(Util.scriptsDir(context), path.removePrefix("scripts/"))
+        path.startsWith("wrappers/") -> File(context.filesDir, path)
         path.startsWith("bin/") -> File(Util.binDir(context), path.removePrefix("bin/"))
         else -> File(Util.binDir(context), path.substringAfterLast('/').removePrefix("lib").removeSuffix(".so"))
     }

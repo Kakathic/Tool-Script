@@ -13,7 +13,7 @@ title = "Python"
 type   = "button"
 title  = "Cài Python"
 desc   = "pkg install python python-pip"
-script = 'tpkg update && tpkg install -y python python-pip'
+script = 'pkg update && pkg install -y python python-pip'
 shell  = "full"
 
 [[group.item]]
