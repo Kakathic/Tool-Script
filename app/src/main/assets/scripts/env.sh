@@ -18,7 +18,8 @@ export LANGAPP="@LANGAPP@"
 export COUNTRY="@COUNTRY@"
 
 # Đường dẫn PATH ($BIN_DIR = $FILES_DIR/usr/bin: công cụ của app và Termux)
-export PATH="$BIN_DIR:$PATH"
+# wrappers đứng trước: pkg / apt / dpkg dùng được cả khi root
+export PATH="$FILES_DIR/wrappers:$BIN_DIR:$PATH"
 
 # Môi trường Termux (app tự cài từ APK khi mở lần đầu)
 if [ -x "$BIN_DIR/bash" ]; then

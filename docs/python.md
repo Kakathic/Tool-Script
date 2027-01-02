@@ -8,7 +8,8 @@ Môi trường Termux build riêng cho `com.tool.script`, kho gói: https://gith
 |---|---|
 | `files/home` | `$HOME` |
 | `files/usr` | `$PREFIX` (Termux) |
-| `files/usr/bin` | `$BIN_DIR`: Termux, busybox, `glog`, `slog`, `killtree`, `tpkg` |
+| `files/usr/bin` | `$BIN_DIR`: Termux, busybox, `glog`, `slog`, `killtree` |
+| `files/wrappers` | `pkg`, `apt`, `apt-get`, `dpkg` bản hỗ trợ root, đứng trước `$BIN_DIR` trong PATH |
 | `files/scripts` | `init.sh`, `env.sh` |
 | `assets/lib/<abi>/` | `libbusybox.so`, và `bootstrap.7z` nếu kiến trúc đó có |
 
@@ -19,7 +20,7 @@ Build ở máy: tự tải `bootstrap-aarch64.zip` vào đường dẫn trên, t
 
 ## Dùng
 
-- Tab Python → **Cài Python**. Cài thêm gói: `tpkg install <gói>`.
+- Tab Python → **Cài Python**. Cài thêm gói: `pkg install <gói>` (chạy bằng root thì tự hạ về quyền app).
 - Lệnh chỉ busybox có (ví dụ `wget`): `busybox wget`.
 - **Đặt lại môi trường** rồi mở lại app để lấy bootstrap mới trong APK.
 - Đổi tên gói app thì phải build lại kho gói. Cần `targetSdk = 28`.

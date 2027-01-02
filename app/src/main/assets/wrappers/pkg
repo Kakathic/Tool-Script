@@ -1,0 +1,30 @@
+#!/system/bin/sh
+# Đứng trước $BIN_DIR trong PATH (xem env.sh). Không root: gọi thẳng lệnh thật.
+# Root: pkg / apt / dpkg chạy lại bằng quyền app, để tệp cài ra không thuộc về root (pkg cũng từ chối chạy bằng root).
+# apt, apt-get, dpkg nạp chính tệp này; tên lệnh lấy từ $0.
+
+name=${0##*/}
+real="$BIN_DIR/$name"
+bb="$BIN_DIR/busybox"
+[ -x "$real" ] || { echo "$name: chưa cài môi trường Termux." >&2; exit 127; }
+[ "$("$bb" id -u)" = 0 ] || exec "$real" "$@"
+
+# Bọc một chuỗi trong nháy đơn để truyền nguyên vẹn qua su -c.
+quote() {
+    printf "'"
+    printf '%s' "$1" | "$bb" sed "s/'/'\\\\''/g"
+    printf "'"
+}
+
+uid=$("$bb" stat -c '%u' "$FILES_DIR")
+# env.sh chuyển về $HOME nên phải quay lại thư mục đang đứng (vd apt install ./goi.deb).
+cmd=". $(quote "$SCRIPTS_DIR/env.sh"); cd $(quote "$PWD") 2>/dev/null; $(quote "$bb") mkdir -p $(quote "$CACHE_DIR/apt/archives/partial"); exec $(quote "$real")"
+for arg in "$@"; do
+    cmd="$cmd $(quote "$arg")"
+done
+
+# Nhóm 3003 (inet) để vẫn có mạng sau khi hạ quyền; su không hỗ trợ -g / -G thì chạy kiểu thường.
+if su -g "$uid" -G 3003 "$uid" -c true >/dev/null 2>&1; then
+    exec su -g "$uid" -G 3003 "$uid" -c "$cmd"
+fi
+exec su "$uid" -c "$cmd"
